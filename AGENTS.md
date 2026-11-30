@@ -24,6 +24,7 @@ install.bat -Yes -Models recommended
 ```
 
 - `-Yes` never waits for input and accepts every default; the exit code is `0` on success, `1` on failure.
+- Parts (tabs): `-Yes` installs the default ones (installer\parts.json); `-Parts all`, `-Parts core` or `-Parts video,characters,...` choose; the choice is kept for updates.
 - Other options: `-HfToken <token>`, `-NoShortcut`, `-NoDeforumationQT`, `-NoPromptWriter`, `-ModelsOnly`
   (documented at the top of `installer\install.ps1`).
 - It can take 20-60 minutes (PyTorch alone is ~2.5 GB, models come on top). Run it as a background or long-running

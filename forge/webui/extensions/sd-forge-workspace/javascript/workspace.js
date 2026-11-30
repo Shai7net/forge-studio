@@ -71,6 +71,7 @@
         const nav = tabs && tabs.querySelector(':scope > .tab-nav');
         if (!qs || !nav) return false;
         order = [...qs.children];
+        window.forgeWorkspaceCheckpointStatus?.bind(order.find(e => e.id === 'setting_sd_model_checkpoint'));
         // the row goes under the tab bar: the bar becomes the page's top line
         nav.after(qs);
         qs.classList.add('ws-qs');
@@ -88,7 +89,10 @@
             const home = app().querySelector(`#${tab}_ws_model_home`);
             if (column) {
                 let top = column.querySelector(':scope > .ws-ckpt');
-                if (!top) { top = h('div', {class: 'ws-ckpt'}); column.prepend(top); }
+                if (!top) {
+                    top = h('div', {class: 'ws-ckpt'}, h('div', {class:'ws-ckpt-title hebrew-ui-skip'}, 'Checkpoint model'));
+                    column.prepend(top);
+                }
                 // by reference: an img2img script ("Force a different Stable Diffusion model") has a component
                 // with the very same id, so a search by id can find the other one
                 for (const e of kids) if (ckptIds.includes(e.id)) top.append(e);

@@ -77,3 +77,4 @@ __pycache__/
 .vs/
 .vscode/
 .idea/
+/forge/webui/forge-studio-parts.json

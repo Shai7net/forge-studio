@@ -4,6 +4,11 @@
   python download_models.py --preset recommended
   python download_models.py --groups sd15,controlnet,video
   python download_models.py --preset all --hf-token hf_xxx        (or set HF_TOKEN; needed for gated models)
+  python download_models.py --check-token                          is the token good, and may it fetch FLUX 3?
+
+The Hugging Face token (only FLUX 3 needs one) is taken from --hf-token, HF_TOKEN, then the one the installer saved
+(<HF_HOME>/token, HF_HOME = _cache/hf in this folder), then the user's own Hugging Face login
+(~/.cache/huggingface/token): it is given once and asked for never again.
 
 Files land under forge/webui (paths in models.json). A finished file is checked against the size the server reports
 and, for Hugging Face files, against their sha256; a broken download resumes where it stopped. aria2c is used when
@@ -56,6 +61,52 @@ def pick(catalog, groups):
 class _Stay(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None  # keep the first answer: Hugging Face puts X-Linked-Size/-Etag on the redirect itself
+
+
+def token_files():
+    """Where a saved Hugging Face token can be: Forge Studio's own (the installer saves it there), then the user's
+    own Hugging Face login (huggingface-cli login)."""
+    home = os.environ.get("HF_HOME") or os.path.join(ROOT, "_cache", "hf")
+    return [os.path.join(home, "token"), os.path.join(os.path.expanduser("~"), ".cache", "huggingface", "token")]
+
+
+def saved_token():
+    for path in token_files():
+        try:
+            with open(path, encoding="utf8") as f:
+                token = f.read().strip()
+            if token:
+                return token
+        except OSError:
+            continue
+    return None
+
+
+def check_token(catalog, token):
+    """0 the token works and may fetch the gated files, 2 Hugging Face refuses the token, 3 the token is good but its
+    account has not accepted the gated model's license, 4 Hugging Face could not be reached. Prints the account name."""
+    if not token:
+        return 2
+    req = urllib.request.Request("https://huggingface.co/api/whoami-v2",
+                                 headers={"User-Agent": AGENT, "Authorization": "Bearer " + token})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            name = json.load(r).get("name") or "?"
+    except urllib.error.HTTPError as e:
+        return 2 if e.code in (401, 403) else 4
+    except Exception:  # noqa: BLE001 - offline, DNS, proxy
+        return 4
+    print(name)
+    gated = [f for f in catalog["files"] if f.get("gated")]
+    if not gated:
+        return 0
+    try:
+        remote_info(full_url(catalog, gated[0]["url"]), token)
+        return 0
+    except urllib.error.HTTPError as e:
+        return 3 if e.code in (401, 403) else 4
+    except Exception:  # noqa: BLE001
+        return 4
 
 
 def remote_info(url, token):
@@ -177,11 +228,15 @@ def main():
     ap.add_argument("--preset", help="minimal | recommended | video | all")
     ap.add_argument("--groups", help="comma-separated group ids")
     ap.add_argument("--hf-token", default=os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN"))
+    ap.add_argument("--check-token", action="store_true", help="exit 0 ok, 2 bad token, 3 license not accepted, 4 offline")
     ap.add_argument("--catalog", default=CATALOG)
     ap.add_argument("--webui", default=WEBUI, help="where forge/webui is (default: beside this installer)")
     args = ap.parse_args()
     globals()["WEBUI"] = os.path.abspath(args.webui)
     catalog = load_catalog(args.catalog)
+    args.hf_token = args.hf_token or saved_token()
+    if args.check_token:
+        return check_token(catalog, args.hf_token)
     sizes = {}
     for f in catalog["files"]:
         sizes[f["group"]] = sizes.get(f["group"], 0) + f.get("mb", 0)

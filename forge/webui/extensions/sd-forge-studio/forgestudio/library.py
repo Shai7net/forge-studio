@@ -20,8 +20,10 @@ KINDS = {
     "audio": (".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac"),
 }
 _KIND_OF = {ext: kind for kind, exts in KINDS.items() for ext in exts}
-INDEX_VERSION = 2  # raise when the rules below change: every folder is then listed again
-SKIP_DIRS = {"__pycache__", ".git", "node_modules", "thumbs", ".thumbnails", "live", "work"}
+INDEX_VERSION = 3  # raise when the rules below change: every folder is then listed again
+SKIP_DIRS = {"__pycache__", ".git", "node_modules", "thumbs", ".thumbnails", "live", "work", "_trash", "_work"}
+# a folder holding copies of media listed elsewhere (a storyboard shot's pictures and kept results) says so
+NO_LIBRARY = ".no-library"
 
 _local = threading.local()
 _scan_lock = threading.Lock()
@@ -78,7 +80,8 @@ def scan(roots=None):
                     continue
                 state["scanned"] += 1
                 for e in entries:
-                    if e.is_dir(follow_symlinks=False) and e.name not in SKIP_DIRS and not e.name.startswith("."):
+                    if (e.is_dir(follow_symlinks=False) and e.name not in SKIP_DIRS and not e.name.startswith(".")
+                            and not os.path.exists(os.path.join(e.path, NO_LIBRARY))):
                         stack.append(e.path)
                 if known.get(folder) == mtime:
                     continue

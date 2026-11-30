@@ -17,8 +17,9 @@ A dance becomes a winding ribbon of movement. A gesture becomes a tunnel. With t
 
 ## Features
 
-- **Video and image sequences.** Import a video, a ZIP of frames, or multiple images, including transparent PNGs.
+- **Video and image sequences.** Import a video, a ZIP of frames, or multiple images, including transparent PNGs — chosen, or dragged onto the panel. Uploads show their progress and can be cancelled.
 - **Clean subject extraction.** Use existing transparency, colour keying, BiRefNet, rembg models or optional Robust Video Matting. Alpha cleanup, edge decontamination and body alignment help keep stacked frames clear.
+- **Keep the place around the figure.** Each frame can keep some of its own video around the figure — a soft halo that follows it, a frame around it, or the whole picture — so the strata carry the place they were filmed in (a static camera stacks it into a block of time; a moving one into a tunnel, like a "4D" street). Or do not cut at all and stack whole frames. Set when placing: changing it needs no new cut.
 - **Sculpt motion in space.** Arrange layers along a line, arc, S-curve, rising path or spiral, or **steer the trail by hand**: while the shot plays (or while Deforum draws), the arrows, W A S D, an on-screen joystick or DeforumationQT turn it left and right and make it climb. Adjust spacing, orientation and twist. Reuse a chain's frames in another arrangement.
 - **Animate time.** Display all layers at once, consume the chain as the present advances, or grow a trail behind the present.
 - **Direct the camera.** A **follow camera** keeps the figure where you want it — from which side, how high, how large in the picture, where it looks — and swings smoothly with the trail's turns; its proportions come from the lens and the figure's height. Or use keys along the chain, presets, and turn a freely chosen view into a keyframe.

@@ -1,0 +1,8 @@
+[
+ {"i":1,"en":"Checkpoint model","ctx":"[t] Forge Workspace checkpoint above Generate"},
+ {"i":2,"en":"Loading checkpoint…","ctx":"[t] Forge Workspace checkpoint loading status"},
+ {"i":3,"en":"Checkpoint ready","ctx":"[t] Forge Workspace checkpoint loading status"},
+ {"i":4,"en":"Checkpoint failed to load","ctx":"[t] Forge Workspace checkpoint loading status"},
+ {"i":5,"en":"Checkpoint is not loaded","ctx":"[t] Forge Workspace checkpoint loading status"},
+ {"i":6,"en":"Checkpoint status unavailable","ctx":"[t] Forge Workspace checkpoint loading status"}
+]

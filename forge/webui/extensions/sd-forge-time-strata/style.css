@@ -49,6 +49,9 @@
 input.ts-input[type=number] { width: 78px; }
 input.ts-input[type=text] { width: 180px; }
 .ts-file { max-width: 100%; font-size: 12px; }
+.ts-drop { margin-top: 6px; padding: 10px; border: 1px dashed var(--border-color-primary, #555); border-radius: 6px; font-size: 12px;
+           text-align: center; opacity: 0.8; }
+.ts-drop.ts-drop-on { border-color: #5fb4ff; background: rgba(95, 180, 255, 0.12); opacity: 1; }
 .ts-check { appearance: auto; accent-color: var(--ts-accent); width: 16px; height: 16px; margin: 4px 0; }
 /* Gradio draws its own boxes (a white tick on a white box when checked): ours show the accent colour when on */
 .ts-app input.ts-check { background-color: var(--input-background-fill, var(--ts-bg2)) !important; border: 1px solid var(--ts-dim) !important;

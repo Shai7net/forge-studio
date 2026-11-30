@@ -7,7 +7,24 @@ html.ws-on #quicksettings.ws-qs.ws-empty { display: none !important; }
 .ws-hidden { display: none !important; }
 
 /* ---- the checkpoint above Generate ---- */
-html.ws-on .ws-ckpt { display: flex; align-items: flex-end; gap: 6px; min-width: 0; margin-bottom: 6px; }
+html.ws-on .ws-ckpt { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 3px 6px;
+    /* Keep Gradio's options above the following Generate/tools while isolating the glow behind the field. */
+    position: relative; isolation: isolate; z-index: 10; min-width: 0; margin-bottom: 6px; }
+.ws-ckpt-title { grid-column: 1 / -1; height: 16px; line-height: 16px; font-size: 11px; font-weight: 650;
+    letter-spacing: .025em; color: var(--body-text-color, #dbe8df); }
+.ws-ckpt-status { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@property --ws-checkpoint-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+.ws-ckpt::before, .ws-ckpt::after { content: ''; position: absolute; inset: 17px -3px -3px; border-radius: 12px;
+    pointer-events: none; opacity: 0; z-index: -1; }
+.ws-ckpt[data-model-state="ready"]::before, .ws-ckpt[data-model-state="loading"]::before {
+    opacity: 1; border: 1px solid rgba(76, 239, 136, .65); box-shadow: 0 0 9px rgba(52, 230, 123, .3), 0 0 20px rgba(26, 197, 99, .12); }
+.ws-ckpt[data-model-state="loading"]::after { opacity: 1; padding: 2px;
+    background: conic-gradient(from var(--ws-checkpoint-angle), transparent 0deg 210deg, #158c47 260deg, #4cff98 310deg, #e1ffbb 335deg, transparent 360deg);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude;
+    filter: drop-shadow(0 0 3px #54ff94); animation: ws-checkpoint-orbit 1.8s linear infinite; }
+@keyframes ws-checkpoint-orbit { to { --ws-checkpoint-angle: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .ws-ckpt[data-model-state="loading"]::after { animation: none; --ws-checkpoint-angle: 310deg; } }
 html.ws-on .ws-ckpt > #setting_sd_model_checkpoint { flex: 1 1 auto; min-width: 0 !important; max-width: none !important; margin: 0 !important; }
 html.ws-on .ws-ckpt > #refresh_sd_model_checkpoint { flex: 0 0 auto; align-self: flex-end; margin-bottom: 2px; }
 
@@ -186,3 +203,41 @@ html.ws-on .ws-tools { min-height: 0 !important; }
     background: rgba(0,0,0,.6); color: #fff; font-size: 16px; }
 .ws-vr-open:hover { background: rgba(0,0,0,.8); }
 .ws-has-video > :not(.ws-video-result) { visibility: hidden; }   /* the GIF and the broken square of the MP4 */
+
+/* ---- img2img → Expand (javascript/expand.js; the tab is made in modules/ui.py) ---- */
+.ex-hidden { display: none !important; }
+#img2img_expand_controls .ex-controls { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; padding: 4px 2px; }
+.ex-left { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ex-right { flex: 0 1 320px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.ex-title { font-size: 13px; font-weight: 600; color: var(--body-text-color-subdued); }
+.ex-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+.ex-tile { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; height: 72px; padding: 6px 4px;
+    border: 1px solid var(--border-color-primary); border-radius: 8px; background: var(--block-background-fill); cursor: pointer; color: var(--body-text-color); }
+.ex-tile:hover { border-color: var(--color-accent); }
+.ex-tile.on { border-color: #f5a524; background: rgba(245,165,36,.12); color: #f5a524; }
+.ex-frame { display: block; border: 2px solid currentColor; border-radius: 3px; opacity: .85; }
+.ex-label { font-size: 12px; font-weight: 600; line-height: 1; }
+.ex-anchors { display: flex; gap: 6px; flex-wrap: wrap; }
+.ex-anchor { width: 40px; height: 34px; font-size: 18px; line-height: 1; border: 1px solid var(--border-color-primary); border-radius: 8px;
+    background: var(--block-background-fill); color: var(--body-text-color); cursor: pointer; }
+.ex-anchor.on { border-color: #f5a524; color: #f5a524; background: rgba(245,165,36,.12); }
+.ex-anchor:disabled { opacity: .3; cursor: default; }
+.ex-preview { width: 320px; max-width: 100%; height: auto; border-radius: 8px; background: var(--background-fill-secondary); }
+.ex-preview.empty { height: 0; }
+.ex-note { font-size: 12px; color: var(--body-text-color-subdued); text-align: center; }
+.ex-note.warn { color: #f5a524; }
+
+/* media-drop.js: while a picture or video is dragged, the boxes that take it are outlined */
+.ws-r-item[draggable="true"] { cursor: grab; }
+.ws-r-item[draggable="true"]:active { cursor: grabbing; }
+.ws-media-dragging .ws-drop-ok { outline: 2px dashed rgba(245, 165, 36, .75); outline-offset: -2px; position: relative; }
+.ws-media-dragging .ws-drop-hover { outline: 3px solid #f5a524; outline-offset: -3px; background-color: rgba(245, 165, 36, .08); }
+.ws-media-dragging .ws-drop-hover::after {
+    content: attr(data-ws-drop); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 50;
+    padding: 6px 14px; border-radius: 999px; background: #f5a524; color: #1a1205; font-weight: 600; font-size: 14px;
+    white-space: nowrap; pointer-events: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .35);
+}
+.ws-drop-done { animation: ws-drop-done .9s ease-out; }
+@keyframes ws-drop-done { from { box-shadow: 0 0 0 3px rgba(245, 165, 36, .9); } to { box-shadow: 0 0 0 3px rgba(245, 165, 36, 0); } }
+.ws-drop-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10000; max-width: 80vw;
+    padding: 10px 16px; border-radius: 10px; background: #2b1d10; color: #ffd9a0; border: 1px solid #f5a524; font-size: 14px; }

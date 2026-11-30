@@ -599,7 +599,19 @@ def create_ui():
                                     img2img_batch_png_info_dir = gr.Textbox(label="PNG info directory", **shared.hide_dirs, placeholder="Leave empty to use input directory", elem_id="img2img_batch_png_info_dir")
                                     img2img_batch_png_info_props = gr.CheckboxGroup(["Prompt", "Negative prompt", "Seed", "CFG scale", "Sampler", "Steps", "Model hash"], label="Parameters to take from png info", info="Prompts from png info will be appended to prompts set in ui.")
 
-                            img2img_tabs = [tab_img2img, tab_sketch, tab_inpaint, tab_inpaint_color, tab_inpaint_upload, tab_batch]
+                            # Forge Studio: a picture made bigger to another shape (modules/img2img_expand.py); after Batch, so the
+                            # other tabs keep their numbers. The tiles, the anchor and the preview are drawn by the page
+                            # (sd-forge-workspace/javascript/expand.js) into the two hidden fields.
+                            with gr.TabItem('Expand', id='expand', elem_id="img2img_expand_tab") as tab_expand:
+                                expand_image = gr.Image(label="Image to expand", show_label=False, source="upload", interactive=True, type="pil", image_mode="RGBA", elem_id="img2img_expand_image", height=min(opts.img2img_editor_height, 420))
+                                gr.HTML('<div class="ex-controls"></div>', elem_id="img2img_expand_controls")
+                                expand_ratio = gr.Textbox(value="16:9", show_label=False, elem_id="img2img_expand_ratio", elem_classes=["ex-hidden"], interactive=True)
+                                expand_anchor = gr.Textbox(value="center", show_label=False, elem_id="img2img_expand_anchor", elem_classes=["ex-hidden"], interactive=True)
+                                with gr.Row():
+                                    expand_extra = gr.Slider(minimum=0, maximum=50, step=5, value=0, label="Extra room on every side (%)", elem_id="img2img_expand_extra")
+                                    expand_strength = gr.Slider(minimum=0, maximum=1.0, step=0.05, value=0, label="How freely the new area is drawn (0 = auto)", elem_id="img2img_expand_strength")
+
+                            img2img_tabs = [tab_img2img, tab_sketch, tab_inpaint, tab_inpaint_color, tab_inpaint_upload, tab_batch, tab_expand]
 
                             for i, tab in enumerate(img2img_tabs):
                                 tab.select(fn=lambda tabnum=i: tabnum, inputs=[], outputs=[img2img_selected_tab])
@@ -782,6 +794,11 @@ def create_ui():
                     img2img_batch_use_png_info,
                     img2img_batch_png_info_props,
                     img2img_batch_png_info_dir,
+                    expand_image,
+                    expand_ratio,
+                    expand_anchor,
+                    expand_extra,
+                    expand_strength,
                 ] + custom_inputs,
                 outputs=[
                     output_panel.gallery,

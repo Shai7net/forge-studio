@@ -24,6 +24,8 @@
         refresh: ['Look for new ones', 'חיפוש חדשים'], none: ['Nothing yet: what you make shows here', 'עוד אין כלום: מה שתיצור יופיע כאן'],
         hint: ['Wheel: zoom · drag: move · double-click: fit', 'גלגלת: זום · גרירה: הזזה · לחיצה כפולה: התאמה'],
         thisOne: ['this generation', 'הג׳ינרוט הזה'],
+        drag: ['Click: view · drag: onto any picture or video box, the timeline, or a folder',
+            'לחיצה: צפייה · גרירה: לכל תיבת תמונה או וידאו, לציר הזמן או לתיקייה'],
     };
     const t = (k) => STR[k][he() ? 1 : 0];
     const app = () => gradioApp();
@@ -76,12 +78,26 @@
     function drawStrip(tab) {
         const box = app().querySelector(`#ws_recent_${tab} .ws-r-row`);
         if (!box) return;
+        // each one is dragged onto any picture or video box (media-drop.js), onto Forge Studio's timeline, or out
+        // to a folder
         box.replaceChildren(...(recent.length ? recent.map((it, i) => h('button', {type: 'button', class: 'ws-r-item' + (it.kind === 'video' ? ' video' : ''),
-            title: it.name, onclick: () => openViewer(tab, recentList(), i)},
+            title: it.name + '\n' + t('drag'), draggable: 'true', 'data-ws-media': it.url, 'data-ws-kind': it.kind, 'data-ws-name': it.name,
+            onclick: () => openViewer(tab, recentList(), i), ondragstart: dragItem},
         h('img', {src: it.thumb, alt: '', loading: 'lazy', draggable: 'false'}), it.kind === 'video' ? h('span', {class: 'ws-r-play'}, '▶') : null))
             : [h('span', {class: 'ws-r-none'}, t('none'))]));
         const label = app().querySelector(`#ws_recent_${tab} .ws-r-label`);
         if (label) label.textContent = t('recent');
+    }
+    function dragItem(e) {
+        const b = e.currentTarget, url = new URL(b.dataset.wsMedia, location.href).href;
+        const ext = (b.dataset.wsName.split('.').pop() || '').toLowerCase();
+        const mime = b.dataset.wsKind === 'video' ? 'video/' + (ext === 'mov' ? 'quicktime' : ext || 'mp4') : 'image/' + (ext === 'jpg' ? 'jpeg' : ext || 'png');
+        e.dataTransfer.effectAllowed = 'copy';
+        e.dataTransfer.setData('application/x-forge-studio-url', url);   // Forge Studio's timeline takes it
+        e.dataTransfer.setData('text/uri-list', url);
+        e.dataTransfer.setData('DownloadURL', `${mime}:${b.dataset.wsName}:${url}`);   // out to a folder: a copy
+        const img = b.querySelector('img');
+        if (img && img.complete) e.dataTransfer.setDragImage(img, img.width / 2, img.height / 2);
     }
     const recentList = () => recent.map((it) => ({src: it.url, kind: it.kind, name: it.name, path: it.path, thumb: it.thumb}));
 

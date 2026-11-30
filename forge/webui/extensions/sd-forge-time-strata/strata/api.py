@@ -130,7 +130,8 @@ async def api_upload(request: Request, project: str, filename: str = "upload", f
         _guard(lambda: store.clean_id(folder, "folder"))
         base = os.path.join(base, folder)
         os.makedirs(base, exist_ok=True)
-    name = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(filename))[-80:] or "upload"
+    # (letters of any language stay: a Hebrew file name became "_____.mp4")
+    name = re.sub(r"[^\w.-]", "_", os.path.basename(filename))[-80:] or "upload"
     stem, extension = os.path.splitext(name)
     target = os.path.join(base, name)
     n = 2

@@ -1,3 +1,6 @@
 [
- {"i": 0, "en": "Model settings", "ctx": "card title in txt2img/img2img (sd-forge-workspace): SD VAE, Clip skip, face restoration"}
+ {"i": 0, "en": "Model settings", "ctx": "card title in txt2img/img2img (sd-forge-workspace): SD VAE, Clip skip, face restoration"},
+ {"i": 1, "en": "Expand", "ctx": "img2img sub-tab: make a picture bigger to another shape (outpainting)"},
+ {"i": 2, "en": "Extra room on every side (%)", "ctx": "slider in img2img → Expand: grow the picture on all sides too"},
+ {"i": 3, "en": "How freely the new area is drawn (0 = auto)", "ctx": "slider in img2img → Expand: the denoising strength of the new area; 0 lets it be chosen by the model"}
 ]

@@ -90,14 +90,23 @@
         b.note = el('span', {class: 'fs-peek-note', dir: 'auto'});
         b.bar = el('div', {class: 'fs-peek-bar'}, b.toggle, b.project, b.chip, b.add, b.go, b.note);
         // a file from a folder brought over the bar opens the drawer; let go on the bar, it goes at the end
-        const hasFiles = (e) => Array.from((e.dataTransfer && e.dataTransfer.types) || []).includes('Files');
+        // and the same for a picture or video of this Forge dragged over (the Recent strip, a result: 2026-11-28)
+        const types = (e) => Array.from((e.dataTransfer && e.dataTransfer.types) || []);
+        const hasFiles = (e) => types(e).includes('Files');
+        const hasUrl = (e) => types(e).includes('application/x-forge-studio-url');
         b.bar.addEventListener('dragover', (e) => {
-            if (!hasFiles(e)) return;
+            if (!hasFiles(e) && !hasUrl(e)) return;
             e.preventDefault();
             e.dataTransfer.dropEffect = 'copy';
             if (open !== spot.id) show(spot.id);
         });
         b.bar.addEventListener('drop', (e) => {
+            if (hasUrl(e) && !hasFiles(e)) {
+                e.preventDefault();
+                const url = e.dataTransfer.getData('application/x-forge-studio-url');
+                if (url) FS.guard(() => FS.addOutside({urls: [url]}, {time: FS.total()}))();
+                return;
+            }
             if (!hasFiles(e)) return;
             e.preventDefault();
             const files = Array.from(e.dataTransfer.files || []).filter((f) => /^(image|video|audio)\//.test(f.type));

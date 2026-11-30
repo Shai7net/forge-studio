@@ -22,6 +22,9 @@ DEFAULTS = {
     "align": "centre", "scale": "steady", "baseline": 0.95, "figure": 0.84, "smooth": 3.0, "ground": 12,
     "height": 768, "width": None,
     "upscale": None,        # Real-ESRGAN before the cut, as "model:scale" (see upscale.CHOICES), for small footage
+    # some of the video's own picture kept around the figure in every frame (cut.surrounded); set when placing,
+    # so "Place again" changes it without cutting again
+    "surround": 0.0, "surround_reach": 0.12, "surround_soft": 0.05, "surround_shape": "figure",
 }
 
 
@@ -74,6 +77,9 @@ def _decide(frames, options, video=False):
     frames = frames if isinstance(frames, (list, tuple)) else [frames]
     first = frames[0]
     matte = options["matte"]
+    if matte == "none":
+        # nothing cut away: every frame whole (a walk down a street with no one in it, stacked in time)
+        return {"matte": "none", "key_colour": [0.0, 0.0, 0.0], "border_spread": 0.0, "model": None}
     seen = [(cut.border_colour(f), float(f[..., :3].mean())) for f in frames[::4]]
     lit = [(colour, spread) for (colour, spread), bright in seen if bright > 14] or [seen[0][0]]
     colour, spread = max(lit, key=lambda pair: pair[1])       # the busiest border of the frames that show something
@@ -98,6 +104,8 @@ def _decide(frames, options, video=False):
 
 def _alpha_of(frame, decided, options, prior=None, matter=None):
     matte = decided["matte"]
+    if matte == "none":
+        return np.ones(frame.shape[:2], np.float32)
     if matte == "alpha":
         raw = frame[..., 3].astype(np.float32) / 255.0
     elif matte == "key":
@@ -246,6 +254,10 @@ def _place_pass(job, project, chain_id, frames, measures, decided, options, draw
     height = int(options["height"])
     make, out_folder = store.next_make(project, chain_id)
     background = decided["key_colour"] if decided["matte"] in ("key", "keymodel") else None
+    surround = float(options.get("surround") or 0)
+    # (the surroundings are the video's own picture: its colours stay as filmed, and the frame's edges fade)
+    whole = decided["matte"] == "none" or surround > 0
+    fade = cut.edge_fade(width, height, max(0.01, float(options.get("surround_soft") or 0.05))) if whole else None
     count = len(measures)
     figure_heights = []
     agreements = []
@@ -255,7 +267,12 @@ def _place_pass(job, project, chain_id, frames, measures, decided, options, draw
         alpha = _load_alpha(os.path.join(folder, "alpha", f"{n:06d}.png"))
         if drawn and background is not None:
             agreements.append(cut.agreement(frame, alpha, background))
-        placed = cut.render_frame(frame, alpha, plan[n], width, height, background, straight=decided["matte"] == "alpha")
+        shown = cut.surrounded(alpha, surround, float(options.get("surround_reach") or 0.12), float(options.get("surround_soft") or 0.05),
+                               options.get("surround_shape") or "figure") if surround > 0 and decided["matte"] != "none" else alpha
+        placed = cut.render_frame(frame, shown, plan[n], width, height, None if whole else background,
+                                  straight=decided["matte"] == "alpha" or whole)
+        if fade is not None:
+            placed[..., 3] = (placed[..., 3].astype(np.float32) * fade).round().astype(np.uint8)
         Image.fromarray(placed, "RGBA").save(os.path.join(out_folder, f"{n:06d}.webp"), "WEBP", quality=90, alpha_quality=100, method=2)
         if not measures[n].get("empty"):
             s, _dx, dy = plan[n]

@@ -366,7 +366,24 @@
 
         // the source and the cut
         const files = h('input', { type: 'file', class: 'ts-file', multiple: true, accept: 'video/*,image/*,.zip' });
-        files.addEventListener('change', () => { UI.files = files.files; });
+        const chosen = () => UI.files && UI.files.length
+            ? note('Chosen: {0}', UI.files.length === 1 ? `${UI.files[0].name} (${fmt(UI.files[0].size / 1048576, 1)} MB)` : T('{0} files', UI.files.length)) : null;
+        const chosenBox = h('div', {}, chosen());
+        files.addEventListener('change', () => { UI.files = files.files; chosenBox.replaceChildren(...[chosen()].filter(Boolean)); });
+        // a video or pictures dragged onto the source field from a folder are taken too
+        const dropZone = h('div', { class: 'ts-drop', t: 'or drag a video here' });
+        const dropping = on => dropZone.classList.toggle('ts-drop-on', on);
+        const fromFolder = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+        for (const el of [dropZone, files]) {
+            el.addEventListener('dragover', e => { if (!fromFolder(e)) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; dropping(true); });
+            el.addEventListener('dragleave', () => dropping(false));
+            el.addEventListener('drop', e => {
+                if (!fromFolder(e) || !e.dataTransfer.files.length) return;
+                e.preventDefault(); e.stopPropagation(); dropping(false);
+                UI.files = e.dataTransfer.files;
+                chosenBox.replaceChildren(...[chosen()].filter(Boolean));
+            });
+        }
         const progress = progressBox('cut:' + c.id);
         progress.dataset.place = 'cut:' + c.id;
         const cut = c.cut;
@@ -376,13 +393,14 @@
         const videoModels = allModels.filter(m => m.kind === 'video' && m.ready).map(m => [m.name, m.name === 'rvm' ? T('RVM (best)') : T('RVM (fast)')]);
         put(body, section('Source and cut', !c.make,
             note('A video of one figure, or its frames as pictures (PNG with transparency is used as it is). The figure is cut out, cleaned so that hundreds of frames stack without fog, and held in the middle on one ground line.'),
-            row(field('Video or pictures', files)),
+            row(field('Video or pictures', h('div', {}, files, dropZone, chosenBox))),
             row(field('From second', number(cut, 'start', { min: 0 })), field('To second', number(cut, 'end', { min: 0, empty: null, placeholder: T('end') })),
                 field('Frames a second', number(cut, 'fps', { min: 1, max: 120, empty: null, placeholder: T('all') }), 'How many frames of each second are taken (empty: every frame). Fewer frames: a shorter chain, faster passing.'),
                 field('At most', number(cut, 'max_frames', { min: 2, max: 2000, step: 1 })),
                 field('Black bars', select(cut, 'crop', [['auto', 'Cut away'], ['none', 'Keep']]), 'Black bars around the picture (a wide film in an upright video) are found and cut away, so they are not taken for the backdrop')),
             row(field('Background', select(cut, 'matte', [['auto', 'Decide by itself'], ...(videoModels.length ? [['rvm', 'People in a video, fast (RVM)']] : []),
-                                                           ['model', 'Remove with a model'], ['key', 'A flat colour'], ['alpha', 'Already transparent']], () => { cut.model = null; renderPanel(); }),
+                                                           ['model', 'Remove with a model'], ['key', 'A flat colour'], ['alpha', 'Already transparent'],
+                                                           ['none', 'Do not cut: the whole picture']], () => { cut.model = null; renderPanel(); }),
                       'Decide by itself: its own transparency, a flat backdrop, otherwise the best picture model (BiRefNet-lite). RVM is ten times faster but leaves holes where a figure has the background\'s colour.'),
                 cut.matte === 'model' ? field('Model', select(cut, 'model', [[null, T('the best one here')], ...models])) : null,
                 cut.matte === 'rvm' ? field('Model', select(cut, 'model', [[null, T('RVM (best)')], ...videoModels.filter(m => m[0] !== 'rvm')])) : null,
@@ -405,12 +423,24 @@
                     if (!UI.files || !UI.files.length) {
                         if (!c.source) throw new Error('Choose a video or pictures first');
                         await run(progress, p => E.cutChain(c.id, false, p));
-                    } else await run(progress, p => E.makeChain(c.id, UI.files, p));
+                    } else await run(progress, (p, signal) => E.makeChain(c.id, UI.files, p, signal));
                     UI.files = null; say(T('The chain is ready: {0} frames', c.frames), 'ok'); renderPanel();
                 }, { class: 'ts-btn ts-primary' }),
                 c.make ? button('Place again', async () => { await run(progress, p => E.cutChain(c.id, true, p)); say(T('Placed again'), 'ok'); renderPanel(); },
                                 { tt: 'Change how the frames are held and their size, without cutting them out again' }) : null),
             progress));
+
+        // some of the video's own picture kept around the figure in every frame (as in a 4D street of whole frames)
+        const around = cut.surround_shape || 'figure';
+        put(body, section('Background around the figure', +cut.surround > 0 || cut.matte === 'none',
+            note('Each frame can keep some of its own video around the figure: a soft halo that follows it, a frame around it, or the whole picture, so the strata carry the place they were filmed in. Changing it only places the frames again; nothing is cut again.'),
+            row(field('How much of it', slider(cut, 'surround', { min: 0, max: 1, step: 0.05 }), '0: only the figure, cut clean; 1: all of the background around it, solid'),
+                field('Shape', select(cut, 'surround_shape', [['figure', 'Following the figure'], ['box', 'A frame around the figure'], ['frame', 'The whole picture']], () => renderPanel()))),
+            row(around !== 'frame' ? field('How far around', slider(cut, 'surround_reach', { min: 0.02, max: 0.6, step: 0.01 }), 'How far the background reaches out from the figure, as a share of the frame\'s height') : null,
+                field('Soft edge', slider(cut, 'surround_soft', { min: 0.01, max: 0.3, step: 0.01 }), 'How wide the edge where the background fades away')),
+            c.make ? row(button('Place again with this background', async () => {
+                await run(progress, p => E.cutChain(c.id, true, p)); say(T('Placed again'), 'ok'); renderPanel();
+            }, { class: 'ts-btn ts-primary' })) : null));
         if (c.make) {
             const suspects = (c.suspects || []).length;
             const figureless = (c.figureless || []).length;
@@ -556,8 +586,10 @@
     async function run(box, work) {
         if (UI.busyWork) throw new Error('Something is already being made; wait for it');
         const label = h('div', { class: 'ts-progress-text' }), bar = h('div', { class: 'ts-bar-fill' }), picture = h('img', { class: 'ts-progress-img' });
-        // (the job's own Cancel lives in its progress box, so it is there however the panel is drawn again)
-        const cancel = button('Cancel', async () => { if (UI.busy) await E.api('job/cancel', { id: UI.busy }); }, { tt: 'Stop this job' });
+        // (the job's own Cancel lives in its progress box, so it is there however the panel is drawn again; it also
+        // stops an upload still under way, which has no job yet)
+        const stopper = new AbortController();
+        const cancel = button('Cancel', async () => { stopper.abort(); if (UI.busy) await E.api('job/cancel', { id: UI.busy }); }, { tt: 'Stop this job' });
         box.innerHTML = ''; box.append(h('div', { class: 'ts-bar-track' }, bar), h('div', { class: 'ts-row' }, label, cancel), picture);
         UI.jobView = { place: box.dataset.place, box };
         UI.busyWork = true;
@@ -567,7 +599,7 @@
                 label.textContent = T(job.stage || job.status || '') + (job.position ? ' · ' + T('waiting, {0} before it', job.position) : '');
                 if (job.progress != null) bar.style.width = (job.progress * 100).toFixed(1) + '%';
                 if (job.preview) picture.src = job.preview;
-            });
+            }, stopper.signal);
         } finally { UI.busyWork = false; UI.busy = null; UI.jobView = null; }
     }
 

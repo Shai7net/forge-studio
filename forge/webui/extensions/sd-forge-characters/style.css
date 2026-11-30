@@ -3,6 +3,145 @@
 /* Open dropdown lists drew see-through over the boxes below in this Forge theme. */
 #ch_main ul.options { background: var(--background-fill-primary, #1f2937) !important; z-index: 50;
                       box-shadow: 0 4px 14px rgba(0,0,0,.35); }
-#ch_library .thumbnail-item, #ch_results .thumbnail-item { background: #d9d9d9; }
-#ch_refresh { align-self: flex-end; max-width: 48px; }
 .ch-hidden { display: none !important; }
+
+/* ---- shared (characters-app.js, characters-board.js) ---- */
+.ch-app, .ch-board, :is(#ch_app, #ch_board) .ch-app, :is(#ch_app, #ch_board) .ch-board { --ch-line: var(--border-color-primary, #374151); --ch-bg: var(--block-background-fill, #111827);
+    --ch-bg2: var(--background-fill-secondary, #1f2937); --ch-text: var(--body-text-color, #e5e7eb);
+    --ch-dim: var(--body-text-color-subdued, #9ca3af); --ch-accent: #f5a524; color: var(--ch-text); }
+.ch-card, :is(#ch_app, #ch_board) .ch-card { background: var(--ch-bg); border: 1px solid var(--ch-line); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+.ch-empty, :is(#ch_app, #ch_board) .ch-empty { color: var(--ch-dim); padding: 28px 12px; text-align: center; }
+.ch-sub, :is(#ch_app, #ch_board) .ch-sub { font-size: 13px; margin-top: 2px; }
+.ch-sub.dim, :is(#ch_app, #ch_board) .ch-sub.dim { color: var(--ch-dim); }
+.ch-input, :is(#ch_app, #ch_board) .ch-input { background: var(--ch-bg2); color: var(--ch-text); border: 1px solid var(--ch-line); border-radius: 6px; padding: 6px 8px;
+    font: inherit; font-size: 14px; min-width: 0; }
+.ch-input:focus, :is(#ch_app, #ch_board) .ch-input:focus { outline: none; border-color: var(--ch-accent); }
+textarea.ch-input, :is(#ch_app, #ch_board) textarea.ch-input { width: 100%; box-sizing: border-box; resize: vertical; }
+.ch-btn, :is(#ch_app, #ch_board) .ch-btn { background: var(--ch-bg2); color: var(--ch-text); border: 1px solid var(--ch-line); border-radius: 7px; padding: 6px 12px;
+    font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.ch-btn:hover:not(:disabled), :is(#ch_app, #ch_board) .ch-btn:hover:not(:disabled) { border-color: var(--ch-accent); }
+.ch-btn:disabled, :is(#ch_app, #ch_board) .ch-btn:disabled { opacity: .45; cursor: default; }
+.ch-btn.primary, :is(#ch_app, #ch_board) .ch-btn.primary { background: linear-gradient(180deg, #fb923c, #ea580c); border-color: #ea580c; color: #fff; font-weight: 600; }
+.ch-btn.danger:hover:not(:disabled), :is(#ch_app, #ch_board) .ch-btn.danger:hover:not(:disabled) { border-color: #ef4444; color: #fca5a5; }
+.ch-btn.small, :is(#ch_app, #ch_board) .ch-btn.small { padding: 4px 9px; font-size: 13px; }
+.ch-btn.send, :is(#ch_app, #ch_board) .ch-btn.send { font-weight: 600; }
+.ch-toast { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 10001; max-width: 80vw; padding: 10px 16px;
+    border-radius: 10px; background: #1f2937; color: #e5e7eb; border: 1px solid #4b5563; font-size: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+.ch-toast.ok { border-color: #22c55e; }
+.ch-toast.error { border-color: #ef4444; color: #fecaca; }
+.ch-lightbox { position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,.88); display: grid; place-items: center; }
+.ch-lb-media { max-width: 94vw; max-height: 92vh; object-fit: contain; border-radius: 6px; }
+.ch-lb-close { position: absolute; top: 14px; inset-inline-end: 18px; font-size: 22px; background: none; border: 0; color: #fff; cursor: pointer; }
+.ch-menu { position: absolute; z-index: 10000; min-width: 240px; max-width: 320px; max-height: 360px; overflow: auto; background: #1f2937;
+    border: 1px solid #4b5563; border-radius: 8px; padding: 6px; box-shadow: 0 8px 28px rgba(0,0,0,.45); }
+.ch-menu-item { display: block; width: 100%; text-align: start; background: none; border: 0; color: #e5e7eb; padding: 5px 8px; border-radius: 5px; cursor: pointer; font-size: 14px; }
+.ch-menu-item:hover { background: #374151; }
+.ch-send, :is(#ch_app, #ch_board) .ch-send { border-top: 1px solid var(--ch-line); margin-top: 10px; padding-top: 10px; display: grid; gap: 8px; }
+.ch-send-title, :is(#ch_app, #ch_board) .ch-send-title { font-weight: 600; }
+.ch-send-row, :is(#ch_app, #ch_board) .ch-send-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* ---- the main view and the library ---- */
+.ch-view-stage, :is(#ch_app, #ch_board) .ch-view-stage { background: #d9d9d9; border-radius: 8px; display: grid; place-items: center; min-height: 260px; overflow: hidden; }
+.ch-view-img, :is(#ch_app, #ch_board) .ch-view-img { max-width: 100%; max-height: 520px; object-fit: contain; cursor: zoom-in; display: block; }
+.ch-view-head, :is(#ch_app, #ch_board) .ch-view-head { margin: 10px 0 4px; }
+.ch-sheet-row, :is(#ch_app, #ch_board) .ch-sheet-row { display: flex; gap: 8px; margin: 8px 0; overflow-x: auto; }
+.ch-sheet-pick, :is(#ch_app, #ch_board) .ch-sheet-pick { flex: 0 0 auto; width: 92px; padding: 0; background: #d9d9d9; border: 2px solid transparent; border-radius: 6px; cursor: pointer;
+    display: grid; overflow: hidden; color: #111; font-size: 11px; }
+.ch-sheet-pick img, :is(#ch_app, #ch_board) .ch-sheet-pick img { width: 100%; height: 70px; object-fit: contain; }
+.ch-sheet-pick.on, :is(#ch_app, #ch_board) .ch-sheet-pick.on { border-color: var(--ch-accent); }
+.ch-form, :is(#ch_app, #ch_board) .ch-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 6px; }
+.ch-form label, :is(#ch_app, #ch_board) .ch-form label { display: grid; gap: 3px; font-size: 13px; color: var(--ch-dim); flex: 1 1 140px; }
+.ch-words, :is(#ch_app, #ch_board) .ch-words { min-height: 44px; }
+.ch-lib-head, :is(#ch_app, #ch_board) .ch-lib-head { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.ch-lib-head b, :is(#ch_app, #ch_board) .ch-lib-head b { flex: 1 1 auto; }
+.ch-grid, :is(#ch_app, #ch_board) .ch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; max-height: 470px; overflow: auto; }
+.ch-tile, :is(#ch_app, #ch_board) .ch-tile { position: relative; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: #d9d9d9; cursor: pointer;
+    display: grid; grid-template-rows: 96px auto auto; text-align: start; }
+.ch-tile img, :is(#ch_app, #ch_board) .ch-tile img { width: 100%; height: 96px; object-fit: contain; }
+.ch-tile.on, :is(#ch_app, #ch_board) .ch-tile.on { border-color: var(--ch-accent); }
+.ch-tile:hover, :is(#ch_app, #ch_board) .ch-tile:hover { border-color: rgba(245,165,36,.6); }
+.ch-tile-name, :is(#ch_app, #ch_board) .ch-tile-name { background: #111827; color: #f3f4f6; font-size: 12px; padding: 3px 6px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-tile-proj, :is(#ch_app, #ch_board) .ch-tile-proj { background: #111827; color: #9ca3af; font-size: 11px; padding: 0 6px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- the storyboard ---- */
+.chb-top, :is(#ch_app, #ch_board) .chb-top { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+.chb-top > b, :is(#ch_app, #ch_board) .chb-top > b { font-size: 16px; }
+.chb-proj, :is(#ch_app, #ch_board) .chb-proj { display: flex; gap: 6px; align-items: center; color: var(--ch-dim); font-size: 14px; }
+.chb-first, :is(#ch_app, #ch_board) .chb-first { border: 1px dashed var(--ch-line); border-radius: 10px; }
+.chb-body, :is(#ch_app, #ch_board) .chb-body { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 900px) { .chb-body { grid-template-columns: 1fr; } }
+.chb-side, :is(#ch_app, #ch_board) .chb-side { position: sticky; top: 8px; max-height: calc(100vh - 40px); overflow: auto; padding: 8px; }
+.chb-node, :is(#ch_app, #ch_board) .chb-node { display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 6px; cursor: pointer; font-size: 14px; user-select: none; }
+.chb-node:hover, :is(#ch_app, #ch_board) .chb-node:hover { background: var(--ch-bg2); }
+.chb-node.on, :is(#ch_app, #ch_board) .chb-node.on { background: rgba(245,165,36,.16); outline: 1px solid rgba(245,165,36,.55); }
+.chb-node.drop, .chb-card.drop, .chb-asset.drop, :is(#ch_app, #ch_board) .chb-node.drop, :is(#ch_app, #ch_board) .chb-card.drop, :is(#ch_app, #ch_board) .chb-asset.drop { outline: 2px dashed var(--ch-accent); }
+.chb-twisty, :is(#ch_app, #ch_board) .chb-twisty { width: 14px; display: inline-block; text-align: center; color: var(--ch-dim); }
+.chb-name, :is(#ch_app, #ch_board) .chb-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chb-count, :is(#ch_app, #ch_board) .chb-count { font-size: 11px; background: #374151; border-radius: 9px; padding: 0 6px; color: #d1d5db; }
+.chb-hint, :is(#ch_app, #ch_board) .chb-hint { padding: 8px 4px 2px; }
+.chb-dot, :is(#ch_app, #ch_board) .chb-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; display: inline-block; background: #6b7280; }
+.chb-dot.ready, :is(#ch_app, #ch_board) .chb-dot.ready { background: #60a5fa; }
+.chb-dot.sent, :is(#ch_app, #ch_board) .chb-dot.sent { background: #f59e0b; }
+.chb-dot.done, :is(#ch_app, #ch_board) .chb-dot.done { background: #22c55e; }
+.chb-crumbs, :is(#ch_app, #ch_board) .chb-crumbs { font-size: 13px; color: var(--ch-dim); margin-bottom: 4px; }
+.chb-crumbs a, :is(#ch_app, #ch_board) .chb-crumbs a { color: var(--ch-dim); text-decoration: none; }
+.chb-crumbs a:hover, :is(#ch_app, #ch_board) .chb-crumbs a:hover { color: var(--ch-accent); }
+.chb-title, :is(#ch_app, #ch_board) .chb-title { display: flex; align-items: baseline; gap: 10px; font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+.chb-kind, :is(#ch_app, #ch_board) .chb-kind { font-size: 12px; font-weight: 400; color: var(--ch-dim); text-transform: uppercase; letter-spacing: .06em; }
+.chb-tools, :is(#ch_app, #ch_board) .chb-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.chb-cards, :is(#ch_app, #ch_board) .chb-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.chb-card, :is(#ch_app, #ch_board) .chb-card { background: var(--ch-bg2); border: 1px solid var(--ch-line); border-radius: 9px; overflow: hidden; cursor: pointer; }
+.chb-card:hover, :is(#ch_app, #ch_board) .chb-card:hover { border-color: var(--ch-accent); }
+.chb-thumb, :is(#ch_app, #ch_board) .chb-thumb { position: relative; aspect-ratio: 16 / 9; background: #0b0f17; display: grid; place-items: center; }
+.chb-thumb img, .chb-thumb video, :is(#ch_app, #ch_board) .chb-thumb img, :is(#ch_app, #ch_board) .chb-thumb video { width: 100%; height: 100%; object-fit: cover; }
+.chb-noimg, :is(#ch_app, #ch_board) .chb-noimg { font-size: 30px; opacity: .45; }
+.chb-num, :is(#ch_app, #ch_board) .chb-num { position: absolute; top: 5px; inset-inline-start: 5px; min-width: 20px; height: 20px; border-radius: 10px; background: rgba(0,0,0,.72);
+    color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; padding: 0 5px; z-index: 1; }
+.chb-card-name, :is(#ch_app, #ch_board) .chb-card-name { display: flex; gap: 6px; align-items: center; font-weight: 600; padding: 7px 9px 0; font-size: 14px; }
+.chb-card-note, :is(#ch_app, #ch_board) .chb-card-note { padding: 2px 9px; font-size: 12px; color: var(--ch-dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.chb-card-meta, :is(#ch_app, #ch_board) .chb-card-meta { padding: 3px 9px 8px; font-size: 11px; color: var(--ch-dim); }
+.chb-work, :is(#ch_app, #ch_board) .chb-work { display: grid; gap: 6px; }
+.chb-label, :is(#ch_app, #ch_board) .chb-label { font-weight: 600; font-size: 14px; margin-top: 8px; }
+.chb-chips, :is(#ch_app, #ch_board) .chb-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chb-chip, :is(#ch_app, #ch_board) .chb-chip { background: var(--ch-bg2); color: var(--ch-text); border: 1px solid var(--ch-line); border-radius: 999px; padding: 3px 10px; font-size: 13px; cursor: pointer; }
+.chb-chip.on, :is(#ch_app, #ch_board) .chb-chip.on { background: rgba(245,165,36,.2); border-color: var(--ch-accent); color: #fde68a; }
+.chb-drop, :is(#ch_app, #ch_board) .chb-drop { border: 1px dashed var(--ch-line); border-radius: 9px; padding: 8px; }
+.chb-drop.drop, :is(#ch_app, #ch_board) .chb-drop.drop { border-color: var(--ch-accent); background: rgba(245,165,36,.07); }
+.chb-assets, :is(#ch_app, #ch_board) .chb-assets { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.chb-asset, :is(#ch_app, #ch_board) .chb-asset { position: relative; width: 128px; background: #d9d9d9; border-radius: 8px; overflow: hidden; display: grid; grid-template-rows: 96px auto; cursor: grab; }
+.chb-asset img, :is(#ch_app, #ch_board) .chb-asset img { width: 100%; height: 96px; object-fit: contain; cursor: zoom-in; }
+.chb-asset-label, :is(#ch_app, #ch_board) .chb-asset-label { border: 0; background: #111827; color: #f3f4f6; font-size: 12px; padding: 4px 6px; min-width: 0; }
+.chb-x, :is(#ch_app, #ch_board) .chb-x { position: absolute; top: 4px; inset-inline-end: 4px; width: 22px; height: 22px; border-radius: 11px; border: 0; background: rgba(0,0,0,.65);
+    color: #fff; cursor: pointer; font-size: 12px; z-index: 1; }
+.chb-add, :is(#ch_app, #ch_board) .chb-add { width: 128px; min-height: 120px; border: 1px dashed var(--ch-line); border-radius: 8px; background: none; color: var(--ch-dim); cursor: pointer; font-size: 14px; }
+.chb-add:hover, :is(#ch_app, #ch_board) .chb-add:hover { border-color: var(--ch-accent); color: var(--ch-text); }
+.chb-cast, :is(#ch_app, #ch_board) .chb-cast { margin-top: 2px; }
+.chb-cast-row, :is(#ch_app, #ch_board) .chb-cast-row { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0; }
+.chb-cast-item, :is(#ch_app, #ch_board) .chb-cast-item { flex: 0 0 auto; width: 76px; padding: 0; border: 1px solid var(--ch-line); border-radius: 7px; overflow: hidden; background: #d9d9d9; cursor: pointer;
+    display: grid; grid-template-rows: 56px auto; }
+.chb-cast-item:hover, :is(#ch_app, #ch_board) .chb-cast-item:hover { border-color: var(--ch-accent); }
+.chb-cast-item img, :is(#ch_app, #ch_board) .chb-cast-item img { width: 100%; height: 56px; object-fit: contain; }
+.chb-cast-item span, :is(#ch_app, #ch_board) .chb-cast-item span { background: #111827; color: #e5e7eb; font-size: 11px; padding: 2px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chb-target, :is(#ch_app, #ch_board) .chb-target { max-width: 260px; }
+.chb-results, :is(#ch_app, #ch_board) .chb-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.chb-result, :is(#ch_app, #ch_board) .chb-result { position: relative; border: 2px solid transparent; border-radius: 9px; overflow: hidden; background: #0b0f17; }
+.chb-result.chosen, :is(#ch_app, #ch_board) .chb-result.chosen { border-color: var(--ch-accent); }
+.chb-result img, .chb-result video, :is(#ch_app, #ch_board) .chb-result img, :is(#ch_app, #ch_board) .chb-result video { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; display: block; cursor: zoom-in; }
+.chb-result-tools, :is(#ch_app, #ch_board) .chb-result-tools { display: flex; gap: 4px; padding: 5px; background: #111827; }
+.chb-result-tools button, :is(#ch_app, #ch_board) .chb-result-tools button { background: #1f2937; border: 1px solid #374151; color: #e5e7eb; border-radius: 6px; cursor: pointer; padding: 2px 8px; font-size: 13px; }
+.chb-result-tools button.on, :is(#ch_app, #ch_board) .chb-result-tools button.on { color: var(--ch-accent, #f5a524); border-color: #f5a524; }
+.chb-dialog { position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,.6); display: grid; place-items: center; }
+.chb-dialog-box { background: #111827; color: #e5e7eb; border: 1px solid #4b5563; border-radius: 12px; padding: 18px; display: grid; gap: 10px; min-width: 340px; }
+.chb-radio { font-size: 14px; cursor: pointer; }
+.chb-follow { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9999; display: flex; gap: 12px; align-items: center;
+    flex-wrap: wrap; max-width: 94vw; padding: 8px 12px; border-radius: 12px; background: #111827; color: #e5e7eb; border: 1px solid #f5a524;
+    box-shadow: 0 8px 28px rgba(0,0,0,.5); font-size: 14px; }
+.chb-follow .ch-btn { background: #1f2937; color: #e5e7eb; border: 1px solid #4b5563; border-radius: 7px; padding: 4px 9px; font-size: 13px; cursor: pointer; }
+
+.chb-dialog, .chb-follow, .ch-menu { --ch-line: #4b5563; --ch-bg2: #1f2937; --ch-text: #e5e7eb; --ch-dim: #9ca3af; --ch-accent: #f5a524; }
+:is(#ch_app, #ch_board) .ch-input::placeholder { color: var(--ch-dim); opacity: .7; }
+:is(#ch_board) .chb-thumb { overflow: hidden; }
+:is(#ch_board) .chb-thumb img, :is(#ch_board) .chb-thumb video { position: absolute; inset: 0; }
+:is(#ch_board) .chb-own > summary { cursor: pointer; font-weight: 600; color: var(--ch-dim); padding: 2px 0; }
+:is(#ch_board) .chb-own[open] > summary { margin-bottom: 6px; }
+.chb-follow, .ch-toast, .ch-menu, .chb-dialog { font-family: "Source Sans Pro", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }

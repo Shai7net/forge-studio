@@ -1,41 +1,66 @@
 # Characters
 
-A character manager for Forge: describe a character in any language (or give a reference picture), get a
-consistent **character sheet** drawn by FLUX 3 Klein over a pose template, keep your characters in **projects**, and
-send one to Video Studio's **Ingredients to Video** with a Wan prompt written for it.
+A character manager and a storyboard for Forge: describe a character in any language (or give a reference picture),
+get a consistent **character sheet** drawn by FLUX 3 Klein over a pose template, keep your characters in
+**projects**, and send them anywhere: Video Studio's **Ingredients to Video** and **Image to Video**, **FIBO /
+FLUX 3 native controls**, **img2img**, **Inpaint**. The **🎬 Storyboard** sub-tab plans a film or a series as folders
+(episodes, scenes, shots) whose pictures and words go out in one press, and whose results come back into the shot.
 
-## How to use
+## 🎭 Characters
+
+The tab has one place that shows things: the **main view** on the right. The sheets you just drew show there, and so
+does the character you click in **My characters** under it.
 
 1. Select **FLUX 3 Klein** at the top of the page (it draws the sheets).
-2. In **The character**, write who you want - Hebrew, English, any language: *"סבא חביב בן 70 עם זקן לבן ארוך,
-   משקפיים עגולים, כובע קסקט חום, סוודר ירוק סרוג"*. Press **✨ Create the character sheet**. The prompt writer (the
-   🌐 of the hebrew-translator extension) first turns the words into the character - a JSON with `name`, `summary`,
-   `appearance`, `style` and `avoid` - and leaves it in the box, where you can change it. 🌐 in the box does the same
-   step alone, and 👍 / 👎 under it teach the writer, as in every prompt field.
+2. In **The character** (left), write who you want - Hebrew, English, any language: *"סבא חביב בן 70 עם זקן לבן
+   ארוך, משקפיים עגולים, כובע קסקט חום, סוודר ירוק סרוג"*. Press **✨ Create the character sheet**. The prompt writer
+   (the 🌐 of the hebrew-translator extension) first turns the words into the character - a JSON with `name`,
+   `summary`, `appearance`, `style` and `avoid` - and leaves it in the box, where you can change it.
 3. Optional: a **Reference picture** - the character is made from it (with or without words).
 4. **Pose template**: the layout of the sheet. The built-in one is an OpenPose sheet (front, side and back with arms
-   out, three rows of heads turning, a big close-up). Put your own picture there; **Make this template the default**
-   keeps it (a copy goes to `output/characters/_templates`).
-5. **Sheets to draw**: 1-4 versions with consecutive seeds; click the one to keep, name it, choose or type a
-   **Project**, and **💾 Save the character**.
-6. **My characters**: all projects or one, search by name or words. Click a character to rename it, move it to
-   another project, draw new versions of it (✏️ puts it back in the create column) or delete it (it moves to
-   `output/characters/_trash`, nothing is erased).
-7. **A video with this character**: write what it does, in any language (optional), and press **🎬 Send to
-   Ingredients to Video**. Without words, Video Studio's prompt is kept when it has one, or a plain prompt is made
-   of the character ("The ... from picture 1 stands in a fitting place, looks around, smiles and turns toward the
-   camera...", with a sound line for LTX). Words that are not English are written as a Wan prompt that names the character as "the ... from
-   picture 1" (writer target `wan_ingredients`); the sheet goes into the first empty ingredient slot (or the one you
-   choose), the prompt into Video Studio's prompt, and the way "First frame by FLUX 3 Klein, then Wan 2.2" is chosen.
-   Press Generate there.
+   out, three rows of heads turning, a big close-up). **Make this template the default** keeps your own.
+5. **Sheets to draw**: 1-4 versions with consecutive seeds. They show in the main view; click the one to keep, name
+   it, choose or type a **Project** and press **💾 Save to my characters**.
+6. **My characters** (under the main view): all projects or one, search. Click one to see it in the main view: rename
+   it, move it to another project, **✏️ Draw new versions** (it goes back into the create column) or **🗑 Delete**
+   (it moves to `output/characters/_trash`, nothing is erased).
+7. **Send to** (under the main view), for the sheet shown: **🎬 Ingredients to Video**, **🖼 Image to Video**,
+   **🧩 FIBO / FLUX 3 native**, **🖌 img2img**, **🩹 Inpaint**, or **🗂 Add to a shot…** of the storyboard. For a
+   video, write what it does (any language, optional): it is written as a Wan (or LTX) prompt that names the
+   character as "the ... from picture 1"; without words a plain prompt is made of the character.
+8. Drag: a character (its tile or the big sheet) can be dragged onto any picture box of Forge, or onto a shot.
+9. **🧊 A 3D model of the chosen character** (left, under Create): Simulation 360's Hunyuan3D-2 builds a textured
+   model of the sheet's front view (about 3 minutes); **🌍** stands it in Simulation 360.
 
-8. **A 3D model of this character**: choose a saved character and press **🧊 Make a 3D model** (Detail: Fine by
-   default). The sheet's front view (whole figure, arms out) is found and cut out, and Simulation 360's Hunyuan3D-2
-   builds a textured model of it: about 3 minutes, 40,000 triangles; it shows in the 3D viewer under the button
-   (drag to turn it) and is kept as `model.glb` beside the sheet. **🌍** sends it to Simulation 360: it becomes a
-   kept object in "Plain shapes and my objects" and, when a world is open there, stands in it at once, with bones
-   (it can walk, wave, dance). Long thin things the character holds (a walking stick) come out short - Hunyuan3D
-   keeps thin parts badly.
+## 🎬 Storyboard
+
+A **project** is made of folders inside folders, named as you like: a film is usually scenes with shots in them, a
+series episodes → scenes → shots (**+ New project** offers both, or an empty one). Any folder can hold folders and
+also its own work; a "shot" is simply a folder you work in.
+
+- **The tree** (left): click to open a folder, ▸ to unfold, drag a folder onto another to move it there. The dot is
+  its state: grey an idea, blue it has pictures, amber sent, green it has a result.
+- **The board**: a folder's folders show as storyboard cards (the chosen result, else a picture), numbered; drag a
+  card onto another to change the order. **+ Shot / + Scene / + Episode / + Folder**, rename, duplicate, delete
+  (to `output/storyboard/_trash`).
+- **A shot**:
+  - **What happens here**, in any language: *"התנין הרופא והכלב הבלש מתווכחים במסעדה"*.
+  - **Camera** chips (wide, close-up, over the shoulder, push-in, orbit ...): they go into the written prompt.
+  - **Pictures**, in the order they are sent (picture 1, 2, 3...): click a character under them (the project's cast)
+    or drag one in, **+ Picture** for a file, or drop pictures from the Recent strip, a result or a folder (a location
+    you made earlier, a prop). Each has a label ("Crocodile Doctor", "Restaurant") the prompt uses; drag to reorder.
+  - **🌐 Write it for** + a place: the writer gets your words, who each picture is (a character's look from its
+    record) and the camera, and writes the prompt for that place (Wan or LTX Ingredients, Image to Video, the
+    checkpoint of txt2img / img2img). You can change it.
+  - **Send**: the pictures go into that place's slots in order (its old pictures are cleared first), the prompt into
+    its prompt (written first if the box is empty), and the tab opens. Choose the model there and press Generate.
+  - A bar then follows the work (**Working on: project › scene › shot**): every new result made there is copied into
+    the shot (Video Studio's copy with sound replaces its silent clip); **⤓ Keep the one shown** keeps one by hand,
+    **↩ Back to the board** returns.
+  - **Results**: ★ chooses the shot's take for the timeline, 🎞 sends one to Forge Studio's timeline, ⤵ (a video)
+    puts its last frame into the next shot as picture 1 (a new shot is made when there is none), ✕ removes.
+- **🎞 Chosen results to the editor timeline, in order**: the chosen take of every shot under the folder, in the
+  board's order, goes to Forge Studio's timeline.
 
 **Sheet prompt (advanced)**: the text around the character, with `{appearance}`, `{style}`, `{avoid}` and
 `{reference}` filled in. It is the JSON form that worked on Shai's sheets (2026-11-09); change it and save it if you
@@ -73,7 +98,17 @@ output/characters/<project>/<name>/character.json   the character, the idea, the
 output/characters/_templates/   templates made default
 output/characters/_trash/       deleted characters
 output/characters/_work/        the last sheets drawn and not saved (replaced at every Create)
+
+output/storyboard/<project>/node.json                 the project
+output/storyboard/<project>/<folder>/.../node.json    a folder: kind, what happens, camera, prompt, order of its
+                                                      folders, labels and order of its pictures, the chosen result
+                                   .../assets/        its pictures (copies)
+                                   .../results/       what was made from it (copies)
+output/storyboard/_trash/                             deleted folders and files
 ```
+
+The copies in `assets/` and `results/` carry a `.no-library` marker, so Forge Studio's library (the Recent strip)
+does not list them a second time.
 
 ## API
 
@@ -111,6 +146,43 @@ payload = {"init_images": [template_base64], "denoising_strength": 1.0, "prompt"
 ```
 
 The library is `forgecharacters.library` (`save`, `characters`, `load`, `update`, `trash`) over plain folders.
+
+### The library and the storyboard (`/characters/api/`)
+
+| Route | What it does |
+|---|---|
+| `GET library?project=&q=` | saved characters (`id`, `name`, `project`, `sheet` URL, `appearance`, `style` ...) and all project names |
+| `POST save`, `rename`, `trash` | save a drawn sheet, rename / move a character, move it to `_trash` |
+| `POST write_video {id, idea, ltx}` | a video prompt for one character (Ingredients: its sheet is picture 1) |
+| `GET board/projects`, `POST board/project {name, template}` | storyboard projects; a new one (`film`, `series`, `empty`) |
+| `GET board/tree?project=` | the project as nested folders (kind, what happens, state, thumbnail, counts) |
+| `GET board/node?project=&path=` | one folder: what happens, camera, prompt, pictures, results |
+| `POST board/folder`, `rename`, `move`, `reorder`, `duplicate`, `trash` | change the tree |
+| `POST board/add` (form: `project`, `path`, `role`=`assets`/`results`, `character` or `url` or `file`, `label`) | add a picture or a result |
+| `POST board/update {project, path, note, camera, prompt}` | what happens, the camera chips, the prompt |
+| `POST board/write {project, path, target, idea, video_mode}` | the prompt written for `ingredients`, `i2v`, `native`, `img2img`, `inpaint` |
+| `GET board/timeline?project=&path=` | the chosen result of every folder under `path`, in order (files) |
+
+```bash
+curl -s -X POST http://127.0.0.1:7860/characters/api/board/project -H "Content-Type: application/json" -d "{\"name\": \"Croc and Dog\", \"template\": \"film\"}"
+curl -s -X POST http://127.0.0.1:7860/characters/api/board/add -F project="Croc and Dog" -F path="Scene 1/Shot 1" -F character="Examples/Crocodile Doctor"
+curl -s -X POST http://127.0.0.1:7860/characters/api/board/write -H "Content-Type: application/json" -d "{\"project\": \"Croc and Dog\", \"path\": \"Scene 1/Shot 1\", \"target\": \"ingredients\", \"idea\": \"the crocodile doctor checks the dog's paw\"}"
+```
+
+```python
+import json, urllib.request
+def post(route, body):
+    req = urllib.request.Request("http://127.0.0.1:7860/characters/api/" + route, json.dumps(body).encode(),
+                                 {"Content-Type": "application/json"})
+    return json.load(urllib.request.urlopen(req))
+post("board/project", {"name": "Croc and Dog", "template": "series"})
+print(post("board/write", {"project": "Croc and Dog", "path": "Episode 1/Scene 1/Shot 1", "target": "ingredients",
+                           "idea": "התנין הרופא והכלב הבלש מתווכחים במסעדה"})["prompt"])
+```
+
+```javascript
+const tree = await (await fetch("/characters/api/board/tree?project=" + encodeURIComponent("Croc and Dog"))).json();
+```
 
 ## Tests
 

@@ -110,7 +110,8 @@
         c.spine = Object.assign({}, Core.SPINE_DEFAULTS, c.spine);
         c.look = Object.assign({ fade: 0.35, tint: '#8fb8ff', tint_amount: 0.0, glow: 0, glow_color: '#5ff2ff', rib: 0.25, reverse: false, shadow: 0.35 }, c.look);
         c.cut = Object.assign({ start: 0, end: null, fps: null, max_frames: 600, matte: 'auto', model: null, key_colour: null, crop: 'auto', upscale: null,
-                                align: 'centre', scale: 'steady', ground: 12, height: 768, figure: 0.84, baseline: 0.95 }, c.cut);
+                                align: 'centre', scale: 'steady', ground: 12, height: 768, figure: 0.84, baseline: 0.95,
+                                surround: 0, surround_reach: 0.12, surround_soft: 0.05, surround_shape: 'figure' }, c.cut);
         c.time = Object.assign({}, Core.TIME_DEFAULTS, c.time);
         delete c.grow;
         if (c.size == null) c.size = 1.7;
@@ -163,25 +164,53 @@
     };
 
     /* a file from the computer into the project's uploads -> its path there */
-    E.upload = async function (file, folder) {
+    /* A file from the computer into the project's uploads. `onShare(0..1)` hears how much has gone; `signal` (an
+     * AbortSignal) stops it. An upload that moves nothing for a minute stops with a message: one that hung
+     * without a word kept the page "busy", and every later upload was refused before it was sent. */
+    E.upload = function (file, folder, onShare, signal) {
         const query = `upload?project=${encodeURIComponent(E.project)}&filename=${encodeURIComponent(file.name)}` + (folder ? `&folder=${encodeURIComponent(folder)}` : '');
-        return E.api(query, file, true);
+        return new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            let stalled = null;
+            const quiet = () => {
+                clearTimeout(stalled);
+                stalled = setTimeout(() => { xhr.abort(); reject(new Error('The upload stopped: nothing moved for a minute')); }, 60000);
+            };
+            const finish = () => { clearTimeout(stalled); if (signal) signal.removeEventListener('abort', stop); };
+            const stop = () => { xhr.abort(); finish(); reject(new Error('cancelled')); };
+            xhr.open('POST', './time-strata/' + query);
+            xhr.upload.onprogress = e => { quiet(); if (onShare && e.lengthComputable) onShare(e.loaded / Math.max(1, e.total)); };
+            xhr.onload = () => {
+                finish();
+                let answer = null;
+                try { answer = JSON.parse(xhr.responseText); } catch (e) { /* no body */ }
+                if (xhr.status >= 200 && xhr.status < 300) resolve(answer);
+                else reject(new Error((answer && typeof answer.detail === 'string' && answer.detail) || `${xhr.status} ${xhr.statusText}`));
+            };
+            xhr.onerror = () => { finish(); reject(new Error('The upload did not reach Forge (is it still running?)')); };
+            if (signal) { if (signal.aborted) { reject(new Error('cancelled')); return; } signal.addEventListener('abort', stop); }
+            quiet();
+            xhr.send(file);
+        });
     };
 
     /* Makes a chain from files the user chose: one video, or pictures (or a zip of them).
      * `progress(job)` hears how it goes. */
-    E.makeChain = async function (id, files, progress) {
+    E.makeChain = async function (id, files, progress, signal) {
         const c = E.chain(id);
         files = Array.from(files || []);
         if (!files.length) throw new Error('Choose a video or pictures first');
         let source;
         const isVideo = f => /\.(mp4|mov|webm|mkv|avi|m4v|gif)$/i.test(f.name);
+        const going = share => { if (progress) progress({ status: 'running', stage: `uploading ${Math.round(share * 100)}%`, progress: share * 0.05 }); };
         if (files.length === 1 && isVideo(files[0])) {
-            const up = await E.upload(files[0]);
+            going(0);
+            const up = await E.upload(files[0], null, going, signal);
             source = { kind: 'video', path: up.path };
             if (up.video && !c.cut.fps) c.source_fps = up.video.fps;
         } else if (files.length === 1 && /\.zip$/i.test(files[0].name)) {
-            const up = await E.upload(files[0]);
+            going(0);
+            const up = await E.upload(files[0], null, going, signal);
             source = { kind: 'zip', path: up.path, fps: c.cut.fps || 24 };
         } else {
             const folder = 'pics-' + Date.now().toString(36);
@@ -189,7 +218,7 @@
             if (!sorted.length) throw new Error('These are neither a video nor pictures');
             for (let i = 0; i < sorted.length; i++) {
                 if (progress) progress({ status: 'running', stage: `uploading ${i + 1} of ${sorted.length}`, progress: i / sorted.length * 0.05 });
-                await E.upload(sorted[i], folder);
+                await E.upload(sorted[i], folder, null, signal);
             }
             source = { kind: 'pictures', path: 'uploads/' + folder, fps: c.cut.fps || 24 };
         }

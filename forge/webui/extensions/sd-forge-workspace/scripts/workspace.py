@@ -22,6 +22,7 @@ from modules import scripts, script_callbacks, shared
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from workspace_lora import add_to_prompt, parse_loras  # noqa: E402
+from workspace_checkpoint import install as install_checkpoint_status  # noqa: E402
 
 
 class WorkspaceScript(scripts.Script):
@@ -118,6 +119,26 @@ def save_trigger(name, trigger):
 
 def on_app_started(_demo, app):
     from fastapi import Body, HTTPException
+    from modules import sd_models
+
+    checkpoint_status = install_checkpoint_status(sd_models, lambda: shared.opts.sd_model_checkpoint or '')
+
+    def api_checkpoint_status():
+        nonlocal checkpoint_status
+        # Other model extensions may install their outer loader later in on_app_started.
+        checkpoint_status = install_checkpoint_status(sd_models, lambda: shared.opts.sd_model_checkpoint or '')
+        selected = shared.opts.sd_model_checkpoint or ''
+        info = sd_models.get_closet_checkpoint_match(selected) if selected else None
+        aliases = list(dict.fromkeys(str(v) for v in [selected, getattr(info, 'title', None),
+                       getattr(info, 'name', None), getattr(info, 'model_name', None), getattr(info, 'short_title', None)] if v))
+        # Do not read shared.sd_model: its getter can initiate a lazy load.
+        model = sd_models.model_data.sd_model
+        loaded = model is not None and info is not None and getattr(model, 'filename', None) == info.filename
+        if model is not None and not loaded:
+            # FIBO deliberately keeps a native UI placeholder; its separate engine starts on Generate.
+            glue = sys.modules.get('fibo2.glue')
+            loaded = bool(glue and glue.is_fibo_info(info))
+        return checkpoint_status.snapshot(selected, aliases, loaded)
 
     def api_loras():
         return list_loras()
@@ -130,6 +151,7 @@ def on_app_started(_demo, app):
 
     app.add_api_route("/forge-workspace/loras", api_loras, methods=["GET"])
     app.add_api_route("/forge-workspace/lora-trigger", api_trigger, methods=["POST"])
+    app.add_api_route('/forge-workspace/checkpoint-status', api_checkpoint_status, methods=['GET'])
     cache_api_info(app)
 
 

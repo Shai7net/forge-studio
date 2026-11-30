@@ -1,0 +1,37 @@
+{
+  "about": "What the installer offers: 'always' is installed with every Forge Studio; each part can be chosen (default = checked). Own extensions of an unchosen part stay on disk but are switched off (config.json disabled_extensions); third-party ones are not fetched. release-tools/build_release.py checks every extension is named here.",
+  "always": {
+    "title": "txt2img, img2img (with AnimateDiff, ControlNet, styles and aspect ratios), Extras, PNG Info",
+    "own": ["forge-gallery-generate", "forge-hebrew-ui", "forge-navigation-bookmarks", "forge-ui-skins",
+            "forge-rtx-video-super-resolution", "forge-tab-presets", "hebrew-translator", "sd-forge-fibo2",
+            "sd-forge-flux3", "sd-forge-workspace"],
+    "third": ["--sd-webui-ar-plusplus", "StyleSelectorXL", "asymmetric-tiling-sd-webui", "sd-forge-animatediff",
+              "sd-webui-ar", "sd-webui-aspect-ratio-helper", "sd-webui-cleaner", "sd-webui-controlnet-evaclip",
+              "sd-webui-panorama-viewer", "sd_web_ui_preset_utils"],
+    "why": {"sd-webui-cleaner": "its LaMa fills img2img Expand and the editor's Erase"}
+  },
+  "parts": [
+    {"id": "video", "title": "Video Studio (Wan 2.2 / LTX: image, text and ingredients to video)", "default": true,
+     "own": ["sd-forge-video-studio"]},
+    {"id": "characters", "title": "Characters + Storyboard", "default": true, "own": ["sd-forge-characters"]},
+    {"id": "sim360", "title": "Simulation 360 (360 worlds, 3D objects, talking characters)", "default": true,
+     "own": ["sd-forge-simulation-360"]},
+    {"id": "deforum", "title": "Deforum (+ DeforumationQT, its live control panel)", "default": true,
+     "own": ["sd-forge-deforum"]},
+    {"id": "zoom", "title": "Infinite Zoom", "default": true, "third": ["infinite-zoom-automatic1111-webui"]},
+    {"id": "strata", "title": "Time Strata", "default": true, "own": ["sd-forge-time-strata"]},
+    {"id": "studio", "title": "Forge Studio Editor (timeline, image workspace)", "default": true, "own": ["sd-forge-studio"]},
+    {"id": "haku", "title": "HakuImg (picture effects)", "default": true, "third": ["a1111-sd-webui-haku-img"]},
+    {"id": "openpose", "title": "3D Openpose (pose editor for ControlNet)", "default": true, "third": ["sd-webui-3d-open-pose-editor"]},
+    {"id": "liveportrait", "title": "Live Portrait (faces that talk)", "default": true, "third": ["sd-webui-live-portrait"]},
+    {"id": "replacer", "title": "Replacer (replace things in pictures and videos)", "default": false, "third": ["sd-webui-replacer"]},
+    {"id": "segment", "title": "Segment Anything (masks)", "default": false, "third": ["sd-webui-segment-anything"]},
+    {"id": "reactor", "title": "ReActor (face swap)", "default": false, "third": ["sd-webui-reactor"]},
+    {"id": "wildcards", "title": "Dynamic Prompts + Wildcards", "default": false, "third": ["sd-dynamic-prompts"]},
+    {"id": "travel", "title": "Prompt Travel", "default": false, "third": ["stable-diffusion-webui-prompt-travel"]},
+    {"id": "browser", "title": "Image Browser", "default": false, "third": ["stable-diffusion-webui-images-browser"]},
+    {"id": "nextview", "title": "NextView", "default": false, "third": ["next-view"]},
+    {"id": "wonder3d", "title": "Wonder3D (a picture to 3D views)", "default": false, "third": ["Wonder3D"]},
+    {"id": "sysinfo", "title": "System Info", "default": false, "third": ["sd-extension-system-info"]}
+  ]
+}

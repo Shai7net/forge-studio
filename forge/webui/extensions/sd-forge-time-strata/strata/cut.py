@@ -584,6 +584,50 @@ def plan_alignment(measures, out_h, mode="centre", baseline=0.95, figure=0.84, m
     return [(float(s[i]), float(dx[i]), float(dy[i])) for i in range(n)], int(out_w)
 
 
+def surrounded(alpha, amount, reach=0.12, soft=0.05, shape="figure"):
+    """The figure's cut with some of its own picture kept around it, as part of each frame (his reel of a 4D street
+    kept whole frames): `shape` 'figure' follows its outline `reach` of the frame's height out, 'box' is a frame
+    around it that far out, 'frame' the whole picture; `soft` the width of the fading edge (of the height);
+    `amount` how much of the surroundings shows (0: none, 1: all of it, solid)."""
+    h, w = alpha.shape
+    reach_px, soft_px = max(0.0, reach) * h, max(1.0, soft * h)
+    if shape == "frame":
+        # (the picture's own edges fade, so a stack of whole frames has no hard rectangle)
+        ys, xs = np.arange(h, dtype=np.float32), np.arange(w, dtype=np.float32)
+        fy = np.clip(np.minimum(ys, h - 1 - ys) / soft_px, 0, 1)
+        fx = np.clip(np.minimum(xs, w - 1 - xs) / soft_px, 0, 1)
+        ring = _smoothstep(fy)[:, None] * _smoothstep(fx)[None, :]
+    else:
+        solid = alpha >= 0.5
+        if not solid.any():
+            return alpha
+        if shape == "box":
+            ys, xs = np.nonzero(solid)
+            inside = np.zeros((h, w), np.uint8)
+            inside[ys.min():ys.max() + 1, xs.min():xs.max() + 1] = 1
+        else:
+            inside = solid.astype(np.uint8)
+        # how far each pixel is from the figure (or its box), in pixels: the ring fades out around `reach`
+        distance = cv2.distanceTransform(1 - inside, cv2.DIST_L2, 5)
+        ring = 1.0 - _smoothstep((distance - (reach_px - soft_px)) / (2 * soft_px))
+    return np.maximum(alpha, float(np.clip(amount, 0, 1)) * ring.astype(np.float32))
+
+
+def _smoothstep(x):
+    x = np.clip(x, 0.0, 1.0)
+    return x * x * (3 - 2 * x)
+
+
+def edge_fade(width, height, soft):
+    """A chain frame's own edges, faded over `soft` of its height: surroundings cut off by the frame's border would
+    otherwise end in a hard line."""
+    soft_px = max(1.0, soft * height)
+    ys, xs = np.arange(height, dtype=np.float32), np.arange(width, dtype=np.float32)
+    fy = _smoothstep(np.minimum(ys, height - 1 - ys) / soft_px)
+    fx = _smoothstep(np.minimum(xs, width - 1 - xs) / soft_px)
+    return fy[:, None] * fx[None, :]
+
+
 def render_frame(frame, alpha, transform, out_w, out_h, background=None, straight=False):
     """A source frame and its cut made into one of the chain's frames (RGBA uint8). The colours are worked
     out (`unmix`) at the size the frame will have, and only around the figure: that is where they matter,

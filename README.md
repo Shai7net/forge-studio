@@ -27,10 +27,11 @@ the same window.
 |---|---|
 | **Newest image models** | FLUX 3 Image Klein and FIBO 2.0, picked from the normal checkpoint list next to SDXL and SD 1.5; the sampler, steps and CFG follow the model you choose |
 | **Video generation** | **Video Studio** with three engines. **Wan 2.2 14B**: text/image/first-and-last-frame video, longer videos from up to six pictures, *Ingredients to Video* (your characters and objects together in one video) and *Replace a character* (Wan 2.2 Animate). **LTX 2.3**: fast video with its own sound, video from words alone, and *Image + Audio to Video* (a picture that speaks or moves to your sound, recordings of any length). **MiniMax-H3 FL2V** (W4A8, 8 GB): text, image and first-and-last-frame video |
-| **Characters** | Describe a character in any language, or give a reference picture, and FLUX 3 Klein draws a consistent character sheet over a pose template. Keep them in projects, send one to Ingredients to Video, make a 3D model of it, or stand it in a Simulation 360 world |
+| **Characters + Storyboard** | Describe a character in any language, or give a reference picture, and FLUX 3 Klein draws a consistent character sheet over a pose template. One main view shows it; send it straight to Ingredients to Video, Image to Video, FIBO / FLUX 3 native controls, img2img or Inpaint, make a 3D model of it, or stand it in a Simulation 360 world. The **Storyboard** plans a film or a series as folders (episodes, scenes, shots): a shot's characters and location go out with your words in one press, written as a prompt for that place, and what you make there comes back into the shot; the chosen takes go to the editor's timeline in order |
 | **Video editor** | **Forge Studio Editor** tab: a timeline editor in the spirit of CapCut, where generating, extending and repainting shots is part of the edit; an image workspace with layers and AI tools inside it (edit a picture, then animate it, without leaving the edit); captions, narration, music and effects; 224 GLSL transitions and 28 effects; exports in high quality. Its timeline opens under the result of every tab, so a good result is dragged straight into the edit. Right-click a picture to turn it into a video with any of the video models |
 | **Picture tools** | In the image workspace: inpaint and outpaint with Forge's own options (soft inpainting included) and **HakuImg**'s colour, curves, blur, sketch, pixel art, glow and lens effects with a live preview. HakuImg's own tab, and a **3D OpenPose editor** whose poses go straight into ControlNet units |
-| **A tidier, faster interface** | The checkpoint above Generate, a LoRA gallery beside the styles, a Recent strip of your latest pictures and videos with a zoomable viewer, a friendlier Video Studio, and a page that is ready in about half the time it took |
+| **A tidier, faster interface** | The checkpoint above Generate, a LoRA gallery beside the styles, a Recent strip of your latest pictures and videos with a zoomable viewer (drag any of them onto any picture or video box of any tab), a friendlier Video Studio, and a page that is ready in about half the time it took |
+| **Expand a picture** | img2img → **Expand**: put a picture in, click a shape (9:16, 16:9, 21:9 ...), Generate. LaMa continues the scene first, the size and the strength follow the model, and soft inpainting hides the seam |
 | **Animation** | Deforum with music-driven keyframes, a drawn timeline + 3D camera path editor and DeforumationQT live control; AnimateDiff with music, dance transfer (now inside AnimateDiff, with a setup for living characters) and per-frame inpainting masks; Infinite Zoom |
 | **World building** | **Simulation 360**: 360° worlds with portals, 3D objects, a recorded route and talking characters. **Time Strata**: turn a video into a sculpture of time |
 | **Upscaling** | Extras for video with a before/after viewer, Hires. fix in Extras, Real-ESRGAN, and NVIDIA RTX Video Super Resolution as an upscaler |
@@ -73,7 +74,8 @@ It runs this same installer for you.
 
 1. Download Forge Studio: **Code → Download ZIP** on GitHub (or `git clone https://github.com/Shai7net/forge-studio`),
    and put it in a short path without non-English letters, for example `C:\AI\ForgeStudio`.
-2. Double-click **`install.bat`**. It checks your PC, installs everything, and asks which models to download.
+2. Double-click **`install.bat`**. It checks your PC, asks which parts (tabs) to install - the tabs Forge Studio is
+   built around come checked, the others are optional - installs them, and asks which models to download.
 3. Start **Forge Studio** from the desktop shortcut it made. It opens in its own window.
 
 The first start takes a few minutes (Forge prepares itself); later starts take about a minute.
@@ -84,11 +86,18 @@ The first start takes a few minutes (Forge prepares itself); later starts take a
 2. Brings [uv](https://github.com/astral-sh/uv), Python 3.10.11 and (only if missing) git into `system\`.
 3. Creates Forge's Python environment with the exact package versions Forge Studio was built with
    (`installer\requirements-lock.txt`: PyTorch 2.6 with CUDA 12.6, xformers, ~240 packages).
-4. Fetches the extensions by other authors at the exact versions used (`installer\extensions.json`) and applies
+4. Asks which parts to install (`installer\parts.json`). Always: txt2img, img2img, Extras, PNG Info and what they
+   use. Checked by default: Video Studio, Characters + Storyboard, Simulation 360, Deforum, Infinite Zoom, Time
+   Strata, Forge Studio Editor, HakuImg, 3D Openpose, Live Portrait. Optional: Replacer, Segment Anything, ReActor,
+   Dynamic Prompts, Prompt Travel, Image Browser, NextView, Wonder3D, System Info. Type the numbers to switch them
+   on or off. The choice is kept (`forge\webuiorge-studio-parts.json`) and updates use it again;
+   `install.bat -ChooseParts` shows the menu again. A part left out is not fetched (Forge Studio's own tabs stay on
+   disk, switched off in Forge's Extensions tab).
+5. Fetches the extensions by other authors at the exact versions used (`installer\extensions.json`) and applies
    Forge Studio's changes to some of them (`installer\patches`).
-5. Installs **DeforumationQT** next to Forge (its own environment) and **llama.cpp** for the prompt writer.
-6. Writes the starting settings, the style list and the tab layout (your own files are never overwritten).
-7. Downloads the models you pick, then makes the **Forge Studio** desktop shortcut.
+6. Installs **DeforumationQT** next to Forge (its own environment) and **llama.cpp** for the prompt writer.
+7. Writes the starting settings, the style list and the tab layout (your own files are never overwritten).
+8. Downloads the models you pick, then makes the **Forge Studio** desktop shortcut.
 
 Everything is logged to `installer\install.log`.
 
@@ -105,10 +114,14 @@ Everything is logged to `installer\install.log`.
 More later at any time with **`download-models.bat`**. Downloads resume where they stopped and are checked against
 their sha256.
 
-**FLUX 3** is gated: open [its page](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy), accept the
-FLUX Kommunity License with a Hugging Face account, make a *Read* token at
-[huggingface.co/settings/tokens](https://huggingface.co/settings/tokens), and give it when the installer asks (or
-`download-models.bat -Models flux3 -HfToken hf_...`). The token is used for that download only and not stored.
+**FLUX 3** is gated: its maker asks every user to accept the FLUX Kommunity License once on Hugging Face (a free
+account). When you choose FLUX 3, the installer does it with you in about a minute: it opens
+[its page](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy) (press *Agree and access repository*)
+and the page that makes a *Read* token, you paste the token (it is not shown), and it checks at once that the token
+works and that the license is accepted, saying which is missing. The token is then kept in this folder
+(`_cache\hf	oken`, never uploaded anywhere) so `download-models.bat` and updates do not ask again; a Hugging Face
+login you already have on this PC is found by itself. Without a token FLUX 3 is skipped and everything else is
+downloaded (`download-models.bat -Models flux3` later, or `-HfToken hf_...` for scripts).
 
 **FIBO 2.0** weights are licensed by Bria for non-commercial use (CC BY-NC 4.0).
 
@@ -118,7 +131,12 @@ FLUX Kommunity License with a Hugging Face account, make a *Read* token at
 install.bat -Yes -Models recommended
 install.bat -Yes -Models all -HfToken hf_xxxxxxxx
 install.bat -Yes -Models sd15,animatediff,controlnet,video -NoShortcut
+install.bat -Yes -Parts all -Models recommended
+install.bat -Yes -Parts video,characters,studio -Models video
 ```
+
+`-Parts`: `default` (the checked ones), `all`, `core` (txt2img/img2img only) or a list of part ids from
+`installer\parts.json`.
 
 `-Yes` accepts every default and never waits for input; the exit code is 0 on success. AI coding agents: see
 [AGENTS.md](AGENTS.md) for the full procedure and how to verify the result.
@@ -175,6 +193,16 @@ before any generation starts.
 - **Recent**: a strip of your latest pictures and videos under the result of txt2img, img2img, Extras and Video
   Studio. Click one (or the result) for the **viewer**: wheel zoom at the pointer, drag, double-click to fit,
   ← → between pictures, full screen, and the result's own buttons (to img2img, Extras, the editor...) inside it.
+- **Drag from Recent anywhere**: a picture or a video of the strip (or a result, a character) dragged onto any
+  picture or video box goes in: img2img and its sub-tabs, ControlNet units, Extras, Video Studio, PNG Info. Every box
+  that takes it is outlined while you drag; a video dropped on a picture box gives its first frame (Shift: its last);
+  held over a tab's name for a moment, that tab opens.
+- **img2img → Expand**: a picture made bigger to another shape. Put it in, click one of nine shapes drawn at their
+  proportions (1:1, 4:5, 3:4, 2:3, 9:16, 16:9, 3:2, 4:3, 21:9), choose where the picture stays (middle, left, right,
+  top, bottom) and how much room to add around it; a live preview shows the new area and the result size. Generate
+  with or without a prompt (a prompt that says what is *around* works best). LaMa first continues the scene into the
+  new area; the size follows the model (about 1 MP for SDXL and FLUX, 0.4 MP for SD 1.5); "How freely" at 0 picks
+  the strength by the model and the prompt; SD 1.5 / SDXL get soft inpainting so there is no seam.
 - AnimateDiff shows its MP4 in the result window (not a pile of frames), and that MP4 is what goes to the editor.
 - **Faster**: measured on the maintainer's PC, the interface is ready in 11 s instead of 16, it is busy for 6 s
   after that instead of 26, and Gradio's API description (`/info`) is made once instead of on every page load.
@@ -224,14 +252,26 @@ environment (installed by the installer or the panel's button), so Forge's own p
 - **Text to Video needs only words**: the opening picture is written from your prompt by the 🌐 writer and drawn
   by FLUX 3 Klein behind the scenes; Advanced chooses who draws it.
 
-### Characters
+### Characters and the Storyboard
 Describe a character in any language, or upload a reference picture, and FLUX 3 Klein (selected at the top) draws a
 consistent character sheet over a pose template: front, side, back, faces and a close-up. The template is an
-OpenPose sheet that comes with the tab; use your own and make it the default if you like. Characters are kept in
-projects (show all, search, rename, move, delete to a bin), and each one can go:
-- to **Ingredients to Video**, with a Wan prompt written for what it should do;
+OpenPose sheet that comes with the tab; use your own and make it the default if you like. The sheets just drawn and
+the character you click in *My characters* show in the same main view. Characters are kept in projects (show all,
+search, rename, move, delete to a bin), and each one can go:
+- to **Ingredients to Video**, **Image to Video**, **FIBO / FLUX 3 native controls**, **img2img** or **Inpaint**, with
+  a prompt written for what it should do;
+- into a shot of the **Storyboard**;
 - to a **3D model** (🧊, through Hunyuan3D-2: the same optional tool Simulation 360 uses for its 3D objects);
 - into a **Simulation 360** world (🌍), where the model stands, walks and is lit by the world.
+
+**🎬 Storyboard** (a sub-tab of Characters): a project of folders inside folders, named as you like - a film of
+scenes and shots, or a series of episodes, scenes and shots. The folders show as numbered storyboard cards (drag to
+reorder, drag in the tree to move). A shot holds what happens in it (any language), camera chips (wide, close-up,
+over the shoulder, push-in ...), and its pictures in order: characters from the library, a location, anything dropped
+in from Recent or a folder. **🌐 Write it for** writes the prompt for where it goes (naming "the ... from picture 1"),
+and one press sends the pictures and the prompt to Ingredients to Video, Image to Video, FIBO / FLUX 3 native, img2img
+or Inpaint. A bar then follows the work there and keeps every new result in the shot. Choose a take with ★; the
+chosen takes of a scene go to the editor's timeline in order; ⤵ puts a video's last frame into the next shot.
 
 ### Forge Studio Editor (video editor)
 A timeline editor inside Forge: media panel, layers, keyframes and ready-made moves, speed changes, fades and

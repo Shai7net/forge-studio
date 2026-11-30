@@ -263,5 +263,100 @@
   "i": 52,
   "en": "Make the character's 3D model first.",
   "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 53,
+  "en": "🎭 Characters",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 54,
+  "en": "🎬 Storyboard",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 55,
+  "en": "🧊 A 3D model of the chosen character",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 56,
+  "en": "Describe a character in any language, or give a reference picture: FLUX 3 Klein draws a consistent character sheet over the pose template. It shows on the right; save it, and send it anywhere from there. Needs FLUX 3 Klein selected at the top of the page.",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 57,
+  "en": "Choose a character first.",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 58,
+  "en": "1 sheet drawn: choose one on the right, name it and save it.",
+  "ctx": "[t] Characters tab status line (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 59,
+  "en": "2 sheets drawn: choose one on the right, name it and save it.",
+  "ctx": "[t] Characters tab status line (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 60,
+  "en": "3 sheets drawn: choose one on the right, name it and save it.",
+  "ctx": "[t] Characters tab status line (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 61,
+  "en": "4 sheets drawn: choose one on the right, name it and save it.",
+  "ctx": "[t] Characters tab status line (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 62,
+  "en": "FLUX 3 Klein draws sheet 1 of 1 (about a minute each)…",
+  "ctx": "[t] Characters tab status line (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 63,
+  "en": "FLUX 3 Klein draws sheet 1 of 2 (about a minute each)…",
+  "ctx": "[t] Characters tab status line (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 64,
+  "en": "FLUX 3 Klein draws sheet 2 of 2 (about a minute each)…",
+  "ctx": "[t] Characters tab status line (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 65,
+  "en": "FLUX 3 Klein draws sheet 1 of 3 (about a minute each)…",
+  "ctx": "[t] Characters tab status line (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 66,
+  "en": "FLUX 3 Klein draws sheet 2 of 3 (about a minute each)…",
+  "ctx": "[t] Characters tab status line (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 67,
+  "en": "FLUX 3 Klein draws sheet 3 of 3 (about a minute each)…",
+  "ctx": "[t] Characters tab status line (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 68,
+  "en": "FLUX 3 Klein draws sheet 1 of 4 (about a minute each)…",
+  "ctx": "[t] Characters tab status line (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 69,
+  "en": "FLUX 3 Klein draws sheet 2 of 4 (about a minute each)…",
+  "ctx": "[t] Characters tab status line (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 70,
+  "en": "FLUX 3 Klein draws sheet 3 of 4 (about a minute each)…",
+  "ctx": "[t] Characters tab status line (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 71,
+  "en": "FLUX 3 Klein draws sheet 4 of 4 (about a minute each)…",
+  "ctx": "[t] Characters tab status line (sd-forge-characters, forgecharacters/ui.py)"
  }
 ]

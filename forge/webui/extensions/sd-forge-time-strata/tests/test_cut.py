@@ -166,6 +166,36 @@ class Align(unittest.TestCase):
         self.assertAlmostEqual(xs.mean(), 0.6 * 60 + 10, delta=1.5)
 
 
+class Surroundings(unittest.TestCase):
+    def test_some_of_the_picture_is_kept_around_the_figure(self):
+        a = figure_alpha()                                   # a bar from x 42 to 78, rows 30 to 190 (of 200)
+        halo = cut.surrounded(a, 0.8, reach=0.1, soft=0.03, shape="figure")
+        self.assertGreater(float(halo[100, 60]), 0.99, "the figure stays whole")
+        self.assertAlmostEqual(float(halo[100, 85]), 0.8, delta=0.02, msg="close around it: the amount asked for")
+        self.assertEqual(float(halo[100, 115]), 0.0, "farther than its reach: nothing")
+        self.assertEqual(float(halo[2, 60]), 0.0, "above its head, past the reach")
+        box = cut.surrounded(a, 1.0, reach=0.05, soft=0.02, shape="box")
+        self.assertGreater(float(box[25, 45]), 0.9, "a box keeps the corner by the head too")
+        whole = cut.surrounded(a, 1.0, soft=0.05, shape="frame")
+        self.assertGreater(float(whole[100, 5 + 10]), 0.9)
+        self.assertLess(float(whole[0, 60]), 0.05, "the picture's own edges fade")
+        self.assertTrue(np.array_equal(cut.surrounded(np.zeros_like(a), 1.0), np.zeros_like(a)), "no figure: nothing to surround")
+
+    def test_a_frames_edges_fade(self):
+        fade = cut.edge_fade(100, 200, 0.05)
+        self.assertEqual(fade.shape, (200, 100))
+        self.assertEqual(float(fade[100, 50]), 1.0)
+        self.assertEqual(float(fade[0, 50]), 0.0)
+        self.assertEqual(float(fade[100, 99]), 0.0)
+
+    def test_nothing_cut_keeps_every_frame_whole(self):
+        from strata import chain
+        frame = np.dstack([np.full((40, 30, 3), 90, np.uint8), np.full((40, 30), 255, np.uint8)])
+        decided = chain._decide([frame], chain._options({"options": {"matte": "none"}}))
+        self.assertEqual(decided["matte"], "none")
+        self.assertTrue((chain._alpha_of(frame, decided, chain._options({})) == 1.0).all())
+
+
 class Steady(unittest.TestCase):
     def test_a_piece_that_is_there_for_one_frame_is_taken_away(self):
         import tempfile

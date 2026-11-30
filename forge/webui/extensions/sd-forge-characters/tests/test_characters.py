@@ -139,3 +139,60 @@ class SheetPrompt(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Storyboard(unittest.TestCase):
+    """forgecharacters/board.py: folders inside folders, pictures and results, order, moves, the timeline list."""
+
+    def setUp(self):
+        from forgecharacters import board
+        self.board = board
+        self.root = tempfile.mkdtemp()
+        self.pic = os.path.join(self.root, "_in.png")
+        Image.new("RGB", (16, 16), "blue").save(self.pic)
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def test_series_tree_pictures_results_and_timeline(self):
+        b = self.board
+        b.create_project(self.root, "Croc and Dog", "series")
+        tree = b.tree(self.root, "Croc and Dog", lambda p: p)
+        self.assertEqual(tree["children"][0]["name"], "Episode 1")
+        scene = tree["children"][0]["children"][0]
+        self.assertEqual([s["name"] for s in scene["children"]], ["Shot 1", "Shot 2", "Shot 3"])
+        shot = "Episode 1/Scene 1/Shot 2"
+        f = b.add_file(self.root, "Croc and Dog", shot, "assets", self.pic, name="Croc.png", label="Crocodile",
+                       info={"appearance": "a crocodile in a lab coat"})
+        b.add_file(self.root, "Croc and Dog", shot, "results", self.pic, name="take.png")
+        node = b.node(self.root, "Croc and Dog", shot, lambda p: p)
+        self.assertEqual(node["assets"][0]["file"], f)
+        self.assertEqual(node["assets"][0]["appearance"], "a crocodile in a lab coat")
+        self.assertTrue(node["results"][0]["chosen"])  # the first result is the chosen one
+        # copies are kept out of Forge Studio's library
+        self.assertTrue(os.path.isfile(os.path.join(self.root, "Croc and Dog", *shot.split("/"), "assets", b.NO_LIBRARY)))
+        b.reorder(self.root, "Croc and Dog", "Episode 1/Scene 1", ["Shot 3", "Shot 2"])
+        self.assertEqual(b.children(os.path.join(self.root, "Croc and Dog", "Episode 1", "Scene 1")), ["Shot 3", "Shot 2", "Shot 1"])
+        self.assertEqual(len(b.chosen_results(self.root, "Croc and Dog", "")), 1)
+        moved = b.move(self.root, "Croc and Dog", shot, "Episode 1")
+        self.assertEqual(moved, "Episode 1/Shot 2")
+        with self.assertRaises(b.BoardError):
+            b.move(self.root, "Croc and Dog", "Episode 1", "Episode 1/Scene 1")  # not into itself
+        self.assertEqual(b.add_folder(self.root, "Croc and Dog", "Episode 1/Scene 1"), "Episode 1/Scene 1/Shot 4")
+
+    def test_paths_stay_inside_the_project(self):
+        b = self.board
+        b.create_project(self.root, "P", "film")
+        for bad in ("../x", "Scene 1/../../..", "assets", "_trash", "Scene 1/results"):
+            with self.assertRaises(b.BoardError):
+                b.folder_of(self.root, "P", bad)
+
+
+class ShotRequest(unittest.TestCase):
+    def test_pictures_are_named_in_send_order(self):
+        from forgecharacters import api
+        text = api.shot_request("they argue", [{"kind": "image", "label": "Croc", "appearance": "a green crocodile."},
+                                               {"kind": "image", "label": "Restaurant"}], ["medium"], "ingredients")
+        self.assertIn("Picture 1 is Croc: a green crocodile. Call it", text)
+        self.assertIn("Picture 2 is Restaurant (a place", text)
+        self.assertIn("(Camera: a medium shot.)", text)

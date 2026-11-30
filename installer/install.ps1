@@ -5,11 +5,16 @@ Forge Studio installer (Windows 10/11, NVIDIA GPU).
   install.bat -Yes -Models recommended          no questions (for scripts and AI agents)
   install.bat -Yes -Models all -HfToken hf_...  everything, FLUX 3 included (gated on Hugging Face)
   install.bat -ModelsOnly                       only the model menu (same as download-models.bat)
+  install.bat -ChooseParts                      choose again which parts (tabs) are installed
 
 Options:
   -Yes               accept every default, never ask
   -Models <x>        minimal | recommended | video | all | none | group,group,...  (see installer\models.json)
-  -HfToken <t>       Hugging Face token for gated models (or set HF_TOKEN)
+  -Parts <x>         default | all | core | part,part,...  which tabs are installed (see installer\parts.json);
+                     the choice is kept in forge\webui\forge-studio-parts.json and used again by updates
+  -ChooseParts       show the parts menu again (to add or switch off tabs later)
+  -HfToken <t>       Hugging Face token for FLUX 3, the one gated model (or set HF_TOKEN). Without it the installer
+                     opens the pages, checks the pasted token and saves it in _cache\hf	oken for later runs
   -NoShortcut        no desktop shortcut
   -NoDeforumationQT  skip DeforumationQT (Deforum's live control panel)
   -NoPromptWriter    skip llama.cpp (the prompt writer's engine)
@@ -21,6 +26,8 @@ A log is written to installer\install.log.
 param(
     [switch]$Yes,
     [string]$Models = "",
+    [string]$Parts = "",
+    [switch]$ChooseParts,
     [string]$HfToken = $env:HF_TOKEN,
     [switch]$NoShortcut,
     [switch]$NoDeforumationQT,
@@ -64,6 +71,8 @@ $env:UV_CACHE_DIR = Join-Path $System "uv-cache"
 $env:UV_PYTHON_INSTALL_DIR = Join-Path $System "python"
 $env:UV_LINK_MODE = "hardlink"
 $env:PIP_CACHE_DIR = Join-Path $System "pip-cache"
+# Hugging Face's cache and the saved token stay in this folder too (as installer\env.bat sets it for Forge)
+if (-not $env:HF_HOME) { $env:HF_HOME = Join-Path $Root "_cache\hf" }
 $env:PATH = "$System\uv;$System\git\cmd;$System\llama.cpp;$System\ffmpeg;$System\aria2;$env:PATH"
 
 function Step($text) { Write-Host ""; Write-Host "== $text" -ForegroundColor Cyan }
@@ -77,6 +86,155 @@ function Ask($question, $default) {
     $answer = Read-Host "   $question [$hint]"
     if ([string]::IsNullOrWhiteSpace($answer)) { return $default }
     return $answer.Trim().ToLower().StartsWith("y")
+}
+
+# Which parts (tabs) are installed: the core is always there; each part is chosen in a menu of checkboxes (the tabs
+# Forge Studio is built around are checked by default). The choice is kept for updates. Own extensions of a part not
+# chosen stay on disk switched off (config.json disabled_extensions); third-party ones are not fetched.
+function Select-Parts {
+    $catalog = Get-Content -Raw -Encoding UTF8 (Join-Path $Installer "parts.json") | ConvertFrom-Json
+    $saved = Join-Path $Webui "forge-studio-parts.json"
+    $on = @{}
+    foreach ($p in $catalog.parts) { $on[$p.id] = [bool]$p.default }
+    $known = $false
+    if (Test-Path $saved) {
+        try {
+            $s = Get-Content -Raw -Encoding UTF8 $saved | ConvertFrom-Json
+            foreach ($p in $catalog.parts) { $on[$p.id] = (@($s.chosen) -contains $p.id) }
+            # a part added in a newer Forge Studio: its default, until it is chosen
+            foreach ($p in $catalog.parts) { if (-not (@($s.offered) -contains $p.id)) { $on[$p.id] = [bool]$p.default } }
+            $known = $true
+        } catch { Warn "forge-studio-parts.json could not be read; showing the choice again" }
+    }
+    if ($Parts) {
+        $w = $Parts.Trim().ToLower()
+        if ($w -eq "all") { foreach ($p in $catalog.parts) { $on[$p.id] = $true } }
+        elseif ($w -eq "default") { foreach ($p in $catalog.parts) { $on[$p.id] = [bool]$p.default } }
+        elseif ($w -eq "core" -or $w -eq "none") { foreach ($p in $catalog.parts) { $on[$p.id] = $false } }
+        else {
+            foreach ($p in $catalog.parts) { $on[$p.id] = $false }
+            foreach ($id in $w.Split(",")) {
+                $id = $id.Trim()
+                if ($on.ContainsKey($id)) { $on[$id] = $true } elseif ($id) { Warn "unknown part '$id' (see installer\parts.json)" }
+            }
+        }
+    }
+    elseif (-not $Yes -and ((-not $known) -or $ChooseParts)) {
+        Step "What to install"
+        Info "Always: $($catalog.always.title)"
+        while ($true) {
+            $i = 0
+            Info "[x] = installed. The tabs Forge Studio is built around come checked; the others are optional:"
+            foreach ($p in $catalog.parts) {
+                $i++
+                if ($i -gt 1 -and -not $p.default -and @($catalog.parts)[$i - 2].default) { Write-Host "   ---- optional ----" }
+                $mark = " "; if ($on[$p.id]) { $mark = "x" }
+                Write-Host ("   {0,2}) [{1}] {2}" -f $i, $mark, $p.title)
+            }
+            $answer = Read-Host "   Numbers to switch on or off (e.g. 11 14), A = all, Enter = go on"
+            if ([string]::IsNullOrWhiteSpace($answer)) { break }
+            if ($answer.Trim().ToLower() -eq "a") { foreach ($p in $catalog.parts) { $on[$p.id] = $true }; continue }
+            foreach ($tok in ($answer -split "[\s,]+")) {
+                $n = 0
+                if ([int]::TryParse($tok, [ref]$n) -and $n -ge 1 -and $n -le @($catalog.parts).Count) {
+                    $id = @($catalog.parts)[$n - 1].id; $on[$id] = -not $on[$id]
+                }
+            }
+            Write-Host ""
+        }
+    }
+    $chosen = @(); $offered = @(); $offNames = @(); $onNames = @() + $catalog.always.own + $catalog.always.third
+    foreach ($p in $catalog.parts) {
+        $offered += $p.id
+        $names = @(); if ($p.own) { $names += $p.own }; if ($p.third) { $names += $p.third }
+        if ($on[$p.id]) { $chosen += $p.id; $onNames += $names } else { $offNames += $names }
+    }
+    New-Item -ItemType Directory -Force -Path $Webui | Out-Null
+    Set-Content -Encoding UTF8 -LiteralPath $saved -Value (@{ chosen = $chosen; offered = $offered } | ConvertTo-Json)
+    $titles = @($catalog.parts | Where-Object { $on[$_.id] } | ForEach-Object { ($_.title -split " \(")[0] })
+    Info ("Installing: " + ($titles -join ", "))
+    return @{ chosen = $chosen; off = $offNames; on = $onNames; deforum = [bool]$on["deforum"] }
+}
+
+# ---- the Hugging Face token (only FLUX 3 is gated): asked once, checked at once, saved for later downloads ----
+function Read-Secret($prompt) {
+    $sec = Read-Host $prompt -AsSecureString
+    $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+    try { return ([Runtime.InteropServices.Marshal]::PtrToStringAuto($b)).Trim() } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
+}
+
+# 0 the token may fetch FLUX 3, 2 Hugging Face refuses it, 3 good but the license is not accepted, 4 not reachable.
+# The token goes to the check through the environment, not the command line (where other programs could read it).
+function Test-HfToken($token) {
+    $py = $VenvPy; if (-not (Test-Path $py)) { $py = "python" }
+    $prev = $env:HF_TOKEN; $env:HF_TOKEN = $token
+    $out = & $py (Join-Path $Installer "download_models.py") --check-token 2>$null
+    $code = $LASTEXITCODE
+    $env:HF_TOKEN = $prev
+    $script:HfUser = (@($out) | Select-Object -Last 1)
+    return $code
+}
+
+function Save-HfToken($token) {
+    New-Item -ItemType Directory -Force -Path $env:HF_HOME | Out-Null
+    Set-Content -Encoding ASCII -NoNewline -LiteralPath (Join-Path $env:HF_HOME "token") -Value $token
+}
+
+function Get-HfToken($gatedRepo) {
+    $license = "https://huggingface.co/$gatedRepo"
+    $newToken = "https://huggingface.co/settings/tokens/new?tokenType=read"
+    # a token given on the command line, the one saved last time, or the user's own Hugging Face login
+    $candidates = @()
+    if ($HfToken) { $candidates += $HfToken }
+    foreach ($f in @((Join-Path $env:HF_HOME "token"), (Join-Path $env:USERPROFILE ".cache\huggingface\token"))) {
+        if (Test-Path -LiteralPath $f) { $t = (Get-Content -Raw -LiteralPath $f).Trim(); if ($t) { $candidates += $t } }
+    }
+    $noLicense = $null
+    foreach ($t in ($candidates | Select-Object -Unique)) {
+        $code = Test-HfToken $t
+        if ($code -eq 0) {
+            if ($t -eq $HfToken) { Save-HfToken $t }
+            Info "Hugging Face: $script:HfUser, FLUX 3 allowed"
+            return $t
+        }
+        if ($code -eq 3 -and -not $noLicense) { $noLicense = $t }
+        if ($code -eq 4) { Warn "Hugging Face could not be reached; FLUX 3 is tried with the saved token"; return $t }
+    }
+    if ($Yes) {
+        if ($noLicense) { Warn "FLUX 3's license is not accepted yet: $license" }
+        Warn "No Hugging Face token that may fetch FLUX 3: it is skipped (download-models.bat -Models flux3 brings it later)"
+        return ""
+    }
+    Write-Host ""
+    Write-Host "   FLUX 3 Klein (it draws the characters and their sheets) is free, but its maker asks every user to accept"
+    Write-Host "   its license once on Hugging Face. About a minute, and only this time:"
+    Write-Host "     1. In the page that opens: sign in (or make a free account) and press 'Agree and access repository'."
+    Write-Host "     2. In the second page: name the token anything, press 'Create token', then 'Copy'."
+    Write-Host "     3. Paste it here (it is not shown). It is kept in this folder, _cache\hf\token, for later downloads."
+    $token = $noLicense
+    if ($noLicense) { Info "Your Hugging Face login ($script:HfUser) works; only the license is missing."; Start-Process $license }
+    else { Start-Process $license; Start-Sleep -Seconds 1; Start-Process $newToken }
+    for ($try = 1; $try -le 5; $try++) {
+        if (-not $token) {
+            $token = Read-Secret "   Paste the token (Enter = skip FLUX 3)"
+            if (-not $token) { Info "FLUX 3 skipped (download-models.bat -Models flux3 brings it later)"; return "" }
+        }
+        $code = Test-HfToken $token
+        if ($code -eq 0) {
+            if ($token -ne $noLicense) { Save-HfToken $token }
+            Info "Hugging Face: $script:HfUser, FLUX 3 allowed. Saved: it will not be asked again."
+            return $token
+        }
+        elseif ($code -eq 2) { Warn "Hugging Face did not accept this token. Copy it again (it starts with hf_)."; $token = $null }
+        elseif ($code -eq 3) {
+            Warn "The token works ($script:HfUser), but the license is not accepted yet. In the page that opens, press 'Agree and access repository'."
+            Start-Process $license
+            [void](Read-Host "   Press Enter when it is accepted")
+        }
+        else { Warn "Hugging Face could not be reached; the download is tried with this token."; Save-HfToken $token; return $token }
+    }
+    Warn "FLUX 3 skipped for now: download-models.bat -Models flux3 tries again."
+    return ""
 }
 
 function Get-File($url, $out) {
@@ -129,8 +287,10 @@ if (-not $ModelsOnly) {
     $drive = (Get-Item $Root).PSDrive
     $freeGb = [math]::Round((Get-PSDrive $drive.Name).Free / 1GB, 1)
     Info "Free on drive $($drive.Name): $freeGb GB (Forge Studio itself takes ~15 GB; models come on top)"
-    if ($freeGb -lt 20) {
-        Warn "Less than 20 GB free on this drive."
+    # an update (the environment is already there) adds little: a few GB is enough
+    $needGb = 20; if (Test-Path $VenvPy) { $needGb = 3 }
+    if ($freeGb -lt $needGb) {
+        Warn "Less than $needGb GB free on this drive."
         if (-not (Ask "Continue anyway?" $false)) { exit 1 }
     }
     if ($Root -match "[^\x00-\x7F]") { Warn "The folder path has non-English letters; some tools break on such paths. A path like C:\AI\ForgeStudio is safest." }
@@ -198,6 +358,8 @@ if (-not $ModelsOnly) {
     }
     Info "aria2c (fast model downloads): $System\aria2"
 
+    $Chosen = Select-Parts
+
     # --------------------------------------------------------------------------------------- extensions
     Step "Extensions by other authors (fetched at the exact versions Forge Studio uses)"
     $manifest = Get-Content -Raw -Encoding UTF8 (Join-Path $Installer "extensions.json") | ConvertFrom-Json
@@ -206,6 +368,10 @@ if (-not $ModelsOnly) {
     # A fetch is made in "<name>.part" and renamed only when complete, so a half-done fetch never looks finished.
     foreach ($ext in $manifest.extensions) {
         $dir = Join-Path $Webui ("extensions\" + $ext.name)
+        if ($Chosen.off -contains $ext.name) {
+            if (Test-Path $dir) { Info "off  $($ext.name) (not chosen: switched off, left on disk)" } else { Info "skip $($ext.name) (not chosen)" }
+            continue
+        }
         $part = "$dir.part"
         $marker = Join-Path $dir ".forge-studio"
         $applied = Join-Path $dir ".forge-studio.patch"
@@ -258,9 +424,13 @@ if (-not $ModelsOnly) {
         else { Info "kept your $f" }
     }
     & $VenvPy -c "import json,sys; p=sys.argv[1]; d=json.load(open(p,encoding='utf-8-sig')); d['deforum_ffmpeg_location']=sys.argv[2]; json.dump(d,open(p,'w',encoding='utf8'),ensure_ascii=False,indent=4)" (Join-Path $Webui "config.json") "$System\ffmpeg\ffmpeg.exe"
+    # the parts not chosen are switched off in Forge (Extensions tab); the chosen ones on. "|" keeps an empty list an
+    # argument (Windows PowerShell drops empty arguments to programs)
+    & $VenvPy -c "import json,sys; p=sys.argv[1]; off=[x for x in sys.argv[2].split('|') if x]; on=set(x for x in sys.argv[3].split('|') if x); d=json.load(open(p,encoding='utf-8-sig')); cur=[x for x in d.get('disabled_extensions',[]) if x not in on]; d['disabled_extensions']=cur+[x for x in off if x not in cur]; json.dump(d,open(p,'w',encoding='utf8'),ensure_ascii=False,indent=4)" (Join-Path $Webui "config.json") ("|" + ($Chosen.off -join "|")) ("|" + ($Chosen.on -join "|"))
+    if ($Chosen.off.Count) { Info ("switched off in Forge: " + ($Chosen.off -join ", ")) }
 
     # ------------------------------------------------------------------------------------- DeforumationQT
-    if (-not $NoDeforumationQT) {
+    if (-not $NoDeforumationQT -and $Chosen.deforum) {
         Step "DeforumationQT (live control panel for Deforum: camera, prompts, audio, joystick)"
         $dqt = Join-Path $Root "DeforumationQT"
         if (-not (Test-Path (Join-Path $dqt "mediator.py"))) {
@@ -329,11 +499,10 @@ if (-not $Models) {
 
 if ($Models -ne "none") {
     $wantFlux = ($Models -eq "all") -or ($Models -match "flux3")
-    if ($wantFlux -and -not $HfToken -and -not $Yes) {
-        Write-Host ""
-        Write-Host "   FLUX 3 is gated: open https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy , accept the"
-        Write-Host "   license, then create a token at https://huggingface.co/settings/tokens (Read). Empty = skip FLUX 3."
-        $HfToken = Read-Host "   Hugging Face token"
+    if ($wantFlux) {
+        Step "Hugging Face (FLUX 3's license)"
+        $gated = @($catalog.files | Where-Object { $_.gated })[0]
+        $HfToken = Get-HfToken ((($gated.url -split "/")[0..1]) -join "/")
     }
     Step "Downloading models ($Models)"
     $dlArgs = @((Join-Path $Installer "download_models.py"))
