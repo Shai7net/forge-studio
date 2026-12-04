@@ -68,6 +68,7 @@
         const names = list.projects.map(p => p.name);
         if (wanted && names.includes(wanted)) await E.open(wanted);
         else if (names.length) await E.open(names[0]);
+        else await E.create(S.T('My strata'));        // (the first visit: a project ready to work in)
         return list.projects;
     };
 
@@ -88,6 +89,18 @@
         await E.open(doc.name);
     };
 
+    /* Deletes a project (the server moves it into _deleted, never erases it) and opens the next one, or a new
+     * one when none is left. Nothing of it is saved after it goes (a save would bring its folder back). */
+    E.deleteProject = async function (name) {
+        if (E.steering.on) E.stopSteering();
+        if (name === E.project) { clearTimeout(E._saveTimer); E.dirty = false; E.project = null; }
+        const answer = await E.api('project/delete', { name });
+        const left = (await E.api('projects')).projects.map(p => p.name);
+        if (left.length) await E.open(left[0]);
+        else await E.create(S.T('My strata'));
+        return answer;
+    };
+
     function upgrade(doc) {
         doc.shot = Object.assign({ duration: 10, fps: 30, width: 1080, height: 1920 }, doc.shot);
         doc.world = Object.assign({ kind: 'sky', eye: 1.6, radius: 90, turn: 0, fog: 0.25 }, doc.world);
@@ -106,10 +119,14 @@
         return doc;
     }
 
+    // the most frames a cut takes of a video (50 s at 24 a second); more are drawn less sharp, as all the frames
+    // share one graphics-memory budget. Chains made when it was 600 keep theirs until they get a new video.
+    const MOST_FRAMES = 1200;
+
     function fillChain(c) {
         c.spine = Object.assign({}, Core.SPINE_DEFAULTS, c.spine);
         c.look = Object.assign({ fade: 0.35, tint: '#8fb8ff', tint_amount: 0.0, glow: 0, glow_color: '#5ff2ff', rib: 0.25, reverse: false, shadow: 0.35 }, c.look);
-        c.cut = Object.assign({ start: 0, end: null, fps: null, max_frames: 600, matte: 'auto', model: null, key_colour: null, crop: 'auto', upscale: null,
+        c.cut = Object.assign({ start: 0, end: null, fps: null, max_frames: MOST_FRAMES, matte: 'auto', model: null, key_colour: null, crop: 'auto', upscale: null,
                                 align: 'centre', scale: 'steady', ground: 12, height: 768, figure: 0.84, baseline: 0.95,
                                 surround: 0, surround_reach: 0.12, surround_soft: 0.05, surround_shape: 'figure' }, c.cut);
         c.time = Object.assign({}, Core.TIME_DEFAULTS, c.time);
@@ -143,7 +160,7 @@
     E.addChain = function (name) {
         const id = 'c' + Math.random().toString(36).slice(2, 8);
         const n = E.doc.chains.length;
-        const c = fillChain({ id, name: name || ('Chain ' + (n + 1)), frames: 0, make: null, width: 512, height: 768, fps: 24,
+        const c = fillChain({ id, name: name || S.T('Chain {0}', n + 1).replace(/[\u2066-\u2069]/g, ''), frames: 0, make: null, width: 512, height: 768, fps: 24,
                               figure: 0.84, baseline: 0.95, source: null });
         // a second chain stands beside the first, so both are seen
         c.spine.x = n * 3.5; c.spine.z = -n * 2;
@@ -159,6 +176,19 @@
         if (c.make) await E.api('chain/delete', { project: E.project, chain: id }).catch(() => null);
         E.doc.chains = E.doc.chains.filter(x => x.id !== id);
         if (E.doc.camera.follow === id) E.doc.camera.follow = E.doc.chains.length ? E.doc.chains[0].id : null;
+        E.touch();
+        await E.loadFrames();
+    };
+
+    /* Takes a chain's video out (and its cut frames, which the server moves into the project's _deleted): the chain
+     * stays, empty, ready for another video, and takes that video's name again. */
+    E.clearSource = async function (id) {
+        const c = E.chain(id);
+        if (!c) return;
+        if (c.make) await E.api('chain/delete', { project: E.project, chain: id }).catch(() => null);
+        const n = E.doc.chains.indexOf(c);
+        Object.assign(c, { source: null, make: null, frames: 0, suspects: [], figureless: [], method: null, generated: null,
+                           name: S.T('Chain {0}', n + 1).replace(/[\u2066-\u2069]/g, '') });
         E.touch();
         await E.loadFrames();
     };
@@ -196,13 +226,15 @@
 
     /* Makes a chain from files the user chose: one video, or pictures (or a zip of them).
      * `progress(job)` hears how it goes. */
-    E.makeChain = async function (id, files, progress, signal) {
+    /* A chain's source from files the user gave (one video, a zip, or pictures): uploaded and set, not cut yet.
+     * `onShare(0..1)` hears how much has gone up. A chain still called "Chain n" takes the file's name. */
+    E.setSource = async function (id, files, onShare, signal) {
         const c = E.chain(id);
         files = Array.from(files || []);
         if (!files.length) throw new Error('Choose a video or pictures first');
         let source;
         const isVideo = f => /\.(mp4|mov|webm|mkv|avi|m4v|gif)$/i.test(f.name);
-        const going = share => { if (progress) progress({ status: 'running', stage: `uploading ${Math.round(share * 100)}%`, progress: share * 0.05 }); };
+        const going = share => { if (onShare) onShare(share); };
         if (files.length === 1 && isVideo(files[0])) {
             going(0);
             const up = await E.upload(files[0], null, going, signal);
@@ -217,13 +249,23 @@
             const sorted = files.filter(f => /\.(png|webp|jpe?g|bmp|tiff?)$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
             if (!sorted.length) throw new Error('These are neither a video nor pictures');
             for (let i = 0; i < sorted.length; i++) {
-                if (progress) progress({ status: 'running', stage: `uploading ${i + 1} of ${sorted.length}`, progress: i / sorted.length * 0.05 });
+                going(i / sorted.length);
                 await E.upload(sorted[i], folder, null, signal);
             }
-            source = { kind: 'pictures', path: 'uploads/' + folder, fps: c.cut.fps || 24 };
+            source = { kind: 'pictures', path: 'uploads/' + folder, fps: c.cut.fps || 24, first: sorted[0].name, count: sorted.length };
         }
+        going(1);
         c.source = source;
+        if (c.cut.max_frames === 600) c.cut.max_frames = MOST_FRAMES;     // (the old default cut a long video short)
+        if (/^(Chain|שרשרת) \d+$/.test(c.name || '')) c.name = String(files[0].name).replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 40) || c.name;
         E.touch();
+        return source;
+    };
+
+    E.makeChain = async function (id, files, progress, signal) {
+        await E.setSource(id, files, share => {
+            if (progress) progress({ status: 'running', stage: `uploading ${Math.round(share * 100)}%`, progress: share * 0.05 });
+        }, signal);
         return E.cutChain(id, false, progress);
     };
 
@@ -235,7 +277,8 @@
         const job = await E.api('job/start', { kind: 'chain', params: { project: E.project, chain: id, source: c.source, options, realign: !!realign } });
         const result = await E.waitJob(job, progress);
         Object.assign(c, { frames: result.frames, make: result.make, width: result.width, height: result.height, fps: result.fps,
-                           figure: result.figure, baseline: result.baseline, suspects: result.suspects, figureless: result.figureless || [], method: result.method });
+                           figure: result.figure, baseline: result.baseline, suspects: result.suspects, figureless: result.figureless || [], method: result.method,
+                           source_frames: result.source_frames || result.frames });
         if (c.to != null && c.to >= c.frames) c.to = null;
         E.touch();
         await E.loadFrames();
@@ -252,7 +295,8 @@
                                                                          height: Math.min(2048, Math.round((c.height || 768) * scale)) } });
         const result = await E.waitJob(job, progress);
         Object.assign(c, { frames: result.frames, make: result.make, width: result.width, height: result.height, fps: result.fps,
-                           figure: result.figure, baseline: result.baseline, suspects: result.suspects, figureless: result.figureless || [], method: result.method });
+                           figure: result.figure, baseline: result.baseline, suspects: result.suspects, figureless: result.figureless || [], method: result.method,
+                           source_frames: result.source_frames || result.frames });
         c.cut.upscale = choice; c.cut.height = result.height;
         E.touch();
         await E.loadFrames();
@@ -339,7 +383,8 @@
                                                                           options: Object.assign({}, options, { redraw: frames }) } });
         const result = await E.waitJob(job, progress);
         Object.assign(c, { frames: result.frames, make: result.make, width: result.width, height: result.height, fps: result.fps,
-                           figure: result.figure, baseline: result.baseline, suspects: result.suspects, figureless: result.figureless || [], method: result.method });
+                           figure: result.figure, baseline: result.baseline, suspects: result.suspects, figureless: result.figureless || [], method: result.method,
+                           source_frames: result.source_frames || result.frames });
         c.generated.redrawn = Array.from(new Set([...(c.generated.redrawn || []), ...(result.redrawn || frames)])).sort((a, b) => a - b);
         E.touch();
         await E.loadFrames();
@@ -504,7 +549,9 @@
         // (while it is steered the camera stays with the frame being steered, also on a chain where all frames stand)
         const steered = E.steering.on && E.steering.chain === c.id;
         const g = E.cardGeometry(c), now = E.isLive(c) || steered ? E.headOf(c, t) : E.presentOf(c, t);
-        return { s: now == null ? null : Core.presentS(g, now), size: c.size || 1.7, faces: g.faces, aspect: E.doc.shot.width / E.doc.shot.height };
+        // (from/to: where the first and last frame stand, for the camera of a chain where every frame stands)
+        return { s: now == null ? null : Core.presentS(g, now), size: c.size || 1.7, faces: g.faces, aspect: E.doc.shot.width / E.doc.shot.height,
+                 from: g.offset || 0, to: Core.chainLength(g, E.ownerOf(c).frames || c.frames || 1) };
     };
 
     /* the follow keys as they are shown now: with what the mouse (or DeforumationQT) adds on top of them */
@@ -526,7 +573,11 @@
         const path = c ? E.pathOf(c) : Core.spinePath({ shape: 'line' }, 10, 0.01);
         let cam;
         if (E.doc.camera.mode === 'follow') {
-            cam = Core.followAt(E.adjustedFollowKeys(), path, t, E.figurePlace(c, t));
+            const keys = E.adjustedFollowKeys(), place = E.figurePlace(c, t);
+            // a chain where every frame stands has no present to follow: the camera shows its sculpture, unless the
+            // keys say where along it to look ("Along the chain")
+            cam = c && place.s == null && !keys.some(k => k.along != null) ? Core.sculptureAt(keys, path, t, place, E.doc.shot.duration)
+                : Core.followAt(keys, path, t, place);
         } else {
             let keys = E.doc.camera.keys, shift = E.shiftAt(t);
             if (!keys || !keys.length) {
@@ -704,12 +755,21 @@
         return out;
     };
 
+    /* whether a new follow key keeps "along": not for a chain with a present (it is followed there), and not for a
+     * chain where every frame stands unless its keys already say where along it to look (else the camera that
+     * shows the sculpture would give way to one fixed on its first frame) */
+    function keepsAlong(c) {
+        if (!c || E.presentOf(c, E.time) != null) return false;
+        return E.doc.camera.follow_keys.some(k => k.along != null);
+    }
+
     /* sets one follow value at the current moment: on the key there, or on a new key made from what is shown */
     E.setFollowValue = function (field, value) {
         const keys = E.doc.camera.follow_keys;
         let key = keys.find(k => Math.abs(k.t - E.time) < 0.05);
         if (!key) {
             key = roundKey(Object.assign({ t: E.time }, E.followValues(E.time)));
+            if (!keepsAlong(E.followed())) delete key.along;
             keys.push(key);
             keys.sort((a, b) => a.t - b.t);
         }
@@ -909,6 +969,40 @@
         } finally { Q.busy = false; }
     };
 
+    /* how long a chain takes to play through once: from where its present starts, at the rate the present goes
+     * through the frames (as filmed when none is set); a chain where every frame stands: its video's length */
+    E.chainSeconds = function (c) {
+        if (!c || !c.make || !c.frames) return 0;
+        const moving = c.time && c.time.mode !== 'all';
+        const start = moving ? Core.clamp(c.time.start || 0, 0, c.frames - 1) : 0;
+        const rate = (moving && c.time.rate) || c.fps || 24;
+        return (c.frames - start) / rate;
+    };
+
+    /* the shot made `seconds` long; the camera's and the knife's keys are stretched with it, so a move planned
+     * over the shot still spans it. Returns the new length, or null when it did not change. */
+    E.setShotLength = function (seconds) {
+        const old = E.doc.shot.duration;
+        seconds = Core.clamp(Math.floor(seconds * 100) / 100, 0.5, 600);
+        if (!(seconds > 0) || Math.abs(seconds - old) < 0.01) return null;
+        const k = seconds / old;
+        for (const keys of [E.doc.camera.keys, E.doc.camera.follow_keys, E.doc.knife.keys])
+            for (const key of keys || []) if (typeof key.t === 'number') key.t = Math.round(key.t * k * 1000) / 1000;
+        E.doc.shot.duration = seconds;
+        E.time = Math.min(E.time, seconds);
+        E.touch();
+        return seconds;
+    };
+
+    /* The shot as long as its longest shown chain plays, so a video is seen whole (the shot was 10 s, and a
+     * 22 s video was cut off in the middle). `grow`: only made longer, never shorter (a chain cut again keeps a
+     * shot its maker shortened). Returns the new length, or null. */
+    E.fitShot = function (grow) {
+        const need = Math.max(0, ...E.doc.chains.filter(c => c.visible !== false).map(E.chainSeconds));
+        if (!need || (grow && need <= E.doc.shot.duration + 0.01)) return null;
+        return E.setShotLength(need);
+    };
+
     /* how many frames a riding shot uses and how many it needs (the present's frames plus the chain still seen
      * behind it at the end) */
     E.ridingNeeds = function (c) {
@@ -931,7 +1025,7 @@
         if (E.doc.camera.mode === 'follow' && !E.free) {
             // the follow values seen now (the mouse's adjustment included) become a key here
             const key = roundKey(Object.assign({ t: E.time }, E.followValues(E.time)));
-            if (E.presentOf(c, E.time) != null) delete key.along;        // (a chain with a present is followed there)
+            if (!keepsAlong(c)) delete key.along;        // (a chain with a present is followed there)
             const keys = E.doc.camera.follow_keys.filter(k => Math.abs(k.t - E.time) > 1e-3);
             keys.push(key);
             keys.sort((a, b) => a.t - b.t);

@@ -16,7 +16,6 @@
   "Return the complete file as valid JSON with the same structure and nothing before or after it."
  ],
  "texts": {
-  "The face of whoever speaks": "The face of whoever speaks",
   "Each cut": "Each cut",
   "Make the cuts from the dialogue": "Make the cuts from the dialogue",
   "The dialogue gives no cuts: it needs lines of figures that speak": "The dialogue gives no cuts: it needs lines of figures that speak",
@@ -372,6 +371,8 @@
   "On track {0} under the clip": "On track {0} under the clip",
   "voices": "voices",
   "Not installed here: {0}": "Not installed here: {0}",
-  "Each runs on the graphics card in turn, after anything Forge is drawing.": "Each runs on the graphics card in turn, after anything Forge is drawing."
+  "Each runs on the graphics card in turn, after anything Forge is drawing.": "Each runs on the graphics card in turn, after anything Forge is drawing.",
+  "Loudness of the export": "Loudness of the export",
+  "As mixed": "As mixed"
  }
 }

@@ -721,6 +721,8 @@
         'Continue with': 'המשך עם',
         'Make it with': 'צור עם',
         'Join to the next clip (AI, frame to frame)': 'חבר לקליפ הבא (AI, מפריים לפריים)',
+        'from the shot before': 'מהשוט הקודם', 'to the next shot': 'לשוט הבא', 'the two shots picked': 'שני השוטים שנבחרו',
+        'at the cut under the playhead': 'בחיתוך שמתחת לסמן',
         'From the last frame of the first clip to the first frame of the second; 3-5 seconds look best.': 'מהפריים האחרון של הקליפ הראשון לפריים הראשון של השני; 3-5 שניות נראות הכי טוב.',
         'Made with {0}: the continuation is made the same way, from the last frame.': 'נוצר עם {0}: ההמשך נעשה באותה דרך, מהפריים האחרון.',
         'An AI transition between the two shots': 'מעבר AI בין שני השוטים',

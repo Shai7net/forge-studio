@@ -43,7 +43,7 @@
         'Wide': 'רחב', 'Medium': 'בינוני', 'Close-up': 'תקריב', 'Extreme close-up': 'תקריב קיצוני', 'Over the shoulder': 'מעבר לכתף',
         'POV': 'נקודת מבט', 'Low angle': 'זווית נמוכה', 'High angle': 'זווית גבוהה', 'Aerial': 'רחפן', 'Tracking': 'מעקב',
         'Notes, pictures and sends of this {0} itself': 'הערות, תמונות ושליחה ברמת ה{0}', 'My characters': 'הדמויות שלי',
-        'Push-in': 'התקרבות', 'Orbit': 'סיבוב', 'Handheld': 'מצלמת יד', 'Static': 'סטטית',
+        'Push-in': 'התקרבות', 'To the Dialogue tab': 'ללשונית הדיאלוג', 'Orbit': 'סיבוב', 'Handheld': 'מצלמת יד', 'Static': 'סטטית',
     };
     const he = () => document.documentElement.classList.contains('hebrew-ui-active');
     const t = (s, ...a) => { let o = he() && HE[s] ? HE[s] : (C() ? C().t(s) : s); a.forEach((v, i) => { o = o.split('{' + i + '}').join(v); }); return o; };
@@ -373,6 +373,7 @@
                 h('button', {type: 'button', title: r.chosen ? t('Chosen for the timeline') : t('Choose for the timeline'), class: r.chosen ? 'on' : '',
                     onclick: async () => { try { await api('board/choose', {project: B.project, path: n.path, file: r.file}); reloadNode(); } catch (e) { toast(e.message, 'error'); } }}, '★'),
                 h('button', {type: 'button', title: t('To the editor timeline'), onclick: () => sendToEditor([new URL(r.url, location.href).href])}, '🎞'),
+                window.DLG ? h('button', {type: 'button', title: t('To the Dialogue tab'), onclick: () => window.DLG.send({url: r.url})}, '👄') : null,
                 r.kind === 'video' ? h('button', {type: 'button', title: t('Next shot starts from its last frame'), onclick: () => nextFromLast(n, r)}, '⤵') : null,
                 h('button', {type: 'button', title: t('Remove'), onclick: async () => {
                     try { await api('board/remove', {project: B.project, path: n.path, role: 'results', file: r.file}); reloadNode(); } catch (e) { toast(e.message, 'error'); }

@@ -358,5 +358,10 @@
   "i": 71,
   "en": "FLUX 3 Klein draws sheet 4 of 4 (about a minute each)…",
   "ctx": "[t] Characters tab status line (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 72,
+  "en": "Dialogue",
+  "ctx": "[t] the Dialogue tab's name (sd-forge-dialogue)"
  }
 ]

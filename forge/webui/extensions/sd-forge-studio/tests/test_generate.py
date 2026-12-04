@@ -49,6 +49,9 @@ def fake_vs():
     vs.fit_size = fit_size
     vs.overall = lambda stage, p: 0.5
     vs.models = types.SimpleNamespace(PRESETS={"Wan Q3": {}}, DEFAULT_PRESET="Wan Q3", missing=lambda p: [])
+    # the LTX 2.3 and MiniMax-H3 families Video Studio also has (none of the fake presets is one of them)
+    vs.ltx = types.SimpleNamespace(is_ltx=lambda p: False, QUALITY={}, default_quality=lambda p: None)
+    vs.h3 = types.SimpleNamespace(is_h3=lambda p: False, QUALITY={}, DEFAULT_QUALITY=None)
     vs.runner = types.SimpleNamespace(current=lambda: None, cancel_current=lambda: True)
 
     def gen(mode, count, *args, **kwargs):
@@ -86,6 +89,25 @@ class Generate(unittest.TestCase):
         self.assertTrue(info['audio'])
         self.assertAlmostEqual(info['duration'],44/24,delta=1/24)
         self.assertIsNone(generate.live[record['id']]['progress'])
+
+    def test_without_sound_a_model_that_speaks_is_made_silent(self):
+        """LTX 2.3 makes its sound with the picture: a FRAME TO FRAME join asked without sound still had a loud
+        track (-13.7 dB, 2026-12-03). Without sound the clip's track is silence, with sound the model's sound stays."""
+        source = os.path.join(TMP, 'src', 'speaks.mp4')
+        subprocess.run([FFMPEG, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=blue:s=64x64:r=24:d=2',
+                        '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-c:v', 'libx264', '-c:a', 'aac', source],
+                       check=True, capture_output=True, timeout=15)
+        real_run = generate._run_command
+        for sound, loud in ((False, False), (True, True)):
+            record = {'id': f'silent-{sound}', 'kind': 'between', 'engine': 'wan', 'prompt': 'a join', 'seconds': 2,
+                      'fps': 24, 'sound': sound, 'start': {'web': self.web}, 'end': {'web': self.web}}
+            with patch.object(generate, '_make_segment', return_value=source), \
+                 patch.object(generate, '_run_command', side_effect=lambda job, command, timeout: real_run(job, command, 15)):
+                result = generate._make('gen', record)
+            out = subprocess.run([FFMPEG, '-hide_banner', '-i', result, '-af', 'volumedetect', '-vn', '-f', 'null', '-'],
+                                 capture_output=True, text=True, errors='replace').stderr
+            peak = float(out.split('max_volume:')[1].split('dB')[0])
+            self.assertEqual(peak > -40, loud, f'sound={sound}: peak {peak} dB')
 
     def test_fast_extension_ignores_expensive_postprocessing_defaults(self):
         settings={'Quality':'720p - best','Smooth motion: 32 fps (FILM)':True,'Enlarge the finished video':'4x'}

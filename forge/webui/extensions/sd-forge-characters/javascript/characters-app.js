@@ -15,7 +15,7 @@
         'Save changes': 'שמירת שינויים', '✏️ Draw new versions': '✏️ ציור גרסאות חדשות', '🗑 Delete': '🗑 מחיקה',
         'Send to': 'שליחה אל', '🎬 Ingredients to Video': '🎬 Ingredients to Video', '🖼 Image to Video': '🖼 Image to Video',
         '🧩 FIBO / FLUX 3 native': '🧩 FIBO / FLUX 3 native', '🖌 img2img': '🖌 img2img', '🩹 Inpaint': '🩹 Inpaint',
-        '🗂 Add to a shot…': '🗂 הוספה לשוט…',
+        '🗂 Add to a shot…': '🗂 הוספה לשוט…', '👄 Dialogue': '👄 דיאלוג',
         'What it does in the video (optional, any language)': 'מה הדמות עושה בווידאו (לא חובה, בכל שפה)',
         'My characters': 'הדמויות שלי', 'All projects': 'כל הפרויקטים', 'Search': 'חיפוש',
         'Look again': 'רענון', 'No characters yet: create one on the left.': 'עוד אין דמויות: צור אחת משמאל.',
@@ -258,7 +258,8 @@
         };
         const buttons = Object.keys(TARGETS).map((k) => h('button', {type: 'button', class: 'ch-btn send', disabled: !available(k), onclick: go(k)}, t(TARGETS[k].label)));
         const shot = h('button', {type: 'button', class: 'ch-btn send', onclick: (e) => shotPicker(e.currentTarget, cur)}, t('🗂 Add to a shot…'));
-        return h('div', {class: 'ch-send'}, h('div', {class: 'ch-send-title'}, t('Send to')), words, h('div', {class: 'ch-send-row'}, ...buttons, shot), note);
+        const dialogue = window.DLG ? h('button', {type: 'button', class: 'ch-btn send', onclick: () => window.DLG.send(cur.id ? {character: cur.id} : {url: cur.url})}, t('👄 Dialogue')) : null;
+        return h('div', {class: 'ch-send'}, h('div', {class: 'ch-send-title'}, t('Send to')), words, h('div', {class: 'ch-send-row'}, ...buttons, shot, dialogue), note);
     }
 
     /* a menu of the storyboard's folders: the character (or picture) goes into the one clicked */

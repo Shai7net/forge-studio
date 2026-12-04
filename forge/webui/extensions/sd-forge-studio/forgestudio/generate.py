@@ -377,7 +377,9 @@ def _make(name, record):
             raise RuntimeError("Video generation returned no file")
         live[record["id"]] = {"stage":"fitting","text":"Fitting the generated clip to the selected duration","progress":None}
         out = os.path.join(work, f"part-{len(parts)}.mp4")
-        has_audio = bool(media.probe(video).get("audio"))
+        # "With AI sound" off means a silent clip, whatever the model: LTX 2.3 makes its own sound with the picture
+        # and a join asked without sound still spoke (2026-12-03)
+        has_audio = bool(record.get("sound", True)) and bool(media.probe(video).get("audio"))
         reverse = record.get("direction") == "before"
         vf = f"fps={fps},tpad=stop_mode=clone:stop_duration=1,trim=duration={length:.9f},setpts=PTS-STARTPTS"
         if reverse:

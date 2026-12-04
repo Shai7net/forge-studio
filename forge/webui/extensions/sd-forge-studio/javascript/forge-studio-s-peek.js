@@ -38,6 +38,9 @@
             media: () => videoMedia(byId('extras_results')) || galleryMedia('extras_gallery')},
         // Video Studio: under its Generate button's outcome line (2026-11-27 layout), else under the video
         {id: 'video', anchor: () => byId('vs_status') || blockOf(byId('vs_video')), media: () => videoMedia(byId('vs_video'))},
+        // Dialogue (sd-forge-dialogue): under its Recent strip; the take or the scene shown in its preview
+        {id: 'dialogue', anchor: () => byId('ws_recent_dialogue') || byId('dlg_recent_anchor'),
+            media: () => { const v = app().querySelector('#dlg_app video.dlg-screen'); return v && (v.currentSrc || v.src) ? {url: v.currentSrc || v.src, kind: 'video'} : null; }},
         {id: 'deforum', anchor: () => byId('deforum_results'),
             media: () => videoMedia(byId('deforum_results')) || galleryMedia('deforum_gallery')},
         {id: 'zoom', anchor: () => byId('infinite-zoom_results'),

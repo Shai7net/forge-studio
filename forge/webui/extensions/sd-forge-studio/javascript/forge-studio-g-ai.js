@@ -432,26 +432,44 @@
     /* a join, frame to frame: from the last frame of the first clip to the first frame of the second, by Wan (first +
      * last frame) or AnimateDiff (its image-to-video with a first and a last picture, in the AnimateDiff clip's own
      * settings) - AnimateDiff when either clip is AnimateDiff's */
+    /* Every installed Video Studio model can make it (Wan 2.2, LTX 2.3, MiniMax-H3: each takes a first and a last
+     * frame), and AnimateDiff; with or without AI sound (2026-12-03, his ask). The model last used for a join is
+     * offered first, AnimateDiff when either clip is AnimateDiff's. */
     G.transition = async function (left, right) {
         const madeWith = (c) => FS.api(`generate/made-with?name=${q(S.project)}&web=${q(c.media)}`).catch(() => ({}));
-        const [a, b] = await Promise.all([madeWith(left), madeWith(right)]);
-        const engine = a.engine === 'animatediff' || b.engine === 'animatediff' ? 'animatediff' : 'wan';
-        const answer = await FS.ask(T('An AI transition between the two shots'),
+        const [a, b, o] = await Promise.all([madeWith(left), madeWith(right), FS.api('generate/options').catch(() => ({presets: []}))]);
+        const presets = o.presets || [];
+        const fromAD = a.engine === 'animatediff' || b.engine === 'animatediff';
+        const options = [['animatediff', 'AnimateDiff' + (fromAD ? ' ✓' : '')]].concat(presets.map((p) => ['model:' + p, modelName(p)]));
+        let last = null;
+        try { last = localStorage.getItem('forgeStudio.joinModel'); } catch (e) { /* storage off */ }
+        const value = fromAD ? 'animatediff' : options.some(([v]) => v === last) ? last : presets.length ? 'model:' + presets[0] : 'animatediff';
+        const answer = await FS.ask('🔗 FRAME TO FRAME',
             T('Describe one continuous shot from the first to the second (no cuts)'), a.prompt || '',
             T('From the last frame of the first clip to the first frame of the second.'),
-            {label: T('Make it with'), value: engine, options: [
-                ['animatediff', 'AnimateDiff' + (engine === 'animatediff' ? ' ✓' : '')],
-                ['wan', 'Wan (Video Studio)' + (engine === 'wan' ? ' ✓' : '')]],
-             number: {label: T('Length of the join'), value: G.joinSeconds || 2, min: 1, max: 7.5, step: 0.5}}, {video: 'i2v'});
+            {label: T('Make it with'), value, options,
+             number: {label: T('Length of the join'), value: G.joinSeconds || 2, min: 1, max: 7.5, step: 0.5},
+             sound: {label: T('With AI sound'), checked: G.joinSound != null ? G.joinSound : G.sound !== false}}, {video: 'i2v'});
         if (!answer || !answer.text) return;
+        try { localStorage.setItem('forgeStudio.joinModel', answer.choice); } catch (e) { /* storage off */ }
         G.joinSeconds = Math.max(1, Math.min(7.5, answer.number || 2));
-        await G.request({kind: 'between', prompt: answer.text, engine: answer.choice, seconds: G.joinSeconds,
+        G.joinSound = !!answer.sound;
+        const model = String(answer.choice).startsWith('model:') ? answer.choice.slice(6) : null;
+        await G.request({kind: 'between', prompt: answer.text, engine: model ? 'wan' : 'animatediff', model, sound: G.joinSound,
+            seconds: G.joinSeconds, writeAs: model && /LTX/i.test(model) ? 'ltx:i2v' : 'i2v',
             start: {web: left.media, seconds: lastFrame(left)},
             end: {web: right.media, seconds: val(right, 'in')}}, {time: FS.end(left), track: left.track, between: true});
+        if (model) FS.message(T('Making the video with {0}…', modelName(model)));
     };
-    /* the clip right after `c` on its track (touching it or after a gap), if it is a picture or a video */
-    G.nextOf = (c) => FS.clipsOn(c.track).filter((x) => x.id !== c.id && x.start >= FS.end(c) - 0.5 / FS.fps())
+    /* FRAME TO FRAME is offered both ways, wherever a shot was split, trimmed or moved: the shot right after `c` on
+     * its track and the shot right before it (touching it, after a gap, or overlapping it under a transition), if
+     * it is a picture or a video. The frames come from where each shot is cut now (lastFrame / its `in`). Before
+     * 2026-12-03 only "to the next clip" existed, so a shot trimmed at its start (the last one of a scene) had no way
+     * to join the shot before it. */
+    G.nextOf = (c) => FS.clipsOn(c.track).filter((x) => x.id !== c.id && x.start > c.start + 0.5 / FS.fps())
         .sort((x, y) => x.start - y.start).find(isPicture) || null;
+    G.prevOf = (c) => FS.clipsOn(c.track).filter((x) => x.id !== c.id && x.start < c.start - 0.5 / FS.fps())
+        .sort((x, y) => y.start - x.start).find(isPicture) || null;
 
     G.anotherTake = async function (clip) {
         await G.request({kind: 'take', take_of: clip.media, prompt: ''}, {take: clip.id});
@@ -469,7 +487,7 @@
         {label: '⬅ ' + T('Slide in from the right (0.6 s)'), when: (l, r) => r && !(r.transitionIn > 0), run: (l, r) => FS.transition(r.id, 0.6, 'slide:right')},
         {label: '⇇ ' + T('Push from the right (0.6 s)'), when: (l, r) => r && !(r.transitionIn > 0), run: (l, r) => FS.transition(r.id, 0.6, 'push:right')},
         {label: '⇄ ' + T('Remove the transition'), when: (l, r) => r && r.transitionIn > 0, run: (l, r) => FS.transition(r.id, 0)},
-        {label: '✨ ' + T('AI transition between these shots'), when: (l, r) => isPicture(l) && isPicture(r), run: (l, r) => G.transition(l, r)},
+        {label: '🔗 FRAME TO FRAME', when: (l, r) => isPicture(l) && isPicture(r), run: (l, r) => G.transition(l, r)},
         {label: '✨ ' + T('Continue the shot on the left'), when: (l) => isVideo(l), run: (l) => G.continueClip(l)},
         {label: '✨ ' + T('A new shot here, from words'), run: (l) => G.newShot(FS.end(l), l.track)},
     ];
@@ -516,7 +534,9 @@
             run: (c) => G.pictureToVideo(c)},
         {id: 'take', label: '🎞 ' + T('Make it again (another take)'), when: madeByWan, run: (c) => G.anotherTake(c)},
         {id: 'continue', label: '➡ ' + T('Continue this shot'), when: isVideo, run: (c) => G.continueClip(c)},
-        {id: 'join', label: '🔗 ' + T('Join to the next clip (AI, frame to frame)'), when: (c) => isPicture(c) && G.nextOf(c),
+        {id: 'joinprev', label: () => '🔗 FRAME TO FRAME ← ' + T('from the shot before'), when: (c) => isPicture(c) && G.prevOf(c),
+            run: (c) => G.transition(G.prevOf(c), c)},
+        {id: 'join', label: () => '🔗 FRAME TO FRAME → ' + T('to the next shot'), when: (c) => isPicture(c) && G.nextOf(c),
             run: (c) => G.transition(c, G.nextOf(c))},
         {id: 'fromframe', label: '🎬 ' + T('A new shot from the frame at the playhead'), when: (c) => isPicture(c) && S.time >= c.start && S.time < FS.end(c),
             run: (c) => G.fromFrame(c, S.time)},
@@ -563,10 +583,12 @@
                     await G.request({kind: 'continue', prompt: p, start: {web: a.before.media, seconds: lastFrame(a.before)}}, {time: FS.end(a.before), track: a.before.track});
                 })}, '➡ ' + T('Continue the shot before the playhead')),
                 h('button', {class: 'fx-btn', onclick: go(async (p, a) => {
-                    if (!a.before || !a.after || Math.abs(FS.end(a.before) - a.after.start) > 1 / FS.fps()) throw new Error(T('Put the playhead on a cut between two clips'));
+                    // a cut or a gap under the playhead: the shot that ends before it and the one that starts after it
+                    if (!isPicture(a.before) || !isPicture(a.after) || (a.under && a.under.track === a.main.id && a.t > a.under.start + 1 / FS.fps()
+                        && a.t < FS.end(a.under) - 1 / FS.fps())) throw new Error(T('Put the playhead on a cut between two clips'));
                     await G.request({kind: 'between', prompt: p, start: {web: a.before.media, seconds: lastFrame(a.before)},
-                        end: {web: a.after.media, seconds: val(a.after, 'in')}}, {time: FS.end(a.before), track: a.before.track});
-                })}, '⇄ ' + T('Transition at the cut under the playhead')),
+                        end: {web: a.after.media, seconds: val(a.after, 'in')}}, {time: FS.end(a.before), track: a.before.track, between: true});
+                })}, '🔗 FRAME TO FRAME ' + T('at the cut under the playhead')),
                 h('div', {class: 'fx-dim'}, T('Tip: the ✨ at every cut on the timeline does these too. Made with the settings you last chose in Video Studio.'))),
             h('div', {class: 'fx-group-title'}, T('Requests')),
             UI.list);

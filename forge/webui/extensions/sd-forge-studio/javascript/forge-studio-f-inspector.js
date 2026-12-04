@@ -260,7 +260,7 @@
         const actions = FS.clipActions.filter((a) => !a.when || a.when(c));
         if (actions.length) {
             out.push(section('AI', h('div', {class: 'fx-ai-actions'},
-                ...actions.map((a) => h('button', {class: 'fx-ai-btn', onclick: FS.guard(() => a.run(c))}, a.label)))));
+                ...actions.map((a) => h('button', {class: 'fx-ai-btn', onclick: FS.guard(() => a.run(c))}, FS.labelOf ? FS.labelOf(a) : a.label)))));
         }
         // sections other modules add (t-glfx: the clip's video effects)
         for (const hook of FS.inspectorHooks || []) {

@@ -1,0 +1,223 @@
+/* Dialogue (javascript/dialogue.js). Rules start with #dlg_app: Gradio's own reset (.gradio-container textarea ...)
+   outranks plain classes. */
+#dlg_app { --d-line: var(--border-color-primary, #374151); --d-bg: var(--block-background-fill, #111827);
+    --d-bg2: var(--background-fill-secondary, #1f2937); --d-text: var(--body-text-color, #e5e7eb);
+    --d-dim: var(--body-text-color-subdued, #9ca3af); --d-accent: #f5a524; color: var(--d-text); }
+#dlg_app .dlg-top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+#dlg_app .dlg-top > b { font-size: 17px; }
+#dlg_app .dlg-proj { display: flex; gap: 6px; align-items: center; color: var(--d-dim); font-size: 14px; }
+#dlg_app .dlg-warn { color: #fbbf24; font-size: 13px; }
+#dlg_app .dlg-empty { color: var(--d-dim); padding: 40px; text-align: center; border: 1px dashed var(--d-line); border-radius: 10px; }
+#dlg_app .dlg-input { background: var(--d-bg2); color: var(--d-text); border: 1px solid var(--d-line); border-radius: 6px; padding: 5px 8px;
+    font: inherit; font-size: 14px; min-width: 0; }
+#dlg_app .dlg-input:focus { outline: none; border-color: var(--d-accent); }
+#dlg_app .dlg-input::placeholder { color: var(--d-dim); opacity: .7; }
+#dlg_app textarea.dlg-input { width: 100%; box-sizing: border-box; resize: vertical; }
+#dlg_app .dlg-btn { background: var(--d-bg2); color: var(--d-text); border: 1px solid var(--d-line); border-radius: 7px; padding: 6px 12px;
+    font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+#dlg_app .dlg-btn:hover:not(:disabled) { border-color: var(--d-accent); }
+#dlg_app .dlg-btn:disabled { opacity: .45; cursor: default; }
+#dlg_app .dlg-btn.small { padding: 3px 9px; font-size: 13px; }
+#dlg_app .dlg-btn.primary { background: linear-gradient(180deg, #fb923c, #ea580c); border-color: #ea580c; color: #fff; font-weight: 600; }
+#dlg_app .dlg-btn.danger:hover { border-color: #ef4444; color: #fca5a5; }
+#dlg_app .dlg-btn.go { background: linear-gradient(180deg, #22c55e, #16a34a); border-color: #16a34a; color: #fff; font-weight: 700; }
+#dlg_app .dlg-btn.big { font-size: 17px; padding: 12px 34px; border-radius: 12px; background: linear-gradient(180deg, #ef4444, #b91c1c);
+    border-color: #b91c1c; color: #fff; font-weight: 700; }
+#dlg_app .dlg-btn.rec.on { background: #b91c1c; color: #fff; border-color: #ef4444; animation: dlg-pulse 1s infinite; }
+@keyframes dlg-pulse { 50% { opacity: .65; } }
+#dlg_app .dlg-link { background: none; border: 0; color: var(--d-dim); font-size: 12px; cursor: pointer; padding: 2px 0; }
+#dlg_app .dlg-link:hover { color: var(--d-accent); }
+#dlg_app .dlg-hint { color: var(--d-dim); font-size: 13px; }
+#dlg_app .dlg-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 14px; align-items: start; }
+@media (max-width: 1100px) { #dlg_app .dlg-body { grid-template-columns: 1fr; } }
+#dlg_app .dlg-rows { display: grid; gap: 10px; }
+#dlg_app .dlg-row { display: grid; grid-template-columns: 34px 120px minmax(0, 1fr) 210px; gap: 12px; align-items: start;
+    background: var(--d-bg); border: 1px solid var(--d-line); border-radius: 12px; padding: 10px; }
+#dlg_app .dlg-row.on { border-color: var(--d-accent); box-shadow: 0 0 0 1px rgba(245,165,36,.4); }
+#dlg_app .dlg-row.drop { outline: 2px dashed var(--d-accent); }
+#dlg_app .dlg-num { font-size: 22px; font-weight: 800; color: #60a5fa; text-align: center; cursor: grab; padding-top: 30px; user-select: none; }
+#dlg_app .dlg-face { display: grid; gap: 4px; }
+#dlg_app .dlg-drop { border: 1.5px dashed #3b82f6; border-radius: 9px; min-height: 64px; display: grid; place-items: center; cursor: pointer;
+    background: rgba(59,130,246,.06); text-align: center; padding: 4px; overflow: hidden; }
+#dlg_app .dlg-drop.drop { border-color: var(--d-accent); background: rgba(245,165,36,.1); }
+#dlg_app .dlg-face .dlg-drop { width: 120px; height: 120px; padding: 0; }
+#dlg_app .dlg-face-media { width: 100%; height: 100%; object-fit: cover; display: block; }
+#dlg_app .dlg-mid { display: grid; gap: 8px; min-width: 0; }
+#dlg_app .dlg-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+#dlg_app .dlg-tab { background: var(--d-bg2); color: var(--d-dim); border: 1px solid var(--d-line); border-radius: 999px; padding: 3px 12px;
+    font-size: 13px; cursor: pointer; }
+#dlg_app .dlg-tab.on { background: rgba(250,204,21,.14); color: #fde68a; border-color: #facc15; font-weight: 600; }
+#dlg_app .dlg-body-text { display: grid; gap: 6px; }
+#dlg_app .dlg-line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#dlg_app .dlg-line label, #dlg_app .dlg-side label { display: grid; gap: 2px; font-size: 12px; color: var(--d-dim); }
+#dlg_app .dlg-line .dlg-drop { min-width: 220px; min-height: 52px; flex: 1 1 220px; }
+#dlg_app .dlg-audio { width: 100%; max-width: 320px; }
+#dlg_app .dlg-act { max-height: 110px; border-radius: 6px; }
+#dlg_app .dlg-range { width: 120px; accent-color: var(--d-accent); }
+#dlg_app .dlg-side { display: grid; gap: 6px; }
+#dlg_app .dlg-engine { font-size: 12px; color: var(--d-dim); }
+#dlg_app .dlg-more > summary { cursor: pointer; font-size: 12px; color: var(--d-dim); }
+#dlg_app .dlg-more { display: grid; gap: 6px; }
+#dlg_app .dlg-rowtools { display: flex; gap: 6px; }
+#dlg_app .dlg-job { font-size: 12px; min-height: 16px; }
+#dlg_app .dlg-bar { height: 5px; background: var(--d-bg2); border-radius: 3px; overflow: hidden; margin: 3px 0; }
+#dlg_app .dlg-bar i { display: block; height: 100%; background: var(--d-accent); transition: width .5s; }
+#dlg_app .dlg-err { color: #fca5a5; }
+#dlg_app .dlg-ok { color: #86efac; }
+#dlg_app .dlg-add { margin-top: 10px; width: 100%; padding: 10px; background: none; border: 1.5px dashed var(--d-line); border-radius: 12px;
+    color: var(--d-dim); font-size: 15px; cursor: pointer; }
+#dlg_app .dlg-add:hover { border-color: var(--d-accent); color: var(--d-text); }
+#dlg_app .dlg-allrow { display: flex; justify-content: center; margin: 14px 0 6px; }
+#dlg_app .dlg-right { position: sticky; top: 8px; }
+#dlg_app .dlg-sticky { display: grid; gap: 8px; background: var(--d-bg); border: 1.5px solid #d6c08a; border-radius: 12px; padding: 10px; }
+#dlg_app .dlg-screen { width: 100%; aspect-ratio: 1; background: #000; border-radius: 8px; object-fit: contain; }
+#dlg_app .dlg-screen.empty { display: grid; place-items: center; color: var(--d-dim); font-size: 14px; }
+#dlg_app .dlg-takes { display: grid; gap: 4px; font-size: 13px; }
+#dlg_app .dlg-take-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+#dlg_app .dlg-take { flex: 0 0 auto; width: 96px; border: 2px solid transparent; border-radius: 7px; overflow: hidden; background: #000; }
+#dlg_app .dlg-take.on { border-color: var(--d-accent); }
+#dlg_app .dlg-take video { width: 100%; height: 72px; object-fit: cover; display: block; cursor: pointer; }
+#dlg_app .dlg-take-tools { display: flex; justify-content: space-between; align-items: center; background: #111827; padding: 2px 3px; font-size: 10px; color: #9ca3af; }
+#dlg_app .dlg-take-tools button { background: none; border: 0; color: #e5e7eb; cursor: pointer; font-size: 12px; padding: 0 3px; }
+#dlg_app .dlg-take-tools button.on { color: #f5a524; }
+.dlg-toast { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 10001; max-width: 80vw; padding: 10px 16px;
+    border-radius: 10px; background: #1f2937; color: #e5e7eb; border: 1px solid #4b5563; font: 14px "Source Sans Pro", system-ui, sans-serif; }
+.dlg-toast.ok { border-color: #22c55e; }
+.dlg-toast.error { border-color: #ef4444; color: #fecaca; }
+.dlg-menu { position: absolute; z-index: 10000; width: 400px; max-height: 420px; overflow: auto; background: #111827; color: #e5e7eb;
+    border: 1px solid #4b5563; border-radius: 10px; padding: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.5); font: 14px "Source Sans Pro", system-ui, sans-serif; }
+.dlg-menu-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+.dlg-menu-item { padding: 0; border: 1px solid #374151; border-radius: 7px; overflow: hidden; background: #d9d9d9; cursor: pointer; display: grid; }
+.dlg-menu-item:hover { border-color: #f5a524; }
+.dlg-menu-item img { width: 100%; height: 70px; object-fit: contain; }
+.dlg-menu-item span { background: #111827; color: #e5e7eb; font-size: 11px; padding: 2px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Gradio's own video rule stretched the face video and the takes to the full height */
+#dlg_app video { height: auto; max-width: 100%; }
+#dlg_app .dlg-line .dlg-drop { max-height: 140px; }
+#dlg_app video.dlg-act { height: 110px !important; width: auto; max-height: 110px; }
+#dlg_app video.dlg-face-media { height: 100% !important; }
+#dlg_app .dlg-take-row { align-items: flex-start; }
+#dlg_app .dlg-take { align-self: flex-start; }
+#dlg_app .dlg-take video { height: 72px !important; }
+#dlg_app video.dlg-screen { height: auto !important; }
+#dlg_app .dlg-take { height: auto !important; }
+/* ✂ cut fields and the timing bar (where the words fall inside the video) */
+#dlg_app .dlg-cut { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--d-dim); }
+#dlg_app .dlg-face .dlg-cut { width: 120px; }
+#dlg_app .dlg-num-in { width: 62px; padding: 2px 5px; font-size: 12px; }
+#dlg_app .dlg-timing { display: grid; gap: 4px; font-size: 12px; }
+#dlg_app .dlg-track { position: relative; height: 26px; background: var(--d-bg2); border: 1px solid var(--d-line); border-radius: 6px; overflow: hidden; }
+#dlg_app .dlg-vid { position: absolute; top: 0; bottom: 0; inset-inline-start: 0; background: rgba(59,130,246,.22); border-inline-end: 2px solid #3b82f6;
+    color: #93c5fd; font-size: 11px; padding: 5px 6px; white-space: nowrap; overflow: hidden; }
+#dlg_app .dlg-words { position: absolute; top: 3px; bottom: 3px; min-width: 24px; background: rgba(245,165,36,.85); color: #1a1205; border-radius: 4px;
+    font-size: 11px; font-weight: 700; padding: 2px 6px; cursor: grab; white-space: nowrap; overflow: hidden; touch-action: none; }
+#dlg_app .dlg-words:active { cursor: grabbing; }
+#dlg_app .dlg-sticky { padding-bottom: 16px; } #dlg_app .dlg-take-row { padding-bottom: 6px; }
+/* 🎤 the recording as a waveform: ▶, the wave (the part cut away is dimmed), the white line where it plays, and the
+   rail under it with the green circle (start) and the blue one (end) */
+#dlg_app .dlg-wave-line > .dlg-drop { flex: 1 1 420px; max-height: none !important; cursor: default; padding: 8px 10px; place-items: stretch; }
+#dlg_app .dlg-wave-slot { width: 100%; }
+#dlg_app .dlg-wave { display: flex; gap: 10px; align-items: center; width: 100%; direction: ltr; }
+#dlg_app .dlg-play { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%; border: 0; cursor: pointer; font-size: 20px; line-height: 1;
+    color: #fff; background: radial-gradient(circle at 35% 30%, #f87171, #dc2626); box-shadow: 0 2px 10px rgba(220,38,38,.45); padding: 0 0 0 3px; }
+#dlg_app .dlg-play[data-on="true"] { padding: 0; font-size: 15px; letter-spacing: -2px; background: radial-gradient(circle at 35% 30%, #fb923c, #ea580c); }
+#dlg_app .dlg-play:hover { filter: brightness(1.12); }
+#dlg_app .dlg-wave-main { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+#dlg_app .dlg-wave-box { position: relative; height: 64px; background: #0b1220; border-radius: 6px; overflow: hidden; cursor: text; }
+#dlg_app .dlg-wave-box.nowave { background: repeating-linear-gradient(90deg, #0b1220 0 6px, #111a2b 6px 8px); }
+#dlg_app .dlg-wave-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#dlg_app .dlg-wave-shade { position: absolute; top: 0; bottom: 0; background: rgba(5,8,14,.55); pointer-events: none; }
+#dlg_app .dlg-wave-head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff;
+    box-shadow: 0 0 6px rgba(255,255,255,.8); pointer-events: none; }
+#dlg_app .dlg-rail { position: relative; height: 22px; touch-action: none; }
+#dlg_app .dlg-rail-line { position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: #7f1d1d; }
+#dlg_app .dlg-rail-sel { position: absolute; top: 9px; height: 4px; background: #ef4444; }
+#dlg_app .dlg-knob { position: absolute; top: 2px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; cursor: ew-resize;
+    border: 2px solid rgba(0,0,0,.55); box-shadow: 0 1px 5px rgba(0,0,0,.6); touch-action: none; }
+#dlg_app .dlg-knob.in { background: #22c55e; }
+#dlg_app .dlg-knob.out { background: #7dd3fc; }
+#dlg_app .dlg-knob:hover, #dlg_app .dlg-knob.on { transform: scale(1.22); }
+#dlg_app .dlg-wave-times { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 11.5px; color: var(--d-dim); font-variant-numeric: tabular-nums; }
+#dlg_app .dlg-wave-a { color: #86efac; }
+#dlg_app .dlg-wave-b { color: #7dd3fc; }
+#dlg_app .dlg-wave-at { color: #fff; }
+#dlg_app .dlg-wave-kept { color: #fca5a5; }
+#dlg_app .dlg-wave-times .dlg-link { margin-inline-start: auto; }
+/* the window: 🎬 the scene or a row; "Generate all" shows the frog over it (as in Video Studio) */
+#dlg_app .dlg-viewtabs { display: flex; gap: 6px; }
+#dlg_app .dlg-stage { position: relative; }
+#dlg_app .dlg-loader { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; border-radius: 8px; color: #fff; text-align: center; padding: 10px;
+    background: radial-gradient(60% 60% at 50% 45%, rgba(10,14,20,.55), rgba(10,14,20,.88)); pointer-events: none; }
+#dlg_app .dlg-loader-frog { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; font-size: 54px; line-height: 1;
+    background: rgba(255,255,255,.08); box-shadow: 0 0 0 2px rgba(72,230,155,.35), 0 0 30px rgba(72,230,155,.25); animation: dlg-frog 1.6s linear infinite; }
+@keyframes dlg-frog { to { transform: rotate(360deg); } }
+#dlg_app .dlg-loader-pct { margin-top: 10px; font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
+#dlg_app .dlg-loader-left { font-size: 15px; font-weight: 600; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+#dlg_app .dlg-loader-stage { font-size: 12.5px; opacity: .75; }
+#dlg_app .dlg-scene-note { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: #86efac; }
+#dlg_app .dlg-scene-note .dlg-link { font-size: 13px; text-decoration: none; }
+
+/* ---- 👥 multi-dialogue (2026-12-01): the shot's people in colours, the parts on the shot's timeline ---- */
+#dlg_app .dlg-multi-toggle { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 8px;
+    font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; color: #fff; background: #1f2937; border: 1.5px solid #374151; }
+#dlg_app .dlg-multi-toggle:hover:not(:disabled) { border-color: var(--d-accent); }
+#dlg_app .dlg-multi-toggle.on { background: linear-gradient(180deg, #1e3a8a, #172554); border-color: #3b82f6; }
+#dlg_app .dlg-multi-toggle:disabled { opacity: .7; cursor: progress; }
+#dlg_app .dlg-shot-thumb { position: relative; width: 100%; height: auto; overflow: hidden; border-radius: 6px; background: #000; }
+#dlg_app .dlg-shot-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+#dlg_app .dlg-face .dlg-drop:has(.dlg-shot-thumb) { border-style: solid; border-color: #334155; }
+#dlg_app .dlg-shot-box { position: absolute; box-sizing: border-box; border: 2px solid var(--c); border-radius: 2px; pointer-events: none;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+#dlg_app .dlg-multi { gap: 8px; }
+#dlg_app .dlg-people { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#dlg_app .dlg-person { position: relative; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 3px solid var(--c); cursor: pointer;
+    background: #000; overflow: visible; box-shadow: 0 0 0 2px #0b0f19; transition: transform .12s; }
+#dlg_app .dlg-person img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+#dlg_app .dlg-person b { position: absolute; right: -6px; bottom: -6px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--c);
+    color: #0b0f19; font-size: 11px; line-height: 18px; text-align: center; font-weight: 800; }
+#dlg_app .dlg-person:hover { transform: scale(1.06); }
+#dlg_app .dlg-person.on { transform: scale(1.12); box-shadow: 0 0 0 2px #0b0f19, 0 0 0 4px var(--c), 0 0 16px var(--c); }
+#dlg_app .dlg-keep { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--d-dim); margin-inline-start: auto; cursor: pointer; }
+#dlg_app .dlg-keep input[type="checkbox"] { appearance: auto !important; -webkit-appearance: checkbox !important; width: 16px; height: 16px;
+    margin: 0; accent-color: #22c55e; background: none !important; border: 0 !important; box-shadow: none !important; cursor: pointer; }
+#dlg_app .dlg-mwave { display: flex; gap: 10px; align-items: flex-start; width: 100%; direction: ltr; background: #0b1220; border: 1px dashed #3b82f6;
+    border-radius: 9px; padding: 8px 10px; box-sizing: border-box; }
+#dlg_app .dlg-mwave > .dlg-play { margin-top: 18px; }
+#dlg_app .dlg-mbox { position: relative; display: grid; gap: 4px; touch-action: none; cursor: text; user-select: none; }
+#dlg_app .dlg-mvid { height: 18px; border-radius: 4px; background: repeating-linear-gradient(90deg, #1e293b 0 22px, #172033 22px 24px);
+    color: #94a3b8; font-size: 11px; line-height: 18px; padding: 0 6px; box-sizing: border-box; white-space: nowrap; overflow: hidden; }
+#dlg_app .dlg-mlane { position: relative; height: 64px; border-radius: 6px; background: #070c16; }
+#dlg_app .dlg-part { position: absolute; top: 3px; bottom: 3px; box-sizing: border-box; border: 2px solid var(--c); border-radius: 5px; cursor: grab;
+    background: color-mix(in srgb, var(--c) 14%, transparent); overflow: hidden; min-width: 6px; }
+#dlg_app .dlg-part::before, #dlg_app .dlg-part::after { content: ""; position: absolute; top: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 2; }
+#dlg_app .dlg-part::before { left: 0; } #dlg_app .dlg-part::after { right: 0; }
+#dlg_app .dlg-part.unvoiced { border-style: dashed; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 18%, transparent) 0 6px, transparent 6px 12px); }
+#dlg_app .dlg-part.unvoiced::before, #dlg_app .dlg-part.unvoiced::after { cursor: grab; }
+#dlg_app .dlg-part.on { box-shadow: 0 0 0 2px #fff, 0 0 14px var(--c); z-index: 3; }
+#dlg_app .dlg-part.speaking { box-shadow: 0 0 12px var(--c); }
+#dlg_app .dlg-part-wave { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: .95; }
+#dlg_app .dlg-part-tag { position: absolute; top: 2px; left: 3px; min-width: 15px; height: 15px; border-radius: 8px; background: var(--c); color: #0b0f19;
+    font-size: 10px; font-weight: 800; line-height: 15px; text-align: center; z-index: 1; }
+#dlg_app .dlg-part-words { position: absolute; left: 22px; right: 4px; top: 50%; transform: translateY(-50%); font-size: 11.5px; color: #e2e8f0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: auto; unicode-bidi: plaintext; }
+#dlg_app .dlg-mbox .dlg-wave-head { z-index: 4; pointer-events: none; }
+#dlg_app .dlg-ruler { position: relative; height: 14px; font-size: 10px; color: #64748b; }
+#dlg_app .dlg-ruler span { position: absolute; transform: translateX(-50%); }
+#dlg_app .dlg-ruler span:first-child { transform: none; }
+#dlg_app .dlg-parttools { flex-wrap: wrap; }
+#dlg_app .dlg-parttools .dlg-drop.dlg-addpart { min-width: 0; min-height: 0; flex: 0 0 auto; border-radius: 7px; padding: 3px 10px; font-size: 13px; }
+#dlg_app .dlg-partbox { display: grid; gap: 6px; border: 1px solid var(--d-line); border-inline-start: 4px solid var(--c); border-radius: 8px; padding: 8px 10px;
+    background: color-mix(in srgb, var(--c) 5%, transparent); }
+#dlg_app .dlg-partwho { display: inline-flex; gap: 4px; }
+#dlg_app .dlg-dot { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--c); background: transparent; color: var(--c); font-weight: 800;
+    font-size: 12px; cursor: pointer; padding: 0; }
+#dlg_app .dlg-dot.on { background: var(--c); color: #0b0f19; }
+#dlg_app .dlg-stage { min-width: 0; }
+#dlg_app .dlg-shot { position: relative; cursor: pointer; display: block; overflow: hidden; width: 100%; min-width: 0; height: auto !important; }
+#dlg_app .dlg-shot-media { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: 100%; object-fit: contain; display: block; }
+#dlg_app .dlg-shot-over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#dlg_app .dlg-actline { align-items: center; }
+#dlg_app .dlg-part-actbox { position: relative; flex: 0 0 96px; width: 96px; height: 72px; overflow: hidden; border-radius: 6px; background: #000; }
+#dlg_app .dlg-part-actbox video.dlg-part-act { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-height: 72px !important;
+    min-height: 0 !important; object-fit: cover; }

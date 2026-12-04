@@ -301,3 +301,26 @@ test('a world video plays over the shot, or at its own speed again and again', (
     assert.strictEqual(C.worldVideoTime({ video_play: 'own', video_rate: 0.5, video_start: 1 }, 6, 31, 10), 4);
     assert.strictEqual(C.worldVideoTime({ video_play: 'own' }, 3, 31, 0), 0);
 });
+
+test('a chain where every frame stands: the camera begins on its first figure and ends seeing the whole sculpture', () => {
+    const path = C.spinePath({ shape: 'line', heading: 0 }, 12, 0.01);
+    const keys = C.followPreset('front', 10);
+    const place = { from: 0, to: 6, size: 1.7, aspect: 9 / 16 };
+    const start = C.sculptureAt(keys, path, 0, place, 10), end = C.sculptureAt(keys, path, 10, place, 10);
+    // at the start it looks at the first figure from in front of it (the side the frames face: +z here)
+    near(start.target[2], 0, 1e-6, 'looks at the first frame');
+    assert.ok(start.eye[2] > 1, 'stands in front of the first frame');
+    // at the end it looks at the sculpture's middle, from further away and higher
+    near(end.target[2], -3, 1e-6, 'looks at the middle');
+    assert.ok(end.distance > start.distance * 1.5, 'drew back');
+    assert.ok(end.eye[1] > start.eye[1], 'went up');
+    // and both ends of the sculpture are inside the picture (within the narrower half-angle)
+    const half = Math.atan(Math.tan(C.rad(end.fov) / 2) * place.aspect);
+    for (const p of [[0, 0.85, 0], [0, 0.85, -6]]) {
+        const d = C.norm(C.sub(p, end.eye));
+        assert.ok(Math.acos(C.dot(d, end.forward)) < half, 'an end of the sculpture is in the picture');
+    }
+    // it moves all along the shot (the still camera of before did not)
+    const mid = C.sculptureAt(keys, path, 5, place, 10);
+    assert.ok(C.len(C.sub(mid.eye, start.eye)) > 0.5 && C.len(C.sub(end.eye, mid.eye)) > 0.5, 'it moves');
+});

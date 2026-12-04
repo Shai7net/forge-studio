@@ -310,10 +310,17 @@ sound effects and captions are made where they are needed. Hebrew throughout (ri
   The box shows which and can choose another. AnimateDiff and Deforum draw even their first frame again, so their
   continuation fades in from the last frame over its first half second (Wan keeps that frame exact), and gets AI
   sound like Wan's clips when sound is on. A continuation of a continuation keeps going the same way.
-- **Join two clips, frame to frame (🔗 in the clip menu, ✨ at the cut):** a new clip from the last frame of the first
-  to the first frame of the second, by Wan (first + last frame) or by AnimateDiff (image-to-video with a first and a
-  last picture, in the AnimateDiff clip's own settings) - AnimateDiff when either clip is AnimateDiff's. The box sets
-  the join's length (1-7.5 s, 2 s first, remembered). Its first and last half seconds fade from and into the two
+- **🔗 FRAME TO FRAME - join two shots into one continuous shot:** offered on every shot, both ways - the clip menu
+  (and the inspector) has **FRAME TO FRAME ←** (from the shot before) and **FRAME TO FRAME →** (to the next shot),
+  the ✨ at a cut has it, two picked shots have it, and the AI panel makes it at the cut under the playhead. However
+  the shots were split, trimmed, cut or moved (touching, with a gap, or overlapping under a transition), the frames
+  are taken from where each shot is cut **now**: the last frame the first one shows (its in + its length, at its
+  speed; a reversed shot's own reversed frames) and the first frame the second one shows (its `in`). A new clip from
+  the last frame of the first to the first frame of the second, by **any installed Video Studio model** - Wan 2.2,
+  LTX 2.3 (Q3 / Q4), MiniMax-H3 FL2V, each with a first and a last frame (`model` of the request) - or by AnimateDiff
+  (image-to-video with a first and a last picture, in the AnimateDiff clip's own settings). The box offers the model
+  used for the last join first (AnimateDiff when either clip is AnimateDiff's), sets the join's length (1-7.5 s, 2 s
+  first, remembered) and **With AI sound** (MMAudio; off = a silent join, remembered). Its first and last half seconds fade from and into the two
   frames, so both cuts are seamless. The join goes right after the first shot, between the two, on their own track;
   on the main track everything after the cut on the other tracks (overlays, titles, linked sound) moves along with
   the shot it belongs to, and stopping the request puts it all back (`placeholder` in `forge-studio-g-ai.js`).

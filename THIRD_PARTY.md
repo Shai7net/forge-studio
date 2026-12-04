@@ -51,6 +51,7 @@ Tools:
 | Tool | Author | License |
 |---|---|---|
 | [DeforumationQT](https://github.com/Rakile/DeforumationQT) | Rakile | AGPL-3.0 |
+| [FaceFusion](https://github.com/facefusion/facefusion) 3.3.2 (part **FaceFusion**, off by default) | Henry Ruhs | OpenRAIL-AS (its use restrictions apply; see its LICENSE.md) |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) | ggml-org | MIT |
 | [FFmpeg](https://ffmpeg.org) 7.1.1, [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) essentials build | FFmpeg developers, build by Gyan Doshi | GPL-3.0 (its `LICENSE.txt` is kept in `system\ffmpeg`) |
 | [uv](https://github.com/astral-sh/uv) | Astral | MIT / Apache-2.0 |

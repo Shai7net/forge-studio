@@ -16,8 +16,6 @@
   "Return the complete file as valid JSON with the same structure and nothing before or after it."
  ],
  "texts": {
-  "Loudness of the export": "Loudness of the export",
-  "As mixed": "As mixed",
   "-14 LUFS (YouTube, Instagram, TikTok)": "-14 LUFS (YouTube, Instagram, TikTok)",
   "-16 LUFS (podcasts, Apple)": "-16 LUFS (podcasts, Apple)",
   "-23 LUFS (TV, EBU R128)": "-23 LUFS (TV, EBU R128)",
@@ -520,6 +518,7 @@
   "Quote": "Quote",
   "Ending": "Ending",
   "A ready title with its animation and length, at the playhead; change the words in the inspector.": "A ready title with its animation and length, at the playhead; change the words in the inspector.",
-  "Soft sound from the clip before (s)": "Soft sound from the clip before (s)"
+  "Soft sound from the clip before (s)": "Soft sound from the clip before (s)",
+  "The clip before has no more sound in its file: it fades out before the cut": "The clip before has no more sound in its file: it fades out before the cut"
  }
 }

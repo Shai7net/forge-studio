@@ -64,3 +64,10 @@ Through `/sdapi/v1/txt2img` LoRAs are given in the prompt as usual; the chips ar
 - Loading state: `..\..\venv\Scripts\python.exe tests\test_workspace_checkpoint.py` and
   `node tests/test_checkpoint_status_js.js` cover completion timing, errors, cached/deferred selections,
   duplicate installation, rapid changes and stale status replies.
+
+## The result button bar
+
+Under the picture of txt2img, img2img and Extras (and in the viewer) the buttons stand in one row of squares of one
+size (`javascript/result-bar.js` + the end of `style.css`). The Panorama and HakuImg accordions each become one
+square with an icon (`images/panorama.png`, Shai's 360 icon; `images/hakuimg.svg`, layers and a sparkle drawn for
+Forge Studio) whose options drop down as a small menu; a click elsewhere or on one of its buttons closes it.

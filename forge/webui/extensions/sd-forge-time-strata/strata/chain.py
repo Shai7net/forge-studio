@@ -16,7 +16,7 @@ from PIL import Image
 from . import cut, jobs, media, store, upscale
 
 DEFAULTS = {
-    "start": 0.0, "end": None, "fps": None, "max_frames": 600, "max_side": 1280,
+    "start": 0.0, "end": None, "fps": None, "max_frames": 1200, "max_side": 1280,
     "matte": "auto", "model": None, "key_colour": None, "key_near": 9.0, "key_far": 26.0, "crop": "auto",
     "low": 0.06, "high": 0.94, "keep_parts": 0.03, "holes": 0.0006, "prior_reach": 0.03,
     "align": "centre", "scale": "steady", "baseline": 0.95, "figure": 0.84, "smooth": 3.0, "ground": 12,
@@ -35,7 +35,8 @@ def _options(params):
 
 
 def _frames(project, source, options):
-    """(count, a function that yields the source frames again)"""
+    """(count, a function that yields the source frames again, fps, how many frames the source has in all: more
+    than count when "at most" held it back)"""
     kind = source.get("kind")
     if kind == "video":
         path = store.resolve(project, source["path"])
@@ -49,7 +50,7 @@ def _frames(project, source, options):
                 if n >= count:
                     break
                 yield frame
-        return count, again, media.probe(path)["fps"] if not options["fps"] else float(options["fps"])
+        return count, again, media.probe(path)["fps"] if not options["fps"] else float(options["fps"]), total
     if kind in ("pictures", "zip"):
         folder = os.path.join(store.project_dir(project), source["path"])
         if kind == "zip":
@@ -59,8 +60,9 @@ def _frames(project, source, options):
             pictures = media.list_pictures(folder)
         if not pictures:
             raise jobs.JobError("no pictures were found in what was given")
+        total = len(pictures)
         pictures = pictures[:int(options["max_frames"] or len(pictures))]
-        return len(pictures), (lambda: media.read_pictures(pictures, options["max_side"])), float(source.get("fps") or 24)
+        return len(pictures), (lambda: media.read_pictures(pictures, options["max_side"])), float(source.get("fps") or 24), total
     raise jobs.JobError(f"unknown source: {kind}")
 
 
@@ -297,7 +299,7 @@ def build(job, project, chain_id, source, options, realign=False, priors=None, e
         kept["upscale"] = (earlier.get("options") or {}).get("upscale")     # (the cuts were measured on those frames)
         options = _options({"options": kept})
     job.step("reading the source", 0.01)
-    count, frames, fps = _frames(project, source, options)
+    count, frames, fps, total = _frames(project, source, options)
     if options.get("upscale"):
         # made larger once with Real-ESRGAN and kept beside the chain, so placing again reads the same frames
         frames = upscale.upscaled_frames(job, os.path.join(store.chain_dir(project, chain_id, create=True), "upscale"),
@@ -314,12 +316,13 @@ def build(job, project, chain_id, source, options, realign=False, priors=None, e
     make, width, height, bad, empty, plan, figure_px = _place_pass(job, project, chain_id, frames, measures, decided, options, drawn)
     record = {"source": source, "options": options, "method": decided, "frames": len(measures), "fps": fps,
               "width": width, "height": height, "make": make, "suspects": bad, "figureless": empty, "measures": measures,
-              "plan": [[round(v, 3) for v in p] for p in plan], "figure_px": figure_px, "made": time.time()}
+              "plan": [[round(v, 3) for v in p] for p in plan], "figure_px": figure_px, "made": time.time(), "source_frames": total}
     if extra:
         record["extra"] = extra
     store.write_chain(project, chain_id, record)
     return {"chain": chain_id, "make": make, "frames": len(measures), "fps": fps, "width": width, "height": height,
-            "suspects": bad, "figureless": empty, "method": decided, "figure": figure_px / height, "baseline": options["baseline"]}
+            "suspects": bad, "figureless": empty, "method": decided, "figure": figure_px / height, "baseline": options["baseline"],
+            "source_frames": total}
 
 
 def _known_figure(project, chain_id):

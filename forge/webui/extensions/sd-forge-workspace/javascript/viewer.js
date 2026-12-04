@@ -14,7 +14,7 @@
     const SPOTS = ['txt2img', 'img2img', 'extras'];   // result galleries whose picture opens the viewer
     // where a Recent strip goes: after the result's buttons, and in Video Studio after its row of small buttons
     const STRIPS = {txt2img: 'image_buttons_txt2img', img2img: 'image_buttons_img2img', extras: 'image_buttons_extras',
-        video_studio: 'vs_actions'};
+        video_studio: 'vs_actions', dialogue: 'dlg_recent_anchor', time_strata: 'ts_recent_anchor'};
     const STRIP_TABS = Object.keys(STRIPS);
     const he = () => document.documentElement.classList.contains('hebrew-ui-active');
     const STR = {
@@ -23,7 +23,7 @@
         folder: ['Open its folder', 'פתיחת התיקייה'], editor: ['Send to Forge Studio Editor', 'שליחה לעורך Forge Studio'],
         refresh: ['Look for new ones', 'חיפוש חדשים'], none: ['Nothing yet: what you make shows here', 'עוד אין כלום: מה שתיצור יופיע כאן'],
         hint: ['Wheel: zoom · drag: move · double-click: fit', 'גלגלת: זום · גרירה: הזזה · לחיצה כפולה: התאמה'],
-        thisOne: ['this generation', 'הג׳ינרוט הזה'],
+        thisOne: ['this generation', 'הג׳ינרוט הזה'], dialogue: ['Send to Dialogue', 'שליחה לדיאלוג'],
         drag: ['Click: view · drag: onto any picture or video box, the timeline, or a folder',
             'לחיצה: צפייה · גרירה: לכל תיבת תמונה או וידאו, לציר הזמן או לתיקייה'],
     };
@@ -95,6 +95,8 @@
         e.dataTransfer.effectAllowed = 'copy';
         e.dataTransfer.setData('application/x-forge-studio-url', url);   // Forge Studio's timeline takes it
         e.dataTransfer.setData('text/uri-list', url);
+        // (its real name: the address is a number, and Chrome does not hand DownloadURL to a page's drop)
+        e.dataTransfer.setData('application/x-forge-studio-name', b.dataset.wsName || '');
         e.dataTransfer.setData('DownloadURL', `${mime}:${b.dataset.wsName}:${url}`);   // out to a folder: a copy
         const img = b.querySelector('img');
         if (img && img.complete) e.dataTransfer.setDragImage(img, img.width / 2, img.height / 2);
@@ -223,6 +225,9 @@
                 headers: {'Content-Type': 'application/json'}, body: JSON.stringify({path: it.path})})}, '📁 ' + t('folder')));
             if (window.ForgeStudio && window.ForgeStudio.send) {
                 V.tools.append(h('button', {type: 'button', class: 'ws-v-tool', onclick: () => { const p = it.path; closeViewer(); window.ForgeStudio.send([p]); }}, '🎞️ ' + t('editor')));
+            }
+            if (window.DLG && window.DLG.send) {
+                V.tools.append(h('button', {type: 'button', class: 'ws-v-tool', onclick: () => { const u = it.src; closeViewer(); window.DLG.send({url: u}); }}, '👄 ' + t('dialogue')));
             }
         }
     }
@@ -376,7 +381,8 @@
         };
         const again = setInterval(start, 700);
         start();
-        onUiTabChange(() => loadRecent(false));
+        // (a tab that draws its own page late, as Time Strata does, gets its strip when it is opened)
+        onUiTabChange(() => { placeStrips(); loadRecent(false); });
         new MutationObserver(() => { for (const tab of STRIP_TABS) drawStrip(tab); })
             .observe(document.documentElement, {attributes: true, attributeFilter: ['class']});
     });

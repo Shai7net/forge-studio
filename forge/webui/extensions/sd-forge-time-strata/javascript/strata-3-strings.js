@@ -39,8 +39,11 @@
         } else {
             out = S.other(text) ?? text;
         }
-        for (let i = 1; i < arguments.length; i++) out = out.split(`{${i - 1}}`).join(arguments[i]);
-        return out;
+        // each value set apart from the words around it (U+2068 ... U+2069): numbers and Latin names inside a Hebrew
+        // sentence were shuffled ("349 פריימים, 48.0, 944x768, בשנייה")
+        for (let i = 1; i < arguments.length; i++) out = out.split(`{${i - 1}}`).join('⁨' + arguments[i] + '⁩');
+        // (a size given as two values, "{1}×{2}", reads left to right as one: else 944×768 came out 768×944)
+        return out.replace(/⁨([^⁩]*)⁩([x×])⁨([^⁩]*)⁩/g, '⁦$1$2$3⁩');
     };
 
     S.he = {
@@ -148,7 +151,9 @@
         'Cut out again': 'חיתוך מחדש',
         'Cut out and make the chain': 'חיתוך ויצירת השרשרת',
         'Choose a video or pictures first': 'בחר קודם וידאו או תמונות',
+        'Chain {0}': 'שרשרת {0}',
         'The chain is ready: {0} frames': 'השרשרת מוכנה: {0} פריימים',
+        'drag the view to look around it, or choose a move in the Camera tab': 'גרור את התצוגה כדי להסתכל סביבה, או בחר תנועה בלשונית מצלמה',
         'Place again': 'מיקום מחדש',
         'Placed again': 'מוקם מחדש',
         'Change how the frames are held and their size, without cutting them out again': 'לשנות איך הפריימים מוחזקים ומה גודלם, בלי לחתוך אותם שוב',
@@ -281,6 +286,63 @@
         'The drawn chain is ready: {0} frames': 'השרשרת המצוירת מוכנה: {0} פריימים',
         'Make the motion chain first': 'צור קודם את שרשרת התנועה',
         'waiting for Forge (another drawing may be running)': 'ממתין ל-Forge (אולי רץ ציור אחר)',
+
+        // the boxes a file is dropped into, the stage that takes a drop, the tabs' main buttons
+        'Drop a video here': 'גרור לכאן וידאו',
+        'Drop or click to replace': 'גרירה או לחיצה להחלפה',
+        'or click to choose · or drag one from the Recent bar': 'או לחיצה לבחירה · או גרירה מפס האחרונים',
+        'Drop a video of a figure here': 'גרור לכאן וידאו של דמות',
+        'Drop a video of a moving figure here': 'גרור לכאן וידאו של דמות בתנועה',
+        'Drop a 360 picture or video here': 'גרור לכאן תמונה או וידאו 360',
+        "Drop music here (a sound or a video's sound)": 'גרור לכאן מוזיקה (קובץ קול או הקול של וידאו)',
+        '{0} pictures': '{0} תמונות',
+        'Drop a video of a figure here to begin': 'גרור לכאן וידאו של דמות כדי להתחיל',
+        'Drop it: it goes into a chain': 'שחרר: הוא נכנס לשרשרת',
+        'or click to choose': 'או לחיצה לבחירה',
+        'Working… what is made stands here when it is ready': 'עובד… מה שנוצר יעמוד כאן כשיהיה מוכן',
+        'The video is in: press "Cut out and make the chain"': 'הווידאו בפנים: לחץ "חיתוך ויצירת השרשרת"',
+        'or drop another video for a new chain': 'או גרור וידאו נוסף לשרשרת חדשה',
+        'Ready: press "Cut out and make the chain"': 'מוכן: לחץ "חיתוך ויצירת השרשרת"',
+        'The new video is in: press "Cut out again" to make the chain from it': 'הווידאו החדש נכנס: לחץ "חיתוך מחדש" כדי ליצור ממנו את השרשרת',
+        'Drop a video (or pictures) into the box first': 'קודם גרור וידאו (או תמונות) לתיבה',
+        'The figure is cut out of every frame and the frames are stood one behind the other': 'הדמות נחתכת מכל פריים והפריימים נעמדים אחד מאחורי השני',
+        'Deforum draws a new figure over the motion, frame by frame': 'דיפורום מצייר דמות חדשה על התנועה, פריים אחר פריים',
+        'The shot drawn frame by frame at its full size, into a video file': 'השוט מצויר פריים אחר פריים בגודל המלא שלו, לקובץ וידאו',
+
+        // the main button at the panel's foot, a video cut out as soon as it is in, the project deleted
+        'Generate Time Strata': 'ג\'נרוט שכבות זמן',
+        'Cuts out what is not cut yet and records the shot into a video file (its size, music and the rest: the Record tab)': 'חותך את מה שעוד לא נחתך ומקליט את השוט לקובץ וידאו (הגודל, המוזיקה והשאר: בלשונית הקלטה)',
+        '🗑 Remove the video': '🗑 הסרת הווידאו',
+        "Takes this chain's video and its cut frames out; the chain stays, ready for another video": 'מוציא את הווידאו של השרשרת הזו ואת הפריימים החתוכים שלו; השרשרת נשארת, מוכנה לווידאו אחר',
+        '🔄 Another video': '🔄 וידאו אחר',
+        'Choose another video for this chain: it is cut out at once': 'בחירת וידאו אחר לשרשרת הזו: הוא נחתך מיד',
+        'press "Generate Time Strata" to make the video': 'לחץ "ג\'נרוט שכבות זמן" כדי ליצור את הווידאו',
+        'The cut is still running: the video is made as soon as it is done': 'החיתוך עדיין רץ: הווידאו ייווצר ברגע שיסתיים',
+        'Drop a video into the box first': 'קודם גרור וידאו לתיבה',
+        'loading the frames': 'טוען את הפריימים',
+        'Made:': 'נוצר:',
+        'Back to the 3D view': 'חזרה לתצוגת התלת-ממד',
+        "Take \"{0}\" out of this chain? Its cut frames are moved into the project's _deleted folder.": 'להוציא את "{0}" מהשרשרת הזו? הפריימים החתוכים שלו יועברו לתיקייה _deleted של הפרויקט.',
+        'The video was taken out: drop another one into the box': 'הווידאו הוצא: גרור וידאו אחר לתיבה',
+        'The video is in: press "Generate Time Strata"': 'הווידאו בפנים: לחץ "ג\'נרוט שכבות זמן"',
+        'After changing the settings above: the figure is cut out of every frame again': 'אחרי שינוי ההגדרות למעלה: הדמות נחתכת שוב מכל פריים',
+        '"Generate Time Strata" below records the shot with these settings (it cuts out first what is not cut yet).': '"ג\'נרוט שכבות זמן" למטה מקליט את השוט עם ההגדרות האלה (קודם הוא חותך את מה שעוד לא נחתך).',
+        'Delete project': 'מחיקת פרויקט',
+        'The project is moved into the _deleted folder, never erased': 'הפרויקט מועבר לתיקייה _deleted, ולא נמחק לגמרי',
+        'Delete the project "{0}"? It is moved into the _deleted folder of the projects folder, and can be brought back from there.': 'למחוק את הפרויקט "{0}"? הוא יועבר לתיקייה _deleted שבתיקיית הפרויקטים, ואפשר להחזיר אותו משם.',
+        'The project "{0}" was deleted (moved into _deleted)': 'הפרויקט "{0}" נמחק (הועבר ל-_deleted)',
+        'Deleting "{0}"…': 'מוחק את "{0}"…',
+        'the shot is now {0} s, the whole video': 'השוט עכשיו {0} שניות, כל הווידאו',
+        'only the first {0} of the video\'s {1} frames were taken: raise "At most" in "Source and cut" and press "Cut out again" to take all of it':
+            'נלקחו רק {0} הפריימים הראשונים מתוך {1} של הווידאו: הגדל את "לכל היותר" ב"מקור וחיתוך" ולחץ "חיתוך מחדש" כדי לקחת את כולו',
+        'Play the whole chain: a shot of {0} s': 'לנגן את כל השרשרת: שוט של {0} שניות',
+        'The shot is now {0} s: all {1} frames of the chain play': 'השוט עכשיו {0} שניות: כל {1} הפריימים של השרשרת מתנגנים',
+        'Sets the shot\'s length (Record tab) to the time the present takes through the whole chain; the camera\'s keys are stretched with it':
+            'קובע את אורך השוט (לשונית הקלטה) לזמן שלוקח להווה לעבור את כל השרשרת; מפתחות המצלמה נמתחים איתו',
+        'The video has {0} frames and only the first {1} were taken: raise "At most" above and press "Cut out again" to take all of it.':
+            'בווידאו יש {0} פריימים ונלקחו רק {1} הראשונים: הגדל את "לכל היותר" למעלה ולחץ "חיתוך מחדש" כדי לקחת את כולו.',
+        'Deforum': 'דיפורום',
+        'Every frame of this chain stands there: the camera begins on its first figure and draws back round the whole sculpture over the shot. "Along the chain" holds it on one place instead.': 'כל הפריימים של השרשרת הזו עומדים שם: המצלמה מתחילה על הדמות הראשונה, ולאורך השוט מתרחקת ומסתובבת עד שכל הפסל נראה. "לאורך השרשרת" מחזיק אותה במקום אחד במקום זה.',
 
         // world
         'Uploading…': 'מעלה…',

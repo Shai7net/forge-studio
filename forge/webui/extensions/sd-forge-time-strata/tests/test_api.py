@@ -46,7 +46,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(uploaded.status_code, 200, uploaded.text)
         started = self.client.post("/time-strata/job/start", json={"kind": "chain", "params": {
             "project": "Demo", "chain": "c1", "source": {"kind": "zip", "path": uploaded.json()["path"]},
-            "options": {"matte": "alpha", "height": 64, "max_frames": 4}}})
+            "options": {"matte": "alpha", "height": 64, "max_frames": 3}}})
         self.assertEqual(started.status_code, 200, started.text)
         job_id = started.json()["id"]
         deadline = time.monotonic() + 20
@@ -57,7 +57,8 @@ class Workflow(unittest.TestCase):
             time.sleep(0.02)
         self.assertEqual(job["status"], "done", job)
         record = self.client.get("/time-strata/chain", params={"project": "Demo", "chain": "c1"}).json()
-        self.assertEqual(record["frames"], 4)
+        self.assertEqual(record["frames"], 3)
+        self.assertEqual(record["source_frames"], 4)     # ("at most" held one back: the page says so)
         frame_path = f"chains/c1/{record['make']}/000000.webp"
         served = self.client.get(f"/time-strata/file/Demo/{frame_path}")
         self.assertEqual(served.status_code, 200, served.text)

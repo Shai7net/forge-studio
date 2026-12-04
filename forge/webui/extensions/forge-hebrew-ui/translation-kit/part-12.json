@@ -200,7 +200,6 @@
   "A little closer": "A little closer",
   "An upright video shows only the middle of the picture: a wider view gives it back some of the sides": "An upright video shows only the middle of the picture: a wider view gives it back some of the sides",
   "Kokoro could not speak: ": "Kokoro could not speak: ",
-  "Dialogue": "Dialogue",
   "A line is something a character says. Write the words and choose a voice; the face of the character then moves to the sound. The lines play along the route, one after the other.": "A line is something a character says. Write the words and choose a voice; the face of the character then moves to the sound. The lines play along the route, one after the other.",
   "The LivePortrait extension (sd-webui-live-portrait) is not installed in this Forge: lines can be heard, but faces do not move.": "The LivePortrait extension (sd-webui-live-portrait) is not installed in this Forge: lines can be heard, but faces do not move.",
   "No lip syncer was found (FaceFusion, MuseTalk), so mouths open and close with the loudness of the voice. Their folders can be set in Settings > Simulation 360.": "No lip syncer was found (FaceFusion, MuseTalk), so mouths open and close with the loudness of the voice. Their folders can be set in Settings > Simulation 360.",
@@ -323,6 +322,7 @@
   "When it speaks": "When it speaks",
   "Over the shoulder of whom it speaks to": "Over the shoulder of whom it speaks to",
   "When another speaks": "When another speaks",
-  "Through its eyes (the main camera)": "Through its eyes (the main camera)"
+  "Through its eyes (the main camera)": "Through its eyes (the main camera)",
+  "The face of whoever speaks": "The face of whoever speaks"
  }
 }

@@ -16,6 +16,15 @@
 
     FS.clipActions = FS.clipActions || [];   // [{id, label, when(clip), run(clip)}] for the clip menu
     FS.cutActions = FS.cutActions || [];     // [{label, run(left, right)}] for the ✨ at a cut
+    /* an action's label in the language shown NOW: the lists are made once as the page loads (in English, before the
+     * Hebrew switch runs), so a label is translated again whenever a menu shows it - a function label is called, a
+     * string label has its words (after a leading emoji) looked up again (2026-12-03: every AI item stayed English) */
+    FS.labelOf = (a) => {
+        if (typeof a.label === 'function') return a.label();
+        const m = /^(\S+\s+)([\s\S]*)$/u.exec(a.label || '');
+        if (m && /\p{Extended_Pictographic}/u.test(m[1])) return m[1] + T(m[2]);
+        return T(a.label || '');
+    };
 
     function h(tag, attrs, ...children) { return FS.h(tag, attrs, ...children); }
 
@@ -332,7 +341,7 @@
             b.addEventListener('click', (e) => {
                 e.stopPropagation();
                 const items = FS.cutActions.filter((a) => !a.when || a.when(left, right));
-                TL.menu(e.clientX, e.clientY, null, items.map((a) => ({label: a.label, run: () => a.run(left, right)})));
+                TL.menu(e.clientX, e.clientY, null, items.map((a) => ({label: FS.labelOf(a), run: () => a.run(left, right)})));
             });
             out.push(b);
         }
@@ -747,7 +756,7 @@
         const two = S.selected.map((id) => FS.clip(id)).filter((c) => c && (c.kind === 'video' || c.kind === 'image') && c.media);
         if (two.length !== 2 || !FS.gen || !FS.gen.transition) return null;
         two.sort((a, b) => a.start - b.start);
-        return {label: '🔗 ' + T('Join these two shots (AI)'), run: () => FS.gen.transition(two[0], two[1])};
+        return {label: '🔗 FRAME TO FRAME (' + T('the two shots picked') + ')', run: () => FS.gen.transition(two[0], two[1])};
     }
 
     /* ⏪ Reverse: the clip (or every picked video clip) plays backwards, its sound too; again: forwards. The badge ⏪ on
@@ -780,7 +789,7 @@
             {label: '✂ ' + T('Split at the playhead'), run: () => FS.split([clip.id], FS.snapTime(S.time))},
             {label: '⧉ ' + T('Duplicate'), run: () => TL.duplicate()},
             {label: '🗑 ' + T('Delete'), run: () => FS.remove(S.selected.includes(clip.id) ? S.selected : [clip.id])},
-        ].concat(FS.clipActions.filter((a) => !a.when || a.when(clip)).map((a) => ({label: a.label, run: () => a.run(clip)})));
+        ].concat(FS.clipActions.filter((a) => !a.when || a.when(clip)).map((a) => ({label: FS.labelOf(a), run: () => a.run(clip)})));
         items = items.filter(Boolean);
         if (!items.length) return;
         const m = TL.menuEl = h('div', {class: 'ft-menu', dir: FS.hebrew() ? 'rtl' : 'ltr'},

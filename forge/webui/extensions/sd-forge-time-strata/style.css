@@ -151,3 +151,81 @@ input.ts-input[type=text] { width: 180px; }
 .ts-unit-values .ts-range { width: 80px; }
 .ts-unit-values input.ts-input[type=number] { width: 56px; }
 .ts-missing { color: var(--ts-warn); font-size: 11px; }
+
+/* the tab's main action, as Forge's own Generate button (its theme's orange): a skin may dress it otherwise */
+.ts-app button.ts-go { width: 100%; min-height: 50px; padding: 10px 16px; font-size: 17px; font-weight: 600; letter-spacing: .01em;
+    background: var(--button-primary-background-fill, linear-gradient(to bottom right, #f97316, #ea580c)) !important;
+    color: var(--button-primary-text-color, #fff) !important; border: 1px solid var(--button-primary-border-color, #f97316) !important;
+    border-radius: var(--button-large-radius, 8px); box-shadow: var(--button-shadow, none); white-space: normal; }
+.ts-app button.ts-go:hover { background: var(--button-primary-background-fill-hover, linear-gradient(to bottom right, #fb923c, #f97316)) !important;
+    filter: none; box-shadow: var(--button-shadow-hover, none); }
+.ts-app button.ts-go:active { box-shadow: var(--button-shadow-active, none); transform: translateY(1px); }
+.ts-app button.ts-go:disabled { opacity: .55; cursor: default; }
+
+/* a box for a file, as video programs have one: drop, click, or drag from the Recent bar */
+.ts-mediabox { position: relative; display: flex; flex-direction: column; min-height: 110px; border: 2px dashed var(--ts-line); border-radius: 8px;
+    background: var(--ts-bg2); cursor: pointer; overflow: hidden; transition: border-color .15s, background .15s; outline: none; }
+.ts-mediabox.ts-mb-tall { min-height: 190px; }
+.ts-mediabox:hover, .ts-mediabox:focus-visible { border-color: color-mix(in srgb, var(--ts-accent) 70%, var(--ts-line)); }
+.ts-mediabox.ts-mb-over { border-color: #5fb4ff; border-style: solid; background: rgba(95, 180, 255, .14); }
+.ts-mediabox.ts-mb-full { border-style: solid; background: #000; }
+.ts-mediabox.ts-mb-busy { cursor: progress; }
+.ts-mb-face { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
+.ts-mb-empty { padding: 14px 12px; text-align: center; }
+.ts-mb-icon { font-size: 30px; line-height: 1; opacity: .85; }
+.ts-mb-tall .ts-mb-empty .ts-mb-icon { font-size: 40px; }
+.ts-mb-title { font-size: 14px; font-weight: 600; color: var(--ts-fg); }
+.ts-mb-hint { font-size: 11.5px; color: var(--ts-dim); }
+.ts-mb-media { display: block; width: 100%; max-height: 220px; object-fit: contain; background: #000; }
+.ts-mb-tall .ts-mb-media { max-height: 300px; }
+.ts-mb-audio { width: calc(100% - 20px); margin: 34px 10px 6px; }
+.ts-mb-full .ts-mb-face > .ts-mb-icon { padding: 22px 0 10px; }
+.ts-mb-caption { align-self: stretch; display: flex; align-items: baseline; gap: 8px; padding: 5px 9px; background: rgba(0, 0, 0, .55);
+    color: #eee; font-size: 12px; min-width: 0; }
+.ts-mb-caption .ts-mb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-mb-caption .ts-mb-hint { color: #bbb; white-space: nowrap; }
+.ts-mb-bar { position: absolute; inset-inline: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, .12); display: none; }
+.ts-mb-going .ts-mb-bar { display: block; }
+.ts-mb-fill { height: 100%; width: 0; background: var(--button-primary-background-fill, #f97316); transition: width .2s; }
+.ts-mb-clear { position: absolute; top: 6px; inset-inline-end: 6px; width: 26px; height: 26px; border-radius: 50%; border: none; cursor: pointer;
+    background: rgba(0, 0, 0, .6); color: #fff; font-size: 17px; line-height: 26px; padding: 0; text-align: center; }
+.ts-mb-clear:hover { background: var(--ts-bad); }
+
+/* the stage: an invitation to drop while it is empty, and while something is dragged over it */
+.ts-stage-hint { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    pointer-events: none; color: rgba(255, 255, 255, .82); text-align: center; padding: 16px; }
+.ts-stage-hint.ts-on { display: flex; }
+.ts-stage-hint-icon { font-size: 46px; line-height: 1; opacity: .9; }
+.ts-stage-hint-text { font-size: 15px; font-weight: 600; text-shadow: 0 1px 3px #000; max-width: 80%; }
+.ts-stage-view.ts-view-over { box-shadow: inset 0 0 0 3px #5fb4ff; }
+.ts-stage-view.ts-view-over .ts-stage-hint { background: rgba(95, 180, 255, .16); }
+/* where Forge's Recent bar sits under the stage (sd-forge-workspace finds it by id) */
+.ts-recent-anchor:empty { display: none; }
+.ts-stage-hint-sub { font-size: 12.5px; color: rgba(255, 255, 255, .7); text-shadow: 0 1px 3px #000; }
+.ts-stage-view.ts-view-empty .ts-canvas { cursor: pointer; }
+.ts-app.ts-working button.ts-go { opacity: .6; cursor: progress; }
+.ts-field-box { width: 100%; }
+/* the main button at the panel's foot, under the tab's settings (which scroll above it), on every tab */
+.ts-go-dock { padding: 9px 10px 10px; background: var(--ts-bg); border-top: 1px solid var(--ts-line);
+    display: flex; flex-direction: column; gap: 6px; box-shadow: 0 -10px 12px -10px rgba(0, 0, 0, .45); }
+.ts-go-dock .ts-progress:empty { display: none; }
+.ts-dock-row { display: flex; gap: 6px; }
+.ts-dock-row > .ts-btn { flex: 1 1 0; min-width: 0; white-space: normal; padding: 6px 8px; }
+.ts-app .ts-btn.ts-danger { color: var(--ts-bad); }
+.ts-app .ts-btn.ts-danger:hover { border-color: var(--ts-bad); }
+.ts-wide { width: 100%; min-height: 40px; font-size: 15px; font-weight: 600; white-space: normal; }
+.ts-deforum-go { display: flex; flex-direction: column; gap: 6px; }
+
+/* what Generate made, over the view */
+.ts-result-view { position: absolute; inset: 0; z-index: 6; display: none; flex-direction: column; background: #000; }
+.ts-result-view.ts-on { display: flex; }
+.ts-result-video { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: #000; }
+.ts-result-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 7px 10px; background: rgba(20, 20, 24, .92);
+    border-top: 1px solid var(--ts-line); }
+.ts-result-ok { color: var(--ts-ok); font-weight: 600; }
+.ts-result-name { flex: 1 1 140px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #eee; }
+/* (Gradio's .prose img rule beat the plain class: the job's picture filled the panel's width) */
+.ts-app img.ts-progress-img { max-width: 160px; max-height: 160px; width: auto; height: auto; align-self: center; object-fit: contain; margin: 0; }
+/* Deforum's own wide button, filled with the page's accent (Gradio's button reset left it an empty outline) */
+.ts-app button.ts-wide.ts-primary { background: var(--ts-accent) !important; border-color: var(--ts-accent) !important; color: #fff !important; }
+.ts-app button.ts-wide.ts-primary:hover { filter: brightness(1.12); }

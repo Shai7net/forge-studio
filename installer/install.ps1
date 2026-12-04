@@ -54,6 +54,8 @@ $LlamaRelease = "b9553"
 $MinGitUrl = "https://github.com/git-for-windows/git/releases/download/v2.50.1.windows.1/MinGit-2.50.1-64-bit.zip"
 $UvUrl = "https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip"
 $DeforumationQT = @{ url = "https://github.com/Rakile/DeforumationQT.git"; commit = "ad69b619d2" }
+# FaceFusion (optional part): the lips of the Dialogue tab, Video Studio's face swap, Simulation 360's talking faces
+$FaceFusion = @{ url = "https://github.com/facefusion/facefusion.git"; tag = "3.3.2"; onnxruntime = "onnxruntime-gpu==1.22.0" }
 # ffmpeg + ffprobe (gyan.dev essentials build, the one Forge Studio is made with); LivePortrait, Infinite Zoom and
 # Forge Studio need ffprobe, which the ffmpeg bundled in the Python packages does not have
 $FfmpegUrl = "https://github.com/GyanD/codexffmpeg/releases/download/7.1.1/ffmpeg-7.1.1-essentials_build.zip"
@@ -113,7 +115,7 @@ function Select-Parts {
         elseif ($w -eq "core" -or $w -eq "none") { foreach ($p in $catalog.parts) { $on[$p.id] = $false } }
         else {
             foreach ($p in $catalog.parts) { $on[$p.id] = $false }
-            foreach ($id in $w.Split(",")) {
+            foreach ($id in ($w -split "[,;\s]+")) {
                 $id = $id.Trim()
                 if ($on.ContainsKey($id)) { $on[$id] = $true } elseif ($id) { Warn "unknown part '$id' (see installer\parts.json)" }
             }
@@ -153,7 +155,7 @@ function Select-Parts {
     Set-Content -Encoding UTF8 -LiteralPath $saved -Value (@{ chosen = $chosen; offered = $offered } | ConvertTo-Json)
     $titles = @($catalog.parts | Where-Object { $on[$_.id] } | ForEach-Object { ($_.title -split " \(")[0] })
     Info ("Installing: " + ($titles -join ", "))
-    return @{ chosen = $chosen; off = $offNames; on = $onNames; deforum = [bool]$on["deforum"] }
+    return @{ chosen = $chosen; off = $offNames; on = $onNames; deforum = [bool]$on["deforum"]; facefusion = [bool]$on["facefusion"] }
 }
 
 # ---- the Hugging Face token (only FLUX 3 is gated): asked once, checked at once, saved for later downloads ----
@@ -442,6 +444,45 @@ if (-not $ModelsOnly) {
         }
         Run "$System\uv\uv.exe" @("pip", "install", "--python", (Join-Path $dqt "venv\Scripts\python.exe"), "-r", (Join-Path $dqt "requirements_win.txt")) "DeforumationQT packages"
         Info "ready: Deforum tab > 'Open DeforumationQT'"
+    }
+
+    # ------------------------------------------------------------------------------------------ FaceFusion
+    if ($Chosen.facefusion) {
+        Step "FaceFusion $($FaceFusion.tag) (sharp lips in Dialogue, face swap in Video Studio; its own Python environment)"
+        $ffHome = Join-Path $Root "facefusion"
+        $ff = Join-Path $ffHome "facefusion"
+        $ffMarker = Join-Path $ff ".forge-studio"
+        if ((Test-Path (Join-Path $ff "facefusion.py")) -and -not (Test-Path $ffMarker)) {
+            Info "a FaceFusion of your own is already there; left as it is"
+        } else {
+            if (-not (Test-Path (Join-Path $ff "facefusion.py"))) {
+                $part = "$ff.part"
+                if (Test-Path $part) { Remove-Item -Recurse -Force $part }
+                New-Item -ItemType Directory -Force -Path $ffHome | Out-Null
+                Run "git" @("clone", "--quiet", $FaceFusion.url, $part) "Fetching FaceFusion"
+                Run "git" @("-C", $part, "-c", "advice.detachedHead=false", "checkout", "--quiet", "-B", "forge-studio", $FaceFusion.tag) "Checking out FaceFusion"
+                Add-Content -Encoding ASCII -LiteralPath (Join-Path $part ".git\info\exclude") -Value "/.forge-studio`n/venv/"
+                Rename-Item $part "facefusion"
+            }
+            $ffPy = Join-Path $ff "venv\Scripts\python.exe"
+            if (-not (Test-Path $ffPy)) {
+                Run "$System\uv\uv.exe" @("venv", (Join-Path $ff "venv"), "--python", $PythonVersion, "--seed") "FaceFusion environment"
+            }
+            # its requirements, with onnxruntime for NVIDIA cards in place of the CPU one (as FaceFusion's own
+            # installer does for "cuda")
+            $req = Join-Path $System "facefusion-requirements.txt"
+            $lines = @(Get-Content -LiteralPath (Join-Path $ff "requirements.txt") | Where-Object { $_ -notmatch "^onnxruntime" }) + $FaceFusion.onnxruntime
+            Set-Content -Encoding ASCII -LiteralPath $req -Value $lines
+            Run "$System\uv\uv.exe" @("pip", "install", "--python", $ffPy, "-r", $req) "FaceFusion packages"
+            # CUDA and cuDNN come from Forge's PyTorch (the same CUDA 12 / cuDNN 9 that onnxruntime-gpu 1.22 needs):
+            # without them onnxruntime quietly runs on the CPU. FaceFusion also needs ffmpeg. A .pth line puts
+            # PyTorch's folder and systemfmpeg first in PATH whenever this Python starts (once each); both are
+            # found from FaceFusion's own place, so the Forge Studio folder can be moved.
+            $site = Join-Path $ff "venv\Lib\site-packages"
+            Set-Content -Encoding ASCII -LiteralPath (Join-Path $site "forge-studio-cuda.pth") -Value "import os; r = os.path.normpath(os.path.join(sitedir, '..', '..', '..', '..', '..')); [os.environ.__setitem__('PATH', p + os.pathsep + os.environ.get('PATH', '')) for p in (os.path.join(r, 'system', 'ffmpeg'), os.path.join(r, 'forge', 'webui', 'venv', 'Lib', 'site-packages', 'torch', 'lib')) if os.path.isdir(p) and p.lower() not in os.environ.get('PATH', '').lower().split(os.pathsep)]"
+            Set-Content -Encoding ASCII -NoNewline -LiteralPath $ffMarker -Value $FaceFusion.tag
+            Info "ready: $ff (its models come the first time they are used)"
+        }
     }
 
     # --------------------------------------------------------------------------------- prompt writer engine

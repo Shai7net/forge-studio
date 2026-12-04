@@ -28,6 +28,7 @@ the same window.
 | **Newest image models** | FLUX 3 Image Klein and FIBO 2.0, picked from the normal checkpoint list next to SDXL and SD 1.5; the sampler, steps and CFG follow the model you choose |
 | **Video generation** | **Video Studio** with three engines. **Wan 2.2 14B**: text/image/first-and-last-frame video, longer videos from up to six pictures, *Ingredients to Video* (your characters and objects together in one video) and *Replace a character* (Wan 2.2 Animate). **LTX 2.3**: fast video with its own sound, video from words alone, and *Image + Audio to Video* (a picture that speaks or moves to your sound, recordings of any length). **MiniMax-H3 FL2V** (W4A8, 8 GB): text, image and first-and-last-frame video |
 | **Characters + Storyboard** | Describe a character in any language, or give a reference picture, and FLUX 3 Klein draws a consistent character sheet over a pose template. One main view shows it; send it straight to Ingredients to Video, Image to Video, FIBO / FLUX 3 native controls, img2img or Inpaint, make a 3D model of it, or stand it in a Simulation 360 world. The **Storyboard** plans a film or a series as folders (episodes, scenes, shots): a shot's characters and location go out with your words in one press, written as a prompt for that place, and what you make there comes back into the shot; the chosen takes go to the editor's timeline in order |
+| **Dialogue** | A scene's talking shots as rows: a face (picture or video) and how it speaks - words in any language (a voice is made), your own recording, or your own face acting the line. One lip engine per row, chosen for the face (FaceFusion EdTalk for people, Wav2Lip for animals and cartoons, LivePortrait for acting); the words placed where they are said inside the video; cuts; **Generate all** makes the rows and joins them into one clip of the scene. 👄 on the other tabs sends a picture or a video to the next row |
 | **Video editor** | **Forge Studio Editor** tab: a timeline editor in the spirit of CapCut, where generating, extending and repainting shots is part of the edit; an image workspace with layers and AI tools inside it (edit a picture, then animate it, without leaving the edit); captions, narration, music and effects; 224 GLSL transitions and 28 effects; exports in high quality. Its timeline opens under the result of every tab, so a good result is dragged straight into the edit. Right-click a picture to turn it into a video with any of the video models |
 | **Picture tools** | In the image workspace: inpaint and outpaint with Forge's own options (soft inpainting included) and **HakuImg**'s colour, curves, blur, sketch, pixel art, glow and lens effects with a live preview. HakuImg's own tab, and a **3D OpenPose editor** whose poses go straight into ControlNet units |
 | **A tidier, faster interface** | The checkpoint above Generate, a LoRA gallery beside the styles, a Recent strip of your latest pictures and videos with a zoomable viewer (drag any of them onto any picture or video box of any tab), a friendlier Video Studio, and a page that is ready in about half the time it took |
@@ -90,7 +91,7 @@ The first start takes a few minutes (Forge prepares itself); later starts take a
    use. Checked by default: Video Studio, Characters + Storyboard, Simulation 360, Deforum, Infinite Zoom, Time
    Strata, Forge Studio Editor, HakuImg, 3D Openpose, Live Portrait. Optional: Replacer, Segment Anything, ReActor,
    Dynamic Prompts, Prompt Travel, Image Browser, NextView, Wonder3D, System Info. Type the numbers to switch them
-   on or off. The choice is kept (`forge\webuiorge-studio-parts.json`) and updates use it again;
+   on or off. The choice is kept (`forge\webui\forge-studio-parts.json`) and updates use it again;
    `install.bat -ChooseParts` shows the menu again. A part left out is not fetched (Forge Studio's own tabs stay on
    disk, switched off in Forge's Extensions tab).
 5. Fetches the extensions by other authors at the exact versions used (`installer\extensions.json`) and applies
@@ -273,6 +274,24 @@ and one press sends the pictures and the prompt to Ingredients to Video, Image t
 or Inpaint. A bar then follows the work there and keeps every new result in the shot. Choose a take with ★; the
 chosen takes of a scene go to the editor's timeline in order; ⤵ puts a video's last frame into the next shot.
 
+### Dialogue
+A tab for the talking shots of a scene (`sd-forge-dialogue`). Each row is a face - a picture or a video, dropped in,
+taken from the Recent strip at the top of the tab, from **My characters**, or sent with 👄 from another tab - and how
+it speaks: **📝 words** (any language; a Chatterbox voice, a copy of a voice from a short sample, or Piper),
+**🎤 my recording** (a file or the microphone) or **🎭 my face acting** (a video of your face, or the camera:
+LivePortrait copies the expression, with its sound). **🕑 Speech starts at** places the words inside the face's
+video (the whole video plays; the mouth stays closed outside the words), **✂** cuts the video and the sound, and
+the lip engine is picked for the face: FaceFusion EdTalk + GFPGAN for people, Wav2Lip for animals and cartoons
+(GFPGAN would treat a muzzle as a human face), LivePortrait for acting - both of its videos at the lower frame rate
+of the two, so the acting never runs ahead of its words. **▶ Generate** makes one row (each make is a take), and
+**Generate all** makes every row and joins the chosen takes into one clip of the scene, ready for the editor.
+- **🎤 The recording as a waveform**: ▶ plays the kept part; a green circle marks where it starts and a light-blue one
+  where it ends.
+- **👥 Multi-dialogue**: one shot with several people, each saying their own parts. The faces in the shot are found
+  (insightface) and each person gets a colour; add the parts (recordings, written words with a voice, or your own face
+  acting), click a person and then the parts they say, drag them along the shot's timeline, and ▶ plays them with
+  the shot itself, the people framed in their colours. Generate draws each person's lips on their own face only.
+
 ### Forge Studio Editor (video editor)
 A timeline editor inside Forge: media panel, layers, keyframes and ready-made moves, speed changes, fades and
 dissolves, text and captions; generate a shot from words, continue or remake a clip, repaint a frame and carry it
@@ -305,9 +324,12 @@ effects where they are needed; export in high quality.
   on the timeline at that spot, on the media panel into the project, anywhere else at the end of the edit.
 - **Reverse**: right-click a video clip → *⏪ Reverse (play backwards)*, for every picked clip at once (its sound
   plays backwards too); *⏩ Reverse back* returns it.
-- **Join two shots with AI** (right-click → *Join to the next clip*, frame to frame): the join goes between the two
-  shots, and on the main track everything after the cut on the other tracks (overlays, titles, dialogue) moves with
-  its shot, so nothing ends up over the wrong shot.
+- **🔗 FRAME TO FRAME** - join two shots into one continuous shot with AI: right-click any shot → *FRAME TO FRAME ←*
+  (from the shot before) or *→* (to the next shot), the ✨ at a cut, or two picked shots. However the shots were
+  split, trimmed or moved, the join goes from the last frame the first one shows to the first frame the second one
+  shows. Made by any installed video model (Wan 2.2, LTX 2.3, MiniMax-H3) or AnimateDiff, with or without AI sound.
+  The join goes between the two shots, and on the main track everything after the cut on the other tracks
+  (overlays, titles, dialogue) moves with its shot, so nothing ends up over the wrong shot.
 - **🌐 in every prompt box of the editor** (shots, joins, continuations, the frame and image tools, music and
   effects), like in Forge's own prompt fields: write in Hebrew or any language, press 🌐 to see the English prompt
   written for the model, edit it, and teach the writer with 👍 / 👎.
@@ -376,12 +398,14 @@ also in the folder `forge/webui/extensions/forge-hebrew-ui/translation-kit/`, an
 
 ## Optional tools
 
-Some features use separate programs that are not installed automatically in this version. Put each one **next to
-the `forge` folder** (in the Forge Studio folder) and the tab that uses it finds it:
+Some features use separate programs. **FaceFusion** is a part of the installer (unchecked by default: run
+`install.bat -ChooseParts` and switch it on); it gets its own Python environment and runs on the GPU with the CUDA
+files of Forge's PyTorch. The others are not installed automatically in this version: put each one **next to the
+`forge` folder** (in the Forge Studio folder) and the tab that uses it finds it:
 
 | Tool | Folder | Used by |
 |---|---|---|
-| [FaceFusion](https://github.com/facefusion/facefusion) 3.x | `facefusion\facefusion` (with its own `venv`) | Video Studio face swap, LivePortrait's face detector, Simulation 360 talking faces |
+| [FaceFusion](https://github.com/facefusion/facefusion) 3.3.2 (installer part **FaceFusion**) | `facefusion\facefusion` (with its own `venv`) | Video Studio face swap, LivePortrait's face detector, Simulation 360 talking faces, the Dialogue tab's lips (without it: MuseTalk) |
 | [MMAudio](https://github.com/hkchengrex/MMAudio) | `MMAudio-main` (with its own `venv`) | AI sound effects in Video Studio and Forge Studio |
 | [ACE-Step 1.5](https://github.com/ace-step/ACE-Step) | `ACE-Step-1.5` (with `.venv`) | Music in Forge Studio |
 | [Whisper](https://github.com/openai/whisper) (auto-subtitle) | `auto-subtitle-main` (with `venv`) | Captions in Forge Studio |

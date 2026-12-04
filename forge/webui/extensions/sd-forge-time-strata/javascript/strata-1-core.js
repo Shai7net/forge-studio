@@ -442,6 +442,40 @@
         return { eye, target, up: camUp, fov: v.fov, forward, values: v, distance };
     }
 
+    /* The camera for a chain where every frame stands (it has no present to follow). It begins on the figure of
+     * the first frame, framed as the follow values say, and over the shot draws back and round until the whole
+     * sculpture of the clip is in the picture. (Following `along` alone, the camera stood in front of the first
+     * frame for the whole shot: one figure with the rest piled behind it, and nothing moved.)
+     * place: {from, to: the first and last frame's metres along the spine, size, aspect}. */
+    function sculptureAt(keys, path, t, place, duration) {
+        const v = {};
+        for (const [field, fallback] of Object.entries(FOLLOW_FIELDS)) v[field] = track(keys, field, t, fallback);
+        const f0 = clamp(t / Math.max(1e-6, duration || 1), 0, 1), f = f0 * f0 * (3 - 2 * f0);
+        const size = place.size || 1.7;
+        const a = pointAt(path, place.from || 0), b = pointAt(path, place.to != null ? place.to : path.length);
+        const flat = x => { const y = sub(x, mul(UP, dot(x, UP))); return len(y) > 1e-4 ? norm(y) : null; };
+        const chord = sub(b.p, a.p);
+        const way = flat(chord) || flat(a.t) || [0, 0, -1];
+        const first = add(a.p, mul(UP, size * (v.aim - 0.05)));
+        const middle = add(mul(add(a.p, b.p), 0.5), mul(UP, size * 0.5));
+        const target = add(mul(first, 1 - f), mul(middle, f));
+        // from the sculpture towards the camera: in front of its first frame, turned by yaw and raised by elevation,
+        // and a further 40 degrees round and 14 up as it draws back
+        let toward = rotate(mul(way, -1), UP, rad(v.yaw + 40 * f));
+        const side = norm(cross(toward, UP));
+        toward = rotate(toward, side, rad(clamp(v.elevation + 14 * f, -80, 85)));
+        const half = Math.atan(Math.tan(rad(v.fov) / 2) * Math.min(1, place.aspect || 1));      // the narrower half-angle
+        const near = size / (Math.max(0.05, v.fill) * 2 * Math.tan(rad(v.fov) / 2));
+        const reach = 0.5 * Math.hypot(len(chord), size) + size * 0.25;
+        const far = Math.max(near, reach / Math.tan(half) * 1.1);
+        const distance = near + (far - near) * f;
+        const eye = add(target, mul(toward, distance));
+        const forward = norm(sub(target, eye));
+        let up = sub(UP, mul(forward, dot(UP, forward)));
+        up = len(up) > 1e-4 ? rotate(norm(up), forward, rad(v.roll)) : [0, 0, -1];
+        return { eye, target, up, fov: v.fov, forward, values: v, distance };
+    }
+
     /* follow keys a ready-made move gives, over `duration` seconds */
     function followPreset(name, duration) {
         const D = duration;
@@ -599,7 +633,7 @@
         SPINE_DEFAULTS, CHAIN_DEFAULTS, CAMERA_FIELDS, TIME_DEFAULTS, RIDING,
         centreLine, spinePath, pointAt, cardSize, chainCards, chainLength, presentAt, presence, presentS,
         track, cameraAt, nearestS, keyFromView, knifeAt, preset, plan, passRates, lookAt, perspective, multiply,
-        steering, compressSteer, parseFrames, worldVideoTime, FOLLOW_FIELDS, followAt, followPreset,
+        steering, compressSteer, parseFrames, worldVideoTime, FOLLOW_FIELDS, followAt, sculptureAt, followPreset,
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = Core;
     else root.StrataCore = Core;

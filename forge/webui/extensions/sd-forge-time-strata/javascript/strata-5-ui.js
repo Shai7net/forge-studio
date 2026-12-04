@@ -42,7 +42,90 @@
     const button = (text, onClick, extra) => h('button', Object.assign({ type: 'button', class: 'ts-btn', t: text, on: { click: guarded(onClick) } }, extra || {}));
     const field = (label, control, hint) => h('label', { class: 'ts-field', tt: hint }, h('span', { class: 'ts-label', t: label }), control);
     const row = (...children) => h('div', { class: 'ts-row' }, ...children);
-    const section = (title, open, ...children) => h('details', { class: 'ts-section', open: !!open }, h('summary', { t: title }), h('div', { class: 'ts-section-body' }, ...children));
+    // a section the user opened or closed stays so when the panel is drawn again (it went back to its default)
+    UI.sections = UI.sections || {};
+    const section = (title, open, ...children) => {
+        const kept = UI.sections[title];
+        const el = h('details', { class: 'ts-section', open: kept == null ? !!open : kept }, h('summary', { t: title }), h('div', { class: 'ts-section-body' }, ...children));
+        el.addEventListener('toggle', () => { UI.sections[title] = el.open; });
+        return el;
+    };
+
+    /* What was dropped: files from a folder, or one item dragged from Forge's Recent bar (its address), fetched as a
+     * file. Null when it is neither. */
+    async function droppedFiles(e) {
+        const dt = e.dataTransfer;
+        if (dt.files && dt.files.length) return dt.files;
+        const url = (dt.getData('application/x-forge-studio-url') || dt.getData('text/uri-list') || '').split(/\r?\n/).find(l => l && !l.startsWith('#'));
+        if (!url) return null;
+        // (the Recent bar's items are served by number, /forge-studio/media/1368041: their real name rides along in
+        // DownloadURL, "type:name:address", which Chrome reads for a drag out to a folder. Read before the first
+        // await: after the drop event the drag's data can no longer be read.)
+        let name = dt.getData('application/x-forge-studio-name') || ((dt.getData('DownloadURL') || '').match(/^[^:]*:([^:]+):/) || [])[1] || '';
+        const answer = await fetch(url);
+        if (!answer.ok) throw new Error(`${answer.status} ${answer.statusText}`);
+        const blob = await answer.blob();
+        if (!name) try {
+            const u = new URL(url, location.href);
+            const f = u.pathname.match(/\/file=(.*)$/);
+            name = decodeURIComponent((f ? f[1] : u.searchParams.get('path') || u.pathname).split(/[\\/]/).pop() || '');
+        } catch (err) { /* a name from its kind below */ }
+        if (!/\.[a-z0-9]{2,4}$/i.test(name)) name = (name || 'dropped') + '.' + ((blob.type.split('/')[1] || 'mp4').replace('quicktime', 'mov').replace('jpeg', 'jpg'));
+        return [new File([blob], name, { type: blob.type })];
+    }
+    const dragTakes = e => { const types = [...((e.dataTransfer && e.dataTransfer.types) || [])]; return types.includes('Files') || types.includes('application/x-forge-studio-url') || types.includes('text/uri-list'); };
+
+    /* A box for a file, as video programs have one: it shows what is in it (a video playing, a picture, a sound),
+     * takes a click (to choose), a file dropped from a folder, or an item dragged from the Recent bar, and shows the
+     * upload's progress inside. o: {accept, multiple, current: {kind: 'video'|'image'|'audio'|'files', url, name},
+     * empty, icon, onFiles(files, share) (async; share(0..1) moves the bar), onClear, tall}. */
+    function mediaBox(o) {
+        const input = h('input', { type: 'file', accept: o.accept || '', multiple: !!o.multiple, style: 'display:none' });
+        const fill = h('div', { class: 'ts-mb-fill' });
+        const bar = h('div', { class: 'ts-mb-bar' }, fill);
+        const c = o.current;
+        let view = null;
+        if (c && c.kind === 'video') view = h('video', { class: 'ts-mb-media', src: c.url, muted: true, loop: true, autoplay: true, playsinline: true });
+        else if (c && c.kind === 'image') view = h('img', { class: 'ts-mb-media', src: c.url, alt: '' });
+        else if (c && c.kind === 'audio') view = h('audio', { class: 'ts-mb-audio', src: c.url, controls: true });
+        if (view && view.tagName === 'VIDEO') view.muted = true;           // (the attribute alone does not mute it)
+        const face = c
+            ? h('div', { class: 'ts-mb-face' }, view || h('div', { class: 'ts-mb-icon' }, o.icon || '🗂'),
+                h('div', { class: 'ts-mb-caption' }, h('span', { class: 'ts-mb-name', dir: 'auto' }, c.name || ''), h('span', { class: 'ts-mb-hint', t: 'Drop or click to replace' })))
+            : h('div', { class: 'ts-mb-face ts-mb-empty' }, h('div', { class: 'ts-mb-icon' }, o.icon || '🎬'), h('div', { class: 'ts-mb-title', t: o.empty || 'Drop a video here' }),
+                h('div', { class: 'ts-mb-hint', t: 'or click to choose · or drag one from the Recent bar' }));
+        const box = h('div', { class: 'ts-mediabox' + (c ? ' ts-mb-full' : '') + (o.tall ? ' ts-mb-tall' : ''), tabindex: 0, role: 'button' }, face, bar, input);
+        if (c && o.onClear) {
+            box.append(h('button', { type: 'button', class: 'ts-mb-clear', tt: 'Take it away', on: { click: e => { e.stopPropagation(); o.onClear(); } } }, '×'));
+        }
+        let busy = false;
+        const share = s => { box.classList.toggle('ts-mb-going', s != null && s < 1); fill.style.width = (Math.max(0, Math.min(1, s || 0)) * 100).toFixed(1) + '%'; };
+        const take = guarded(async files => {
+            if (!files || !files.length || busy) return;
+            busy = true; box.classList.add('ts-mb-busy'); share(0);
+            try { await o.onFiles(files, share); } finally { busy = false; box.classList.remove('ts-mb-busy'); share(null); }
+        });
+        box.addEventListener('click', e => { if (!busy && e.target.tagName !== 'AUDIO') input.click(); });
+        box.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !busy) { e.preventDefault(); input.click(); } });
+        input.addEventListener('click', e => e.stopPropagation());
+        input.addEventListener('change', () => take(input.files));
+        box.addEventListener('dragover', e => { if (!dragTakes(e)) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; box.classList.add('ts-mb-over'); });
+        box.addEventListener('dragleave', e => { if (!box.contains(e.relatedTarget)) box.classList.remove('ts-mb-over'); });
+        box.addEventListener('drop', e => {
+            if (!dragTakes(e)) return;
+            e.preventDefault(); e.stopPropagation(); box.classList.remove('ts-mb-over');
+            guarded(async () => take(await droppedFiles(e)))();
+        });
+        return box;
+    }
+
+    /* the tab's main action, in the colours of Forge's own Generate button (its theme), with an id of its own so a
+     * skin can dress it differently */
+    function goButton(id, label, action, tt) {
+        return button(label, action, { class: 'ts-btn ts-go', id, tt });
+    }
+    // a file box under its label (not inside a <label>: a click there would reach the hidden file input twice)
+    const boxField = (label, box, hint) => h('div', { class: 'ts-field ts-field-box', title: hint ? T(hint) : '' }, h('span', { class: 'ts-label', t: label }), box);
     const note = (text, ...values) => h('div', { class: 'ts-note' }, T(text, ...values));
 
     function changed(after, value) { E.touch(); UI.needsDraw = true; if (after) after(value); }
@@ -146,8 +229,19 @@
             button('New project', async () => {
                 const name = prompt(T('Name of the new project:'), T('My strata'));
                 if (!name) return;
-                await E.create(name); await fill(); UI.current = null; renderPanel();
+                // (a new project opens where work begins: the Chains tab, with an empty chain ready for a video)
+                await E.create(name); await fill(); UI.current = null; UI.tab = 'chains'; renderPanel();
             }),
+            button('Delete project', async () => {
+                if (!E.project) return;
+                if (UI.busyWork) throw new Error('Something is already being made; wait for it');
+                const gone = E.project;
+                if (!confirm(T('Delete the project "{0}"? It is moved into the _deleted folder of the projects folder, and can be brought back from there.', gone))) return;
+                hideResult();
+                say(T('Deleting "{0}"…', gone));    // (opening the next project can take a few seconds)
+                await E.deleteProject(gone); await fill(); UI.current = null; UI.tab = 'chains'; renderPanel();
+                say(T('The project "{0}" was deleted (moved into _deleted)', gone), 'ok');
+            }, { class: 'ts-btn ts-danger', id: 'ts_delete_project', tt: 'The project is moved into the _deleted folder, never erased' }),
             button('Open the project folder', async () => { await E.api('open-folder', { project: E.project || '' }); }),
             h('span', { class: 'ts-saved' }));
     }
@@ -174,13 +268,56 @@
             if (!E.playing && !E.live) { E.playing = true; UI.playButton.textContent = '❚❚'; UI.lastTick = performance.now(); }
         }));
         const back = button('Back to the keys', () => { E.free = null; E.followAdjust = null; UI.needsDraw = true; UI.slidersStale = true; }, { tt: 'Leave looking around and see what the camera keys show' });
-        const el = h('div', { class: 'ts-stage' }, wrap, h('div', { class: 'ts-transport' }, play, steer, time, clock, quality, back), info);
+        // a video dropped on the view (from a folder or the Recent bar) goes into the chain being worked on, or a new
+        // one; while the view is empty a click on it chooses one too
+        const hint = h('div', { class: 'ts-stage-hint' }, h('div', { class: 'ts-stage-hint-icon' }, '🎬'), h('div', { class: 'ts-stage-hint-text' }),
+                       h('div', { class: 'ts-stage-hint-sub' }));
+        wrap.append(hint);
+        const take = guarded(async files => {
+            if (!E.doc || !files || !files.length) return;
+            if (UI.busyWork) throw new Error('Something is already being made; wait for it');
+            // (into the chain being worked on while it is empty, else into an empty one, else a new one)
+            let c = E.chain(UI.current);
+            if (!c || c.source || c.make) c = E.doc.chains.find(x => !x.source && !x.make) || E.addChain();
+            UI.current = c.id; UI.tab = 'chains'; renderPanel();
+            await takeVideo(c, files);
+        });
+        const chooser = h('input', { type: 'file', accept: 'video/*,image/*,.zip', multiple: true, style: 'display:none' });
+        chooser.addEventListener('change', () => { take([...chooser.files]); chooser.value = ''; });
+        let downAt = null;
+        wrap.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; }, true);
+        wrap.addEventListener('click', e => {
+            const still = downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 6;
+            if (still && hint.classList.contains('ts-on') && (e.target === canvas || e.target === wrap)) chooser.click();
+        });
+        wrap.addEventListener('dragover', e => { if (!E.doc || !dragTakes(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; wrap.classList.add('ts-view-over'); stageHint(); });
+        wrap.addEventListener('dragleave', e => { if (!wrap.contains(e.relatedTarget)) { wrap.classList.remove('ts-view-over'); stageHint(); } });
+        wrap.addEventListener('drop', e => {
+            if (!E.doc || !dragTakes(e)) return;
+            e.preventDefault(); wrap.classList.remove('ts-view-over'); stageHint();
+            guarded(async () => take(await droppedFiles(e)))();
+        });
+        // (Forge Workspace puts its Recent bar after this: what Forge made lately, to drag onto the boxes or the view)
+        const recentAnchor = h('div', { id: 'ts_recent_anchor', class: 'ts-recent-anchor' });
+        const el = h('div', { class: 'ts-stage' }, wrap, h('div', { class: 'ts-transport' }, play, steer, time, clock, quality, back), info, recentAnchor);
+        UI.stageHint = hint;
+        // what Generate made, shown over the view until it is closed (as Forge shows what it made)
+        const resultVideo = h('video', { class: 'ts-result-video', controls: true, loop: true, playsinline: true });
+        const resultName = h('span', { class: 'ts-result-name', dir: 'auto' });
+        const resultOk = h('span', { class: 'ts-result-ok', t: 'Made:' });
+        const resultFolder = button('Open the videos folder', async () => { await E.api('open-folder', { exports: true }); });
+        const resultBack = button('Back to the 3D view', () => hideResult(), { class: 'ts-btn ts-primary' });
+        const resultView = h('div', { class: 'ts-result-view' }, resultVideo,
+            h('div', { class: 'ts-result-bar' }, resultOk, resultName, resultFolder, resultBack));
+        wrap.append(resultView);
+        UI.result = { view: resultView, video: resultVideo, name: resultName };
         UI.canvas = canvas; UI.timeSlider = time; UI.clock = clock; UI.info = info; UI.playButton = play; UI.view = wrap; UI.steerButton = steer; UI.joystick = joystick;
         // the stage is built once (its canvas holds the frames): its words are put again when the language changes
         UI.stageWords = [[back, 'Back to the keys', 'Leave looking around and see what the camera keys show'],
                          [quality, null, 'How sharp the view is drawn while working (recording always draws at full size)'],
                          [steer, null, 'Steer the trail: while the chain plays (or Deforum draws it), the arrows or W A S D, the joystick or DeforumationQT turn it and make it climb; the camera follows'],
                          [joystick, null, 'Drag to steer the trail'],
+                         [resultOk, 'Made:', null], [resultFolder, 'Open the videos folder', null], [resultBack, 'Back to the 3D view', null],
                          ...[...quality.options].map((option, i) => [option, ['View: fast', 'View: good', 'View: sharp'][i], null])];
         if (!E.renderer || E.renderer.canvas !== canvas) {
             try { E.renderer = window.StrataGL.create(canvas); } catch (e) { setTimeout(() => say(String(e.message || e), 'error'), 0); }
@@ -220,6 +357,22 @@
         held.clear();
         if (kept) say((why ? why + ' ' : '') + T('The trail was steered from frame {0} to {1}.', kept[0], kept[1] + 1), 'ok');
         else if (why) say(why, 'info');
+    }
+
+    /* over the view, while nothing stands in it (or while something is dragged over it): where to drop a video */
+    function stageHint() {
+        const hint = UI.stageHint;
+        if (!hint) return;
+        const over = UI.view && UI.view.classList.contains('ts-view-over');
+        const empty = !E.doc || !E.doc.chains.some(c => c.make && c.frames && c.visible !== false);
+        hint.classList.toggle('ts-on', over || (empty && !E.live && !E.loading));
+        // (a video in a chain that is not cut (its cut was stopped): Generate cuts it first)
+        const waiting = E.doc && E.doc.chains.some(c => c.source && !c.make);
+        const working = UI.busyWork && !over;
+        hint.children[1].textContent = T(over ? 'Drop it: it goes into a chain' : working ? 'Working… what is made stands here when it is ready'
+            : waiting ? 'The video is in: press "Generate Time Strata"' : 'Drop a video of a figure here to begin');
+        hint.children[2].textContent = over || working ? '' : T(waiting ? 'or drop another video for a new chain' : 'or click to choose');
+        UI.view.classList.toggle('ts-view-empty', hint.classList.contains('ts-on') && !over);
     }
 
     /* the stage shows whether it steers and whether Deforum is drawing into it */
@@ -324,7 +477,8 @@
 
     /* ---- the panel ---- */
 
-    const TABS = [['chains', 'Chains'], ['generate', 'Generate'], ['world', 'World'], ['camera', 'Camera'], ['knife', 'Knife'], ['record', 'Record']];
+    // (the tab that draws with Deforum is called so: "Generate" is the one main button at the panel's foot)
+    const TABS = [['chains', 'Chains'], ['generate', 'Deforum'], ['world', 'World'], ['camera', 'Camera'], ['knife', 'Knife'], ['record', 'Record']];
 
     function renderPanel() {
         if (!UI.root) return;
@@ -343,10 +497,13 @@
         const tabs = h('div', { class: 'ts-tabs' }, ...TABS.map(([id, label]) =>
             h('button', { type: 'button', class: 'ts-tab' + (UI.tab === id ? ' ts-on' : ''), t: label, on: { click: () => { UI.tab = id; renderPanel(); } } })));
         const body = h('div', { class: 'ts-panel-body' });
+        // the main button's progress (the cut of a video dropped, and Generate), kept while the panel is drawn again
+        UI.mainBox = progressBox('main'); UI.mainBox.dataset.place = 'main';
         ({ chains: chainsPanel, generate: generatePanel, world: worldPanel, camera: cameraPanel, knife: knifePanel, record: recordPanel })[UI.tab](body);
-        panel.append(tabs, body);
+        panel.append(tabs, body, mainDock());
         body.scrollTop = kept;
         fit();
+        stageHint();
     }
     UI.render = renderPanel;
 
@@ -354,6 +511,8 @@
 
     function chainsPanel(body) {
         const doc = E.doc;
+        // a project with no chain gets one at once: there is always a chain ready for a video
+        if (!doc.chains.length) UI.current = E.addChain().id;
         if (!UI.current || !E.chain(UI.current)) UI.current = doc.chains.length ? doc.chains[0].id : null;
         put(body, h('div', { class: 'ts-chips' },
             ...doc.chains.map(c => h('button', { type: 'button', class: 'ts-chip' + (c.id === UI.current ? ' ts-on' : ''),
@@ -364,36 +523,26 @@
 
         put(body, row(field('Name', text(c, 'name', () => renderPanel()))));
 
-        // the source and the cut
-        const files = h('input', { type: 'file', class: 'ts-file', multiple: true, accept: 'video/*,image/*,.zip' });
-        const chosen = () => UI.files && UI.files.length
-            ? note('Chosen: {0}', UI.files.length === 1 ? `${UI.files[0].name} (${fmt(UI.files[0].size / 1048576, 1)} MB)` : T('{0} files', UI.files.length)) : null;
-        const chosenBox = h('div', {}, chosen());
-        files.addEventListener('change', () => { UI.files = files.files; chosenBox.replaceChildren(...[chosen()].filter(Boolean)); });
-        // a video or pictures dragged onto the source field from a folder are taken too
-        const dropZone = h('div', { class: 'ts-drop', t: 'or drag a video here' });
-        const dropping = on => dropZone.classList.toggle('ts-drop-on', on);
-        const fromFolder = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
-        for (const el of [dropZone, files]) {
-            el.addEventListener('dragover', e => { if (!fromFolder(e)) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; dropping(true); });
-            el.addEventListener('dragleave', () => dropping(false));
-            el.addEventListener('drop', e => {
-                if (!fromFolder(e) || !e.dataTransfer.files.length) return;
-                e.preventDefault(); e.stopPropagation(); dropping(false);
-                UI.files = e.dataTransfer.files;
-                chosenBox.replaceChildren(...[chosen()].filter(Boolean));
-            });
-        }
-        const progress = progressBox('cut:' + c.id);
-        progress.dataset.place = 'cut:' + c.id;
+        // the source: a box that shows it (and takes a file dropped on it or dragged from the Recent bar), uploaded at once
+        const source = c.source;
+        const sourceName = source ? (source.kind === 'pictures' ? T('{0} pictures', source.count || '') : String(source.path).split('/').pop()) : '';
+        const sourceBox = mediaBox({
+            accept: 'video/*,image/*,.zip', multiple: true, tall: !c.make, icon: '🎬',
+            empty: 'Drop a video of a figure here',
+            current: source ? { kind: source.kind === 'video' ? 'video' : source.kind === 'pictures' && source.first ? 'image' : 'files',
+                                url: source.kind === 'video' ? E.fileUrl(source.path) : source.first ? E.fileUrl(source.path + '/' + source.first) : '',
+                                name: sourceName } : null,
+            onFiles: (files, share) => takeVideo(c, files, share),
+        });
+        const progress = mainProgress();
         const cut = c.cut;
         const sharpness = upscaleChoices();
         const allModels = E.options && E.options.models || [];
         const models = allModels.filter(m => m.kind !== 'video').map(m => [m.name, m.name + (m.heavy ? T(' (too big for this card: very slow)') : m.ready ? '' : T(' (downloads first)'))]);
         const videoModels = allModels.filter(m => m.kind === 'video' && m.ready).map(m => [m.name, m.name === 'rvm' ? T('RVM (best)') : T('RVM (fast)')]);
-        put(body, section('Source and cut', !c.make,
+        put(body, sourceBox);
+        put(body, section('Source and cut', true,
             note('A video of one figure, or its frames as pictures (PNG with transparency is used as it is). The figure is cut out, cleaned so that hundreds of frames stack without fog, and held in the middle on one ground line.'),
-            row(field('Video or pictures', h('div', {}, files, dropZone, chosenBox))),
             row(field('From second', number(cut, 'start', { min: 0 })), field('To second', number(cut, 'end', { min: 0, empty: null, placeholder: T('end') })),
                 field('Frames a second', number(cut, 'fps', { min: 1, max: 120, empty: null, placeholder: T('all') }), 'How many frames of each second are taken (empty: every frame). Fewer frames: a shorter chain, faster passing.'),
                 field('At most', number(cut, 'max_frames', { min: 2, max: 2000, step: 1 })),
@@ -419,16 +568,9 @@
                                           await run(progress, p => E.sharpen(c.id, choice, p));
                                           say(T('Sharper: {0} frames of {1}×{2}', c.frames, c.width, c.height), 'ok'); renderPanel();
                                       })) : null,
-            row(button(c.make ? 'Cut out again' : 'Cut out and make the chain', async () => {
-                    if (!UI.files || !UI.files.length) {
-                        if (!c.source) throw new Error('Choose a video or pictures first');
-                        await run(progress, p => E.cutChain(c.id, false, p));
-                    } else await run(progress, (p, signal) => E.makeChain(c.id, UI.files, p, signal));
-                    UI.files = null; say(T('The chain is ready: {0} frames', c.frames), 'ok'); renderPanel();
-                }, { class: 'ts-btn ts-primary' }),
-                c.make ? button('Place again', async () => { await run(progress, p => E.cutChain(c.id, true, p)); say(T('Placed again'), 'ok'); renderPanel(); },
-                                { tt: 'Change how the frames are held and their size, without cutting them out again' }) : null),
-            progress));
+            c.source ? row(button('Cut out again', async () => { await cutOut(c); }, { tt: 'After changing the settings above: the figure is cut out of every frame again' }),
+                           c.make ? button('Place again', async () => { await run(progress, p => E.cutChain(c.id, true, p)); say(T('Placed again'), 'ok'); renderPanel(); },
+                                           { tt: 'Change how the frames are held and their size, without cutting them out again' }) : null) : null));
 
         // some of the video's own picture kept around the figure in every frame (as in a 4D street of whole frames)
         const around = cut.surround_shape || 'figure';
@@ -448,6 +590,7 @@
             const method = c.method || {};
             const how = T({ model: 'a model', rvm: 'a model', key: 'a flat colour', keymodel: 'a flat colour and a model', alpha: 'its own transparency' }[method.matte] || '-') + (method.model ? ` (${method.model})` : '');
             put(body, note('{0} frames, {1}x{2}, {3} a second. Background: {4}.', c.frames, c.width, c.height, fmt(c.fps, 1), how),
+                        c.source_frames > c.frames ? h('div', { class: 'ts-warn' }, T('The video has {0} frames and only the first {1} were taken: raise "At most" above and press "Cut out again" to take all of it.', c.source_frames, c.frames)) : null,
                         method.fallback ? h('div', { class: 'ts-warn' }, T('Not enough graphics memory for the best model: {0}. Close what else uses the graphics card and cut it out again for the best cut.', method.fallback)) : null,
                         // (frames with no figure are not cut wrongly, and drawing them again cannot help: nothing is there)
                         figureless ? note(c.generated ? '{0} frames have no figure, as the motion has none there (a cut between shots, a flash): {1}'
@@ -524,7 +667,15 @@
                                     field('Hold on the last frame', check(TM, 'hold'), 'When the present reaches the end of the chain it stays on the last frame')) : null,
             TM.mode !== 'all' && c.frames ? (used > c.frames - (TM.start || 0)
                 ? h('div', { class: 'ts-warn' }, T('The shot uses {0} frames but the chain has {1}: the present runs out at {2} s.', used, c.frames - (TM.start || 0), fmt((c.frames - (TM.start || 0)) / rate, 1)))
-                : note('The shot uses {0} of the chain\'s {1} frames.', used, c.frames)) : null));
+                : note('The shot uses {0} of the chain\'s {1} frames.', used, c.frames)) : null,
+            // (the shot's length is set in the Record tab; this makes it as long as the chain plays, keys stretched)
+            TM.mode !== 'all' && c.make && Math.abs(used - (c.frames - (TM.start || 0))) > 1
+                ? row(button(T('Play the whole chain: a shot of {0} s', fmt(E.chainSeconds(c), 1)), () => {
+                    const seconds = E.setShotLength(E.chainSeconds(c));
+                    if (seconds) say(T('The shot is now {0} s: all {1} frames of the chain play', fmt(seconds, 1), c.frames - (TM.start || 0)), 'ok');
+                    renderPanel();
+                }, { id: 'ts_whole_chain', tt: 'Sets the shot\'s length (Record tab) to the time the present takes through the whole chain; the camera\'s keys are stretched with it' }))
+                : null));
     }
 
     /* -- steering: how the trail is steered by hand, and DeforumationQT -- */
@@ -582,17 +733,155 @@
         return out;
     }
 
-    /* a job's progress shown under its buttons, with the frame it is on */
+    /* the shot from its start, playing: what was just made is seen at once */
+    function playFromStart() {
+        if (!E.doc || E.live) return;
+        E.time = 0; E.playing = true; UI.lastTick = performance.now(); UI.needsDraw = true;
+        if (UI.playButton) UI.playButton.textContent = '❚❚';
+    }
+
+    /* ---- the main action ----
+     * A video dropped (or chosen) is uploaded and cut out at once: that is what one comes here for. "Generate Time
+     * Strata", at the panel's foot on every tab, makes the video: it cuts out what is not cut yet (or waits for the
+     * cut under way) and records the shot with the Record tab's settings; what it made is shown over the view. */
+
+    const mainProgress = () => UI.mainBox;
+
+    function mainDock() {
+        const c = UI.tab === 'chains' && E.doc ? E.chain(UI.current) : null;
+        const go = goButton('ts_generate', 'Generate Time Strata', generateAll,
+                            'Cuts out what is not cut yet and records the shot into a video file (its size, music and the rest: the Record tab)');
+        const more = c && c.source ? h('div', { class: 'ts-dock-row' },
+            button('🗑 Remove the video', () => removeVideo(c), { class: 'ts-btn ts-danger', id: 'ts_remove_video', tt: 'Takes this chain\'s video and its cut frames out; the chain stays, ready for another video' }),
+            button('🔄 Another video', () => anotherVideo(c), { id: 'ts_another_video', tt: 'Choose another video for this chain: it is cut out at once' })) : null;
+        return h('div', { class: 'ts-go-dock ts-main-dock' }, go, more, UI.mainBox);
+    }
+
+    /* a chain's video from files: uploaded and cut out at once */
+    async function takeVideo(c, files, share) {
+        if (UI.busyWork) throw new Error('Something is already being made; wait for it');
+        hideResult();
+        const job = run(mainProgress(), async (p, signal) => {
+            await E.setSource(c.id, files, s => {
+                if (share) share(s);
+                p({ status: 'running', stage: `uploading ${Math.round(s * 100)}%`, progress: s * 0.05 });
+            }, signal);
+            renderPanel();                 // (the box shows the new video while it is cut)
+            return E.cutChain(c.id, false, p);
+        });
+        UI.cutting = job;
+        try { await job; } finally { UI.cutting = null; }
+        cutDone(c, E.fitShot(), 'press "Generate Time Strata" to make the video');
+        renderPanel();
+        playFromStart();
+    }
+
+    /* what a finished cut says: its frames, the shot made as long as the video, and a video longer than "At most"
+     * (taken only in part) */
+    function cutDone(c, fitted, next) {
+        const parts = [T('The chain is ready: {0} frames', c.frames)];
+        if (fitted) parts.push(T('the shot is now {0} s, the whole video', fmt(fitted, 1)));
+        if (c.source_frames > c.frames) {
+            parts.push(T('only the first {0} of the video\'s {1} frames were taken: raise "At most" in "Source and cut" and press "Cut out again" to take all of it', c.frames, c.source_frames));
+            say(parts.join(' · '), 'warn');
+            return;
+        }
+        if (next) parts.push(T(next));
+        say(parts.join(' · '), 'ok');
+    }
+
+    /* the chain's video cut out again (after its settings changed) */
+    async function cutOut(c) {
+        if (!c.source) throw new Error('Drop a video (or pictures) into the box first');
+        hideResult();
+        const job = run(mainProgress(), p => E.cutChain(c.id, false, p));
+        UI.cutting = job;
+        try { await job; } finally { UI.cutting = null; }
+        cutDone(c, E.fitShot(true));
+        renderPanel();
+        playFromStart();
+    }
+
+    async function generateAll() {
+        if (!E.doc) return;
+        if (UI.cutting) {
+            say(T('The cut is still running: the video is made as soon as it is done'));
+            await UI.cutting.catch(() => null);
+        }
+        if (UI.busyWork) throw new Error('Something is already being made; wait for it');
+        const shown = E.doc.chains.filter(c => c.visible !== false);
+        const uncut = shown.filter(c => c.source && !c.make);
+        if (!uncut.length && !shown.some(c => c.make && c.frames)) throw new Error('Drop a video into the box first');
+        const result = await run(mainProgress(), async p => {
+            for (const c of uncut) await E.cutChain(c.id, false, p);
+            if (uncut.length) E.fitShot(true);          // (a video just cut is recorded whole)
+            for (let i = 0; E.loading && i < 900; i++) {
+                p({ status: 'running', stage: 'loading the frames', progress: 0 });
+                await new Promise(r => setTimeout(r, 200));
+            }
+            E.playing = false;
+            if (UI.playButton) UI.playButton.textContent = '▶';
+            return E.record(r => p({ status: 'running', stage: T('Frame {0} of {1}', r.frame, r.total) + ` · ${fmt(r.seconds, 0)} s`, progress: r.frame / r.total }));
+        });
+        say(T('Saved: {0} ({1} frames, {2} s)', result.name, result.frames, result.seconds), 'ok');
+        renderPanel();
+        showResult(result);
+        // (Forge's Recent bar, when it is here, looks for it: it can be dragged on from there)
+        const recent = document.querySelector('#ws_recent_time_strata .ws-r-btn');
+        if (recent) setTimeout(() => recent.click(), 1500);
+    }
+
+    async function removeVideo(c) {
+        if (UI.busyWork) throw new Error('Something is already being made; wait for it');
+        const source = c.source;
+        const name = source ? (source.kind === 'pictures' ? T('{0} pictures', source.count || '') : String(source.path).split('/').pop()) : c.name;
+        if (c.make && !confirm(T('Take "{0}" out of this chain? Its cut frames are moved into the project\'s _deleted folder.', name))) return;
+        hideResult();
+        await E.clearSource(c.id);
+        say(T('The video was taken out: drop another one into the box'), 'ok');
+        renderPanel();
+    }
+
+    function anotherVideo(c) {
+        const input = h('input', { type: 'file', accept: 'video/*,image/*,.zip', multiple: true, style: 'display:none' });
+        input.addEventListener('change', guarded(async () => { const files = [...input.files]; input.remove(); if (files.length) await takeVideo(c, files); }));
+        input.addEventListener('cancel', () => input.remove());
+        document.body.append(input);
+        input.click();
+    }
+
+    /* what Generate made, over the view (until "Back to the 3D view", or the next job) */
+    function showResult(result) {
+        if (!UI.result || !result || !result.url) return;
+        UI.result.video.src = result.url;
+        UI.result.name.textContent = result.name || '';
+        UI.result.view.classList.add('ts-on');
+        UI.result.video.play().catch(() => null);
+    }
+    function hideResult() {
+        if (!UI.result || !UI.result.view.classList.contains('ts-on')) return;
+        UI.result.view.classList.remove('ts-on');
+        UI.result.video.pause();
+    }
+
+    /* a job's progress shown under its buttons, with the frame it is on; while it works the tabs' main buttons show
+     * that they wait (a second press would only be refused) */
     async function run(box, work) {
         if (UI.busyWork) throw new Error('Something is already being made; wait for it');
         const label = h('div', { class: 'ts-progress-text' }), bar = h('div', { class: 'ts-bar-fill' }), picture = h('img', { class: 'ts-progress-img' });
         // (the job's own Cancel lives in its progress box, so it is there however the panel is drawn again; it also
         // stops an upload still under way, which has no job yet)
         const stopper = new AbortController();
-        const cancel = button('Cancel', async () => { stopper.abort(); if (UI.busy) await E.api('job/cancel', { id: UI.busy }); }, { tt: 'Stop this job' });
+        const cancel = button('Cancel', async () => {
+            stopper.abort();
+            if (E.recording) E.recording.cancel = true;
+            if (UI.busy) await E.api('job/cancel', { id: UI.busy });
+        }, { tt: 'Stop this job' });
+        hideResult();
         box.innerHTML = ''; box.append(h('div', { class: 'ts-bar-track' }, bar), h('div', { class: 'ts-row' }, label, cancel), picture);
         UI.jobView = { place: box.dataset.place, box };
         UI.busyWork = true;
+        UI.root.classList.add('ts-working'); stageHint();
         try {
             return await work(job => {
                 if (job.id) UI.busy = job.id;
@@ -600,7 +889,7 @@
                 if (job.progress != null) bar.style.width = (job.progress * 100).toFixed(1) + '%';
                 if (job.preview) picture.src = job.preview;
             }, stopper.signal);
-        } finally { UI.busyWork = false; UI.busy = null; UI.jobView = null; }
+        } finally { UI.busyWork = false; UI.busy = null; UI.jobView = null; UI.root.classList.remove('ts-working'); stageHint(); }
     }
 
     /* an editable list of keys: one row each, a field per column */
@@ -692,13 +981,23 @@
         if (info.deforum === false) put(body, h('div', { class: 'ts-warn' }, T('Deforum is not installed in this Forge.')));
 
         // the motion: a chain made before, or a video given here
-        const video = h('input', { type: 'file', class: 'ts-file', accept: 'video/*,image/*,.zip', multiple: true });
-        video.addEventListener('change', () => { UI.motionFiles = video.files.length ? video.files : null; });
+        // (kept in the page until Generate: it becomes a motion chain first, then is drawn)
+        if (UI.motionFiles && !UI.motionUrl) UI.motionUrl = URL.createObjectURL(UI.motionFiles[0]);
+        const video = mediaBox({
+            accept: 'video/*,image/*,.zip', multiple: true, icon: '💃', empty: 'Drop a video of a moving figure here',
+            current: UI.motionFiles ? { kind: /^video\//.test(UI.motionFiles[0].type) ? 'video' : /^image\//.test(UI.motionFiles[0].type) ? 'image' : 'files',
+                                        url: UI.motionUrl, name: UI.motionFiles.length > 1 ? T('{0} files', UI.motionFiles.length) : UI.motionFiles[0].name } : null,
+            onFiles: async files => {
+                if (UI.motionUrl) URL.revokeObjectURL(UI.motionUrl);
+                UI.motionFiles = files; UI.motionUrl = null; renderPanel();
+            },
+            onClear: () => { if (UI.motionUrl) URL.revokeObjectURL(UI.motionUrl); UI.motionFiles = null; UI.motionUrl = null; renderPanel(); },
+        });
         put(body, section('The motion', true,
             motions.length ? row(field('Motion', select(G, 'source', motions.map(c => [c.id, `${c.name} (${c.frames})`]), () => renderPanel())),
                                  field('Draw into', select(G, 'target', [[null, T('a new chain')], ...drawn.map(c => [c.id, c.name])]))) : null,
-            row(field(motions.length ? 'Or a new motion from a video' : 'A moving figure (a video)', video,
-                      'A video of a moving figure: it is cut out into a motion chain first (as in the Chains tab), then drawn')),
+            boxField(motions.length ? 'Or a new motion from a video' : 'A moving figure (a video)', video,
+                     'A video of a moving figure: it is cut out into a motion chain first (as in the Chains tab), then drawn'),
             !motions.length ? note('Give a video of a moving figure (one person, the whole body): it becomes the motion.') : null));
 
         put(body, field('Who is drawn', (() => {
@@ -824,7 +1123,7 @@
                 redrawProgress));
         }
 
-        put(body, row(button('Generate with Deforum', async () => {
+        put(body, h('div', { class: 'ts-deforum-go' }, button('Generate with Deforum', async () => {
                 if (!(O.prompt || '').trim() && !O.scenes.some(s => (s.text || '').trim())) throw new Error('Say who is drawn first');
                 const files = UI.motionFiles;
                 if (!files && !from) throw new Error('Choose a video of a moving figure first');
@@ -837,31 +1136,37 @@
                         await E.makeChain(motion.id, files, p);
                         source = G.source = motion.id;
                         G.target = null;
-                        UI.motionFiles = null;
+                        if (UI.motionUrl) URL.revokeObjectURL(UI.motionUrl);
+                        UI.motionFiles = null; UI.motionUrl = null;
                     }
                     return E.generate(source, O, G.target, p);
                 });
                 G.target = c.id;
+                E.fitShot(true);
                 say(T('The drawn chain is ready: {0} frames', c.frames), 'ok'); renderPanel();
-            }, { class: 'ts-btn ts-primary' })),
-            progress);
+            }, { class: 'ts-btn ts-primary ts-wide', id: 'ts_generate_deforum', tt: 'Deforum draws a new figure over the motion, frame by frame' }),
+            progress));
     }
 
     /* -- world -- */
 
     function worldPanel(body) {
         const W = E.doc.world;
-        const pano = h('input', { type: 'file', class: 'ts-file', accept: 'image/*,video/*' });
-        pano.addEventListener('change', guarded(async () => {
-            if (!pano.files.length) return;
-            say(T('Uploading…'));
-            const up = await E.upload(pano.files[0]);
-            W.kind = 'panorama'; W.panorama = up.path; E.touch(); await E.loadWorld(); say(T('The world is in place'), 'ok'); renderPanel();
-        }));
+        // a 360 picture or video: shown in its box, dropped or dragged from the Recent bar, uploaded at once
+        const pano = mediaBox({
+            accept: 'image/*,video/*', icon: '🌍', empty: 'Drop a 360 picture or video here',
+            current: W.kind === 'panorama' && W.panorama ? { kind: E.isVideo(W.panorama) ? 'video' : 'image', url: E.fileUrl(W.panorama), name: W.panorama.split('/').pop() } : null,
+            onFiles: async (files, share) => {
+                const up = await E.upload(files[0], null, share);
+                W.kind = 'panorama'; W.panorama = up.path; E.touch(); await E.loadWorld(); say(T('The world is in place'), 'ok'); renderPanel();
+            },
+            onClear: () => { W.panorama = null; W.kind = 'sky'; E.touch(); E.loadWorld(); renderPanel(); },
+        });
         put(body,
             row(field('World', select(W, 'kind', [['sky', 'A sky and a ground'], ['panorama', 'A 360 panorama']], () => { E.loadWorld(); renderPanel(); }))),
-            W.kind === 'panorama' ? row(field('Panorama from the computer', pano, 'A 360 picture, or a 360 video: the world then changes while the shot plays')) : null,
-            W.kind === 'panorama' && W.panorama ? note('Now: {0}', W.panorama.split('/').pop()) : null,
+            // (the box is there under a sky too: a 360 dropped on it makes the world of it)
+            pano,
+            W.kind === 'panorama' ? note('A 360 picture, or a 360 video: the world then changes while the shot plays') : null,
             W.kind === 'panorama' && E.isVideo(W.panorama) ? row(
                 field('The video plays', select(W, 'video_play', [['shot', 'Once over the whole shot'], ['own', 'At its own speed, again and again']], () => { E.touch(); UI.needsDraw = true; renderPanel(); }),
                       'Over the whole shot: its first frame at the shot\'s start and its last at the end, so it changes together with the figures'),
@@ -921,6 +1226,8 @@
                 note('Ready-made moves (they replace the follow keys):'),
                 h('div', { class: 'ts-chips' }, ...[['front', 'In front'], ['side', 'From the side'], ['behind', 'From behind'], ['close', 'Close up'], ['orbit', 'Around it'], ['reveal', 'Reveal the trail']]
                     .map(([id, label]) => button(label, () => { E.applyFollowPreset(id); renderPanel(); }))),
+                !hasPresent && c && !cam.follow_keys.some(k => k.along != null)
+                    ? note('Every frame of this chain stands there: the camera begins on its first figure and draws back round the whole sculpture over the shot. "Along the chain" holds it on one place instead.') : null,
                 note('Drag on the picture to turn around the figure, the wheel brings it closer, Shift or the right button looks around freely; "A key here" keeps it. Or set it here, at this moment:'),
                 row(followSlider('yaw', 'Around it (°)', -180, 360, 1, '0: in front of its face, 90: at its side, 180: behind it'),
                     followSlider('elevation', 'Height (°)', -30, 85, 1, 'How far above the figure\'s own horizon the camera looks from')),
@@ -982,12 +1289,14 @@
 
     function recordPanel(body) {
         const R = E.doc.record;
-        const music = h('input', { type: 'file', class: 'ts-file', accept: 'audio/*,video/*' });
-        music.addEventListener('change', guarded(async () => {
-            if (!music.files.length) return;
-            const up = await E.upload(music.files[0]); E.doc.music = up.path; E.touch(); say(T('The music is in place'), 'ok'); renderPanel();
-        }));
-        const progress = h('div', { class: 'ts-progress' });
+        const music = mediaBox({
+            accept: 'audio/*,video/*', icon: '🎵', empty: "Drop music here (a sound or a video's sound)",
+            current: E.doc.music ? { kind: 'audio', url: E.fileUrl(E.doc.music), name: E.doc.music.split('/').pop() } : null,
+            onFiles: async (files, share) => {
+                const up = await E.upload(files[0], null, share); E.doc.music = up.path; E.touch(); say(T('The music is in place'), 'ok'); renderPanel();
+            },
+            onClear: () => { E.doc.music = null; E.touch(); renderPanel(); },
+        });
         put(body,
             row(field('Size', select(R, 'size', [['1080x1920', '1080×1920 (upright, reels)'], ['1920x1080', '1920×1080 (wide)'], ['1080x1080', '1080×1080 (square)'], ['720x1280', '720×1280 (upright, quick)'], ['1280x720', '1280×720 (wide, quick)']],
                     () => { const [w, hh] = R.size.split('x').map(Number); E.doc.shot.width = w; E.doc.shot.height = hh; E.touch(); fit(); })),
@@ -996,25 +1305,10 @@
                 field('Quality', select(R, 'quality', [[14, 'Very high'], [17, 'High'], [21, 'Good'], [25, 'Small file']])),
                 field('Drawn larger', select(R, 'supersample', [[1, 'No'], [2, 'Twice (smoother edges, slower)']]))),
             row(field('Name', text(R, 'name', null, E.project))),
-            row(field('Music', music), E.doc.music ? h('span', { class: 'ts-note' }, E.doc.music.split('/').pop(), ' ',
-                h('button', { type: 'button', class: 'ts-x', tt: 'No music', on: { click: () => { E.doc.music = null; E.touch(); renderPanel(); } } }, '×')) : null,
-                E.doc.music ? field('Music from second', number(R, 'music_start', { min: 0 })) : null),
-            row(button('Record', async () => {
-                    const label = h('div', { class: 'ts-progress-text' }), bar = h('div', { class: 'ts-bar-fill' });
-                    progress.innerHTML = ''; progress.append(h('div', { class: 'ts-bar-track' }, bar), label);
-                    E.playing = false; UI.playButton.textContent = '▶';
-                    const result = await E.record(p => {
-                        bar.style.width = (p.frame / p.total * 100).toFixed(1) + '%';
-                        label.textContent = T('Frame {0} of {1}', p.frame, p.total) + ` · ${fmt(p.seconds, 0)} s` + (p.jpeg ? ' · JPEG' : '');
-                    });
-                    progress.innerHTML = '';
-                    progress.append(h('div', { class: 'ts-ok' }, T('Saved: {0} ({1} frames, {2} s)', result.name, result.frames, result.seconds)),
-                                    h('video', { class: 'ts-result', src: result.url, controls: true, loop: true }));
-                    say(T('Saved: {0} ({1} frames, {2} s)', result.name, result.frames, result.seconds), 'ok');
-                }, { class: 'ts-btn ts-primary' }),
-                button('Stop', () => { if (E.recording) E.recording.cancel = true; }),
-                button('Open the videos folder', async () => { await E.api('open-folder', { exports: true }); })),
-            progress);
+            boxField('Music', music),
+            E.doc.music ? row(field('Music from second', number(R, 'music_start', { min: 0 }))) : null,
+            note('"Generate Time Strata" below records the shot with these settings (it cuts out first what is not cut yet).'),
+            row(button('Open the videos folder', async () => { await E.api('open-folder', { exports: true }); })));
     }
 
     /* ---- drawing ---- */
@@ -1151,6 +1445,7 @@
         UI.started = true;
         E.on(what => {
             if (what === 'project') { renderPanel(); UI.fillProjects && UI.fillProjects(); }
+            if (what === 'project' || what === 'frames' || what === 'changed' || what === 'loading') stageHint();
             if (what === 'saved') { const s = UI.root.querySelector('.ts-saved'); if (s) { s.textContent = T('Saved'); setTimeout(() => { s.textContent = ''; }, 1500); } }
             if (what === 'steer' || what === 'live') { stageState(); if (UI.tab === 'chains' && !UI.busyWork) renderPanel(); UI.mapStale = true; }
             if (what === 'dqt') {
