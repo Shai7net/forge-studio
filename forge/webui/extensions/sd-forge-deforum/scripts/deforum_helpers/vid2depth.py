@@ -203,6 +203,9 @@ def load_anime_model():
     from launch import is_installed, run_pip
     libs = ["onnx", "onnxruntime-gpu", "huggingface_hub"]
     for lib in libs:
+        # any onnxruntime will do (RTX 50 cards get the CPU one: installing the GPU one over it would break both)
+        if lib == "onnxruntime-gpu" and (is_installed("onnxruntime") or is_installed("onnxruntime-gpu")):
+            continue
         if not is_installed(lib):
             run_pip(f"install {lib}", lib)
     

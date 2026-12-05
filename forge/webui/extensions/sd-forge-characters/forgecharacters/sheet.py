@@ -25,6 +25,20 @@ REFERENCE_LINE = ("The layout and every pose come only from the first reference 
                   "in it becomes this character, the full-body views, every small head in the rows of heads and the "
                   "large close-up. The character's look comes from the second reference picture: the same face, hair, "
                   "skin tone, build, clothes and accessories. ")
+# several pictures of the character (2026-12-04): the second is the whole person, the rest are closer views of the face
+REFERENCES_LINE = ("The layout and every pose come only from the first reference picture, the pose sheet: each skeleton "
+                   "in it becomes this character, the full-body views, every small head in the rows of heads and the "
+                   "large close-up. Reference pictures 2 to {n} are photographs of this one person: picture 2 shows the "
+                   "whole person (build, clothes and accessories), pictures 3 to {n} show the same face closer. Keep "
+                   "exactly that face in every view: the same bone structure, eyes, nose, mouth, wrinkles, beard, "
+                   "hairline and skin, the same age. ")
+# with "keep the head turns" (the default): measured on his LoRA folder (ArcFace likeness to his own frames, 0.92 for
+# his frames themselves; seed 424242): one picture 0.60 on front faces / 0.80 best, with 2 turned heads; four pictures
+# and no turn line 0.70 / 0.89 but the rows of heads all turned to the front (his folder has hardly a calm side view);
+# four pictures with this line 0.62 / 0.88 and the template's turns back (5). A stronger line ("never a pose... from
+# behind") turned the close-up round to his back and fell to 0.58 / 0.70.
+TURNS_LINE = ("Each small head keeps the angle of its skeleton in the pose sheet (some in profile, some in "
+              "three-quarter view): the photographs set the face, not the angle. ")
 DEFAULT_STYLE = "Premium stylized 3D animation, polished cinematic rendering"
 DEFAULT_AVOID = ("different faces, inconsistent clothing, extra limbs, distorted anatomy, skeleton overlays, text, "
                  "cropped body")
@@ -32,9 +46,9 @@ KEYS = ("name", "summary", "appearance", "style", "avoid")
 # A reference picture and no words: the picture is the character, look and style alike
 FROM_REFERENCE = {
     "name": "", "summary": "The character from the reference picture.",
-    "appearance": "the character shown in the second reference picture, with exactly that face, hair, skin tone, "
-                  "body, clothes and accessories.",
-    "style": "The same look and rendering style as the second reference picture",
+    "appearance": "the character shown in the reference pictures after the pose sheet, with exactly that face, hair, "
+                  "skin tone, body, clothes and accessories.",
+    "style": "The same look and rendering style as the reference pictures after the pose sheet",
     "avoid": DEFAULT_AVOID}
 
 
@@ -59,8 +73,14 @@ def _esc(text):
     return json.dumps(str(text))[1:-1]
 
 
-def compose(character, reference=False, text=None):
-    """The sheet prompt: the template text with the character's appearance, style and things to avoid in it."""
+def compose(character, reference=False, text=None, keep_turns=True):
+    """The sheet prompt: the template text with the character's appearance, style and things to avoid in it.
+    `reference`: False, True (one picture of the character) or the number of pictures of it; `keep_turns`: with
+    several pictures, the heads keep the pose sheet's angles (else the face comes first and the heads turn front)."""
+    line = ""
+    if reference:
+        n = 1 if reference is True else int(reference)
+        line = REFERENCE_LINE if n <= 1 else REFERENCES_LINE.replace("{n}", str(n + 1)) + (TURNS_LINE if keep_turns else "")
     style = (character.get("style") or DEFAULT_STYLE).strip().rstrip(".")
     appearance = (character.get("appearance") or "").strip()
     if appearance and appearance[-1] not in ".!?":
@@ -68,7 +88,7 @@ def compose(character, reference=False, text=None):
     avoid = character.get("avoid") or DEFAULT_AVOID
     out = text if (text or "").strip() else DEFAULT_TEXT
     for key, value in (("{appearance}", appearance), ("{style}", style), ("{avoid}", avoid),
-                       ("{reference}", REFERENCE_LINE if reference else "")):
+                       ("{reference}", line)):
         out = out.replace(key, _esc(value))
     return out
 
@@ -128,15 +148,16 @@ def flux3_glue():
 
 
 def draw(prompt, template, reference, seed, steps=16):
-    """One sheet (a PIL picture) by FLUX 3 Klein: the template, and the reference picture when there is one, are
-    its references; the size follows the template's shape."""
+    """One sheet (a PIL picture) by FLUX 3 Klein: the template, and the picture(s) of the character when there are
+    any (a path, or a list of paths), are its references; the size follows the template's shape."""
     from PIL import Image
     from modules import processing, shared
     glue = flux3_glue()
     if glue is None:
         raise RuntimeError("Select FLUX 3 Klein at the top of the page: it draws the character sheets.")
     refs = []
-    for path in [template] + ([reference] if reference else []):
+    pictures = reference if isinstance(reference, (list, tuple)) else ([reference] if reference else [])
+    for path in [template] + list(pictures):
         with Image.open(path) as im:
             refs.append(im.convert("RGB"))
     w, h = fit16(*refs[0].size)

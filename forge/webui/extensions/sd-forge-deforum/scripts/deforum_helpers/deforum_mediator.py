@@ -2,7 +2,11 @@ import asyncio
 import websockets
 import pickle
 import time
-import win32pipe, win32file, pywintypes
+try:  # Windows: DeforumationQT's mediator listens on a named pipe
+    import win32pipe, win32file, pywintypes
+except ImportError:  # Linux/macOS: the same messages over its websocket (runme_linux_websockets.sh)
+    win32pipe = win32file = pywintypes = None
+MEDIATOR_WS = "ws://127.0.0.1:8765"
 import ast
 from . import deforumation_switch
 
@@ -102,6 +106,10 @@ def mediator_send_steps(steps):
 
 
 async def sendAsync(value):
+    if win32file is None:
+        async with websockets.connect(MEDIATOR_WS, max_size=None) as websocket:
+            await websocket.send(pickle.dumps(value))
+            return pickle.loads(await websocket.recv())[0]
     bufSize = 64 * 1024
     handle = win32file.CreateFile('\\\\.\\pipe\\Deforum', win32file.GENERIC_READ | win32file.GENERIC_WRITE, 0, None,win32file.OPEN_EXISTING, 0, None)
     res = win32pipe.SetNamedPipeHandleState(handle, win32pipe.PIPE_READMODE_MESSAGE, None, None)

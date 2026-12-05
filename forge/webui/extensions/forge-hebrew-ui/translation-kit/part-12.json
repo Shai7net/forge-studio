@@ -16,6 +16,22 @@
   "Return the complete file as valid JSON with the same structure and nothing before or after it."
  ],
  "texts": {
+  "Hires. fix for an object: its picture is enlarged and then drawn again at the new size. A denoising of about 0.35 keeps what it is and sharpens it.": "Hires. fix for an object: its picture is enlarged and then drawn again at the new size. A denoising of about 0.35 keeps what it is and sharpens it.",
+  "Somebody running (their eyes)": "Somebody running (their eyes)",
+  "On a bicycle": "On a bicycle",
+  "Head tilt (°)": "Head tilt (°)",
+  "Eyes shut": "Eyes shut",
+  "Through somebody's eyes: 0 open, 1 shut. Between two keys the lids glide.": "Through somebody's eyes: 0 open, 1 shut. Between two keys the lids glide.",
+  "A blow from behind": "A blow from behind",
+  "The head is thrown forward as the camera gets here": "The head is thrown forward as the camera gets here",
+  "Blink here": "Blink here",
+  "A quick blink as the camera gets here": "A quick blink as the camera gets here",
+  "Gets to this world by": "Gets to this world by",
+  "A portal, or a fade": "A portal, or a fade",
+  "A blink": "A blink",
+  "A blink: the eyes shut on one place and open on another": "A blink: the eyes shut on one place and open on another",
+  "Carried from here on as": "Carried from here on as",
+  "As before": "As before",
   "When the camera gets here": "When the camera gets here",
   "Objects are never hidden by the world": "Objects are never hidden by the world",
   "They are drawn over the panorama even where its surface is nearer than they are: people far down a street, where the depth of the panorama ends sooner than the street seems to": "They are drawn over the panorama even where its surface is nearer than they are: people far down a street, where the depth of the panorama ends sooner than the street seems to",
@@ -314,15 +330,6 @@
   "A world is a picture pushed out by its depth: near its surfaces (the ground too) what a camera sees is stretched. Look for a place where this says \"as pictured\" or \"a little stretched\"": "A world is a picture pushed out by its depth: near its surfaces (the ground too) what a camera sees is stretched. Look for a place where this says \"as pictured\" or \"a little stretched\"",
   "Its head looks where the route looks": "Its head looks where the route looks",
   "In the second camera's shots its head (and a little of its chest) turns to what the film saw through its eyes": "In the second camera's shots its head (and a little of its chest) turns to what the film saw through its eyes",
-  "Its own body is seen through its eyes": "Its own body is seen through its eyes",
-  "Looking down through its eyes you see its hands, legs and feet walking (its head is not drawn: the camera is in it). Off: it is not drawn at all while the film looks through its eyes": "Looking down through its eyes you see its hands, legs and feet walking (its head is not drawn: the camera is in it). Off: it is not drawn at all while the film looks through its eyes",
-  "Cuts from the dialogue": "Cuts from the dialogue",
-  "Shot and reverse shot: when another speaks, through its eyes; when it speaks, the second camera on it.": "Shot and reverse shot: when another speaks, through its eyes; when it speaks, the second camera on it.",
-  "Shot and reverse shot: whoever speaks is seen, the second camera on its face. (With a figure whose eyes the route is, the others are seen through its eyes.)": "Shot and reverse shot: whoever speaks is seen, the second camera on its face. (With a figure whose eyes the route is, the others are seen through its eyes.)",
-  "When it speaks": "When it speaks",
-  "Over the shoulder of whom it speaks to": "Over the shoulder of whom it speaks to",
-  "When another speaks": "When another speaks",
-  "Through its eyes (the main camera)": "Through its eyes (the main camera)",
-  "The face of whoever speaks": "The face of whoever speaks"
+  "Its own body is seen through its eyes": "Its own body is seen through its eyes"
  }
 }

@@ -55,11 +55,11 @@ the same window.
 
 ## Requirements
 
-- Windows 10 or 11, 64-bit
+- Windows 10 or 11, 64-bit - or **Linux** x86-64 (new, see [On Linux](#on-linux))
 - An NVIDIA graphics card with **8 GB** of video memory or more (RTX 20xx or newer recommended) and a driver from
-  560 on (it ships CUDA 12.6 support)
+  560 on (it ships CUDA 12.6 support). **RTX 50 cards** (Blackwell): see [RTX 50 cards](#rtx-50-cards)
 - 16 GB of system memory at least, 32 GB or more recommended for video
-- About 15 GB of disk for Forge Studio itself, plus the models you choose (from 0.6 GB to about 92 GB)
+- About 15 GB of disk for Forge Studio itself, plus the models you choose (from 1 GB to about 98 GB)
 - An internet connection during setup
 
 Nothing else: the installer brings its own Python, git and package manager into the Forge Studio folder and changes
@@ -86,7 +86,8 @@ The first start takes a few minutes (Forge prepares itself); later starts take a
 1. Checks Windows, the NVIDIA card and driver, the free disk space and the folder path.
 2. Brings [uv](https://github.com/astral-sh/uv), Python 3.10.11 and (only if missing) git into `system\`.
 3. Creates Forge's Python environment with the exact package versions Forge Studio was built with
-   (`installer\requirements-lock.txt`: PyTorch 2.6 with CUDA 12.6, xformers, ~240 packages).
+   (`installer\requirements-lock.txt`: PyTorch 2.6 with CUDA 12.6, xformers, ~240 packages; on an RTX 50 card
+   PyTorch 2.9.1 with CUDA 12.8, see [RTX 50 cards](#rtx-50-cards)).
 4. Asks which parts to install (`installer\parts.json`). Always: txt2img, img2img, Extras, PNG Info and what they
    use. Checked by default: Video Studio, Characters + Storyboard, Simulation 360, Deforum, Infinite Zoom, Time
    Strata, Forge Studio Editor, HakuImg, 3D Openpose, Live Portrait. Optional: Replacer, Segment Anything, ReActor,
@@ -106,10 +107,10 @@ Everything is logged to `installer\install.log`.
 
 | Choice | Size | What you get |
 |---|---|---|
-| Minimal | ~0.6 GB | The LCM LoRAs for SD 1.5 and SDXL and the 360° panorama LoRA (always downloaded). Bring your own checkpoints |
-| **Recommended** | ~21 GB | Minimal + SD 1.5 (DreamShaper 8 and its inpainting model), AnimateDiff (AnimateLCM, v3), ControlNet essentials (fp16) + QR Monster + IP-Adapter, upscalers, the prompt writer |
+| Minimal | ~1 GB | The LCM LoRAs for SD 1.5 and SDXL and the 360° panorama LoRA (always downloaded). Bring your own checkpoints |
+| **Recommended** | ~19 GB | Minimal + SD 1.5 (CyberRealistic), AnimateDiff (AnimateLCM, v3), ControlNet essentials (fp16) + QR Monster + IP-Adapter, upscalers, the prompt writer |
 | Video | ~50 GB | Recommended + Wan 2.2 image-to-video and character replacement |
-| Everything | ~92 GB | All of the above + SDXL (Juggernaut XL), more AnimateDiff and ControlNet (SDXL Union), FIBO 2.0, FLUX 3 |
+| Everything | ~98 GB | All of the above + SDXL (Juggernaut XL), more AnimateDiff and ControlNet (SDXL Union), FIBO 2.0, FLUX 3 |
 | Group by group | | Pick any of the 15 groups in `installer\models.json` |
 
 More later at any time with **`download-models.bat`**. Downloads resume where they stopped and are checked against
@@ -142,6 +143,40 @@ install.bat -Yes -Parts video,characters,studio -Models video
 `-Yes` accepts every default and never waits for input; the exit code is 0 on success. AI coding agents: see
 [AGENTS.md](AGENTS.md) for the full procedure and how to verify the result.
 
+### On Linux
+
+New and still young: tested on Ubuntu 24.04 (also inside WSL on Windows). The same installer steps, the same
+packages and the same tabs; Pinokio uses it by itself on Linux.
+
+```bash
+sudo apt install git curl build-essential      # a C/C++ compiler: the face tool (insightface) is built from source
+git clone https://github.com/Shai7net/forge-studio ~/ForgeStudio && cd ~/ForgeStudio
+./install.sh                                    # or: ./install.sh --yes --models recommended
+./forge-studio.sh                               # starts it and opens its window (Chrome/Chromium app mode)
+```
+
+`./download-models.sh` and `./update.sh` do what the `.bat` files do; every option is the same in Linux spelling
+(`--yes`, `--models`, `--parts`, `--hf-token`, `--choose-parts`, see `./install.sh --help`). Also useful, not needed:
+`sudo apt install aria2` (faster model downloads that resume), `ffmpeg` (else a static build is brought into
+`system/`), `libvulkan1` (the prompt writer on the GPU; else on the CPU), `portaudio19-dev` (DeforumationQT's
+microphone). Without an NVIDIA card it still starts on the CPU, for trying the interface (a 512×512 picture takes
+minutes). Windows-only for now: Simulation 360's built-in Windows voices (use Kokoro there) and the in-app updater.
+
+### RTX 50 cards
+
+The RTX 50 series (Blackwell) needs newer builds than the ones Forge Studio is made with. The installer recognises
+these cards (Windows and Linux) and sets them up differently, by itself:
+
+- **PyTorch 2.9.1 with CUDA 12.8** instead of 2.6 with CUDA 12.6, and **no xformers** (its wheels have no kernels
+  for these cards); Forge then uses PyTorch's own attention. Everything else in the environment stays the same, and
+  an update keeps it that way.
+- **FaceFusion** (sharp lips in Dialogue, face swap) gets its own Python 3.12 with ONNX Runtime 1.32 for CUDA 13,
+  the first ONNX Runtime with kernels for these cards.
+- The **ONNX helpers inside Forge** (face detection, DWPose, background cut, ReActor) run on the processor: no ONNX
+  Runtime for Forge's Python 3.10 has kernels for these cards yet. They work, only slower.
+- Driver **580 or newer** (570 is enough for Forge itself; FaceFusion's CUDA 13 needs 580).
+- LivePortrait's animal mode builds its XPose part with the **CUDA Toolkit 12.8** (12.6 does not know these cards).
+
 ## Using it
 
 **Forge Studio.bat** (or the desktop shortcut) starts the server and opens Forge Studio in an Edge app window
@@ -152,7 +187,7 @@ Studio. To open the window again while it runs, start the shortcut again. The ad
 
 | Model family | Works in |
 |---|---|
-| **SD 1.5** (DreamShaper 8...) | txt2img, img2img, **AnimateDiff**, **Deforum**, Infinite Zoom, Time Strata, Simulation 360, most ControlNets |
+| **SD 1.5** (CyberRealistic...) | txt2img, img2img, **AnimateDiff**, **Deforum**, Infinite Zoom, Time Strata, Simulation 360, most ControlNets |
 | **SDXL** (Juggernaut XL...) | txt2img, img2img, **Deforum**, ControlNet Union |
 | **FLUX 3 Image Klein** | txt2img, img2img (editing with the picture as a reference), FLUX 3 LoRAs |
 | **FIBO 2.0** (Dev, Edit Turbo) | txt2img and img2img: generation and editing by instruction with up to four references |
@@ -410,7 +445,7 @@ files of Forge's PyTorch. The others are not installed automatically in this ver
 | [ACE-Step 1.5](https://github.com/ace-step/ACE-Step) | `ACE-Step-1.5` (with `.venv`) | Music in Forge Studio |
 | [Whisper](https://github.com/openai/whisper) (auto-subtitle) | `auto-subtitle-main` (with `venv`) | Captions in Forge Studio |
 | [Hunyuan3D-2](https://github.com/Tencent/Hunyuan3D-2) (e.g. through Pinokio) | | 3D objects in Simulation 360, the 🧊 3D model of a character |
-| [CUDA Toolkit 12.6](https://developer.nvidia.com/cuda-12-6-0-download-archive) | installed in Windows | LivePortrait's animal mode (XPose is built at the next start); people work without it |
+| [CUDA Toolkit 12.6](https://developer.nvidia.com/cuda-12-6-0-download-archive) | installed in Windows | LivePortrait's animal mode (XPose is built at the next start); people work without it. RTX 50 cards: [CUDA Toolkit 12.8](https://developer.nvidia.com/cuda-12-8-0-download-archive) |
 
 Each tab says when a tool is missing and what it would add.
 
@@ -446,7 +481,11 @@ is left as it is.
 ## Troubleshooting
 
 - **The installer stops**: read `installer\install.log`; run `install.bat` again, it continues where it can.
-- **"CUDA" or "no GPU" errors**: update the NVIDIA driver (560 or newer).
+- **"CUDA" or "no GPU" errors**: update the NVIDIA driver (560 or newer; 580 or newer for RTX 50 cards).
+- **"no kernel image is available for execution on the device"** on an RTX 50 card: the installer did not recognise
+  the card. Run `set FORGE_STUDIO_RTX50=1` and then `update.bat` in the same window (Linux:
+  `FORGE_STUDIO_RTX50=1 ./update.sh`), and please open an issue with the output of
+  `nvidia-smi --query-gpu=name,compute_cap --format=csv` so the installer learns the card.
 - **Out of memory**: lower the size, use the int8 models, close other programs using the GPU; for cards under 8 GB
   add `--medvram` to `forge\webui\webui-user.bat`.
 - **A tab is missing**: Extensions tab → make sure it is ticked → *Apply and restart UI*.

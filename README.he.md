@@ -94,10 +94,13 @@
 
 ## דרישות
 
-- ‏Windows 10 או 11 (64 ביט)
-- כרטיס NVIDIA עם **8GB** זיכרון מסך ומעלה (מומלץ RTX 20xx ומעלה), ודרייבר 560 ומעלה
+- ‏Windows 10 או 11 (64 ביט), או **Linux** ‏x86-64 (חדש, ראו [בלינוקס](#בלינוקס))
+- כרטיס NVIDIA עם **8GB** זיכרון מסך ומעלה (מומלץ RTX 20xx ומעלה), ודרייבר 560 ומעלה. **כרטיסי RTX 50**
+  ‏(Blackwell) צריכים דרייבר 580 ומעלה, וההתקנה מזהה אותם לבד: ‏PyTorch 2.9.1 עם CUDA 12.8 בלי xformers; ל-FaceFusion
+  סביבה משלו עם ONNX Runtime ל-CUDA 13; כלי ה-ONNX שבתוך Forge (זיהוי פנים, DWPose, חיתוך רקע, ReActor) רצים על
+  המעבד; ומצב החיות של LivePortrait צריך CUDA Toolkit 12.8
 - ‏16GB זיכרון מחשב לפחות (32GB ומעלה מומלץ לווידאו)
-- כ-15GB בדיסק לפורג' סטודיו עצמה, ועוד המודלים שבוחרים (מ-0.6GB ועד כ-92GB)
+- כ-15GB בדיסק לפורג' סטודיו עצמה, ועוד המודלים שבוחרים (מ-1GB ועד כ-98GB)
 - חיבור לאינטרנט בזמן ההתקנה
 
 לא צריך שום דבר אחר: המתקין מביא Python, ‏git ומנהל חבילות לתוך התיקייה של פורג' סטודיו, ולא משנה כלום במחשב.
@@ -135,10 +138,10 @@
 
 | בחירה | גודל | מה מקבלים |
 |---|---|---|
-| מינימום | ‏0.6GB | ה-LoRA של LCM ל-SD 1.5 ול-SDXL וה-LoRA של הפנורמה 360° (יורדים תמיד). את ה-checkpoints מביאים לבד |
-| **מומלץ** | ‏21GB | מינימום + SD 1.5 (DreamShaper 8 ומודל ה-inpainting שלו), ‏AnimateDiff ‏(AnimateLCM, v3), ‏ControlNet בסיסי + QR Monster + IP-Adapter, מגדילים וכותב הפרומפטים |
+| מינימום | ‏1GB | ה-LoRA של LCM ל-SD 1.5 ול-SDXL וה-LoRA של הפנורמה 360° (יורדים תמיד). את ה-checkpoints מביאים לבד |
+| **מומלץ** | ‏19GB | מינימום + SD 1.5 (CyberRealistic), ‏AnimateDiff ‏(AnimateLCM, v3), ‏ControlNet בסיסי + QR Monster + IP-Adapter, מגדילים וכותב הפרומפטים |
 | וידאו | ‏50GB | מומלץ + וידאו ב-Wan 2.2 והחלפת דמות |
-| הכל | ‏92GB | כל הנ"ל + SDXL ‏(Juggernaut XL), עוד AnimateDiff ו-ControlNet (כולל SDXL Union), ‏FIBO 2.0 ו-FLUX 3 |
+| הכל | ‏98GB | כל הנ"ל + SDXL ‏(Juggernaut XL), עוד AnimateDiff ו-ControlNet (כולל SDXL Union), ‏FIBO 2.0 ו-FLUX 3 |
 | קבוצה-קבוצה | | בוחרים מתוך 15 קבוצות |
 
 עוד מודלים בכל זמן עם **`download-models.bat`**. הורדה שנקטעה ממשיכה מאיפה שעצרה, וכל קובץ נבדק מול ה-sha256 שלו.
@@ -160,6 +163,22 @@ install.bat -Yes -Parts all -Models recommended
 ```
 
 סוכן AI (Claude Code, Codex וכו') יכול להתקין לבד לפי [AGENTS.md](AGENTS.md).
+
+### בלינוקס
+
+חדש ועוד צעיר: נבדק על Ubuntu 24.04 (גם בתוך WSL ב-Windows). אותם שלבים, אותן חבילות ואותן לשוניות; Pinokio
+משתמש בזה לבד בלינוקס.
+
+```bash
+sudo apt install git curl build-essential
+git clone https://github.com/Shai7net/forge-studio ~/ForgeStudio && cd ~/ForgeStudio
+./install.sh
+./forge-studio.sh
+```
+
+‏`./download-models.sh` ו-`./update.sh` עושים מה שקובצי ה-`.bat` עושים, עם אותן אפשרויות בכתיב של לינוקס (`--yes`,
+`--models`, `--parts`, `--hf-token`). מומלץ גם: `sudo apt install aria2 ffmpeg libvulkan1`. הפרטים המלאים ב-README
+באנגלית.
 
 ## שימוש
 

@@ -154,8 +154,11 @@ def main(operation):
                UV_PYTHON_INSTALL_DIR=str(root/'system/python'), PIP_CACHE_DIR=str(root/'system/pip-cache'))
     git = str(root / 'system/git/cmd/git.exe') if (root / 'system/git/cmd/git.exe').is_file() else shutil.which('git')
     def setup():
-        run(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(root/'installer/install.ps1'),
-             '-Yes', '-Models', 'none', '-NoShortcut'], env=env)
+        if os.name == 'nt':
+            run(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(root/'installer/install.ps1'),
+                 '-Yes', '-Models', 'none', '-NoShortcut'], env=env)
+        else:
+            run(['bash', str(root/'installer/install.sh'), '--yes', '--models', 'none', '--no-shortcut'], env=env)
     try:
         report('downloading', 'Downloading the approved release')
         request = urllib.request.Request(f'https://api.github.com/repos/{REPOSITORY}/zipball/{config["tag"]}', headers={'User-Agent':'Forge-Studio-Updater'})
@@ -183,8 +186,13 @@ def main(operation):
         report('installing', 'Closing Forge to install the update')
         time.sleep(2)
         for pid in config['pids']:
-            subprocess.run(['taskkill', '/PID', str(int(pid)), '/T', '/F'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            if os.name == 'nt':
+                subprocess.run(['taskkill', '/PID', str(int(pid)), '/T', '/F'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            else:
+                import signal
+                try: os.kill(int(pid), signal.SIGKILL)
+                except OSError: pass
         stopped = True
         for attempt in range(30):
             try:
@@ -216,9 +224,17 @@ def main(operation):
         action.wait(300)
         server.shutdown(); server.server_close()
         if restart[0] and (state['stage'] == 'complete' or state.get('rolled_back')):
-            import ctypes
-            result = ctypes.windll.shell32.ShellExecuteW(None, 'open', str(root/'Forge Studio.bat'), None, str(root), 0)
-            if result <= 32: report('error', 'The update is installed; start Forge Studio.bat manually.', active=False)
+            if os.name == 'nt':
+                import ctypes
+                result = ctypes.windll.shell32.ShellExecuteW(None, 'open', str(root/'Forge Studio.bat'), None, str(root), 0)
+                if result <= 32: report('error', 'The update is installed; start Forge Studio.bat manually.', active=False)
+            else:  # Linux: forge-studio.sh in the background, its output in installer/forge-studio.log
+                try:
+                    with open(root/'installer/forge-studio.log', 'ab') as log:
+                        subprocess.Popen(['bash', str(root/'forge-studio.sh')], cwd=str(root), stdout=log, stderr=log,
+                                         stdin=subprocess.DEVNULL, start_new_session=True)
+                except OSError:
+                    report('error', 'The update is installed; start forge-studio.sh manually.', active=False)
 
 
 if __name__ == '__main__':

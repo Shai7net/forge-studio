@@ -65,7 +65,7 @@ def digest(path):
 
 def find_aria2():
     """aria2c on PATH, or the one Forge Studio's installer keeps in <Forge Studio>/system/aria2."""
-    own = Path(WEBUI_DIR).resolve().parent.parent / "system" / "aria2" / "aria2c.exe"
+    own = Path(WEBUI_DIR).resolve().parent.parent / "system" / "aria2" / ("aria2c.exe" if os.name == "nt" else "aria2c")
     return shutil.which("aria2c") or (str(own) if own.is_file() else None)
 
 

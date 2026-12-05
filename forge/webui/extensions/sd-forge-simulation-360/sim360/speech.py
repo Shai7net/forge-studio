@@ -86,7 +86,7 @@ def kokoro_home():
     Kokoro is a small speech model whose English sounds like a person; it runs on the processor."""
     from modules import paths, shared
     wanted = str(shared.opts.data.get("sim360_kokoro_dir") or "").strip() or os.path.join(paths.models_path, "sim360-kokoro")
-    python = os.path.join(wanted, "env", "Scripts", "python.exe")
+    python = os.path.join(wanted, "env", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
     if not os.path.isfile(python):
         python = os.path.join(wanted, "env", "bin", "python")
     model, sounds = os.path.join(wanted, "kokoro-v1.0.onnx"), os.path.join(wanted, "voices-v1.0.bin")

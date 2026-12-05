@@ -16,6 +16,21 @@
   "Return the complete file as valid JSON with the same structure and nothing before or after it."
  ],
  "texts": {
+  "Generate and listen to the speech preview first": "Generate and listen to the speech preview first",
+  "Select a range inside one shot for lip sync": "Select a range inside one shot for lip sync",
+  "Lip sync in the selected range": "Lip sync in the selected range",
+  "Piper has fixed delivery; pitch, tone and speed remain adjustable.": "Piper has fixed delivery; pitch, tone and speed remain adjustable.",
+  "Source processing": "Source processing",
+  "Tracking (fast)": "Tracking (fast)",
+  "Every frame (slow, steady)": "Every frame (slow, steady)",
+  "Lip sync intensity": "Lip sync intensity",
+  "Video model": "Video model",
+  "Image + Audio to Video": "Image + Audio to Video",
+  "Talking picture": "Talking picture",
+  "Driving audio": "Driving audio",
+  "LTX synchronized sound": "LTX synchronized sound",
+  "Set up LTX engine": "Set up LTX engine",
+  "Generate sound together with the video. This takes priority over automatic MMAudio.": "Generate sound together with the video. This takes priority over automatic MMAudio.",
   "Choose Wan or LTX. Model selection loads efficient defaults automatically. Character replacement and Phantom use their dedicated Wan models. Ingredients draws one first frame of all the pictures with an installed FLUX 3 Klein (the image checkpoint stays as chosen), then the chosen video model animates it; without FLUX 3 it uses Phantom.": "Choose Wan or LTX. Model selection loads efficient defaults automatically. Character replacement and Phantom use their dedicated Wan models. Ingredients draws one first frame of all the pictures with an installed FLUX 3 Klein (the image checkpoint stays as chosen), then the chosen video model animates it; without FLUX 3 it uses Phantom.",
   "Wan: Forge draws the first frame with the image checkpoint, then Wan animates it. LTX: generates video and optional synchronized sound directly from the video prompt.": "Wan: Forge draws the first frame with the image checkpoint, then Wan animates it. LTX: generates video and optional synchronized sound directly from the video prompt.",
   "LTX: animate a picture to your audio. Speech and singing drive the video. Choose an LTX model above, add the picture and recording, then describe the scene. Length controls how much audio is used; the original audio is preserved in the result.": "LTX: animate a picture to your audio. Speech and singing drive the video. Choose an LTX model above, add the picture and recording, then describe the scene. Length controls how much audio is used; the original audio is preserved in the result.",
@@ -325,10 +340,6 @@
   "Part 2: from picture 2 to picture 3": "Part 2: from picture 2 to picture 3",
   "Part 3: from picture 3 to picture 4": "Part 3: from picture 3 to picture 4",
   "Part 4: from picture 4 to picture 5": "Part 4: from picture 4 to picture 5",
-  "Part 5: from picture 5 to picture 6": "Part 5: from picture 5 to picture 6",
-  "3 pictures: 2 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description.": "3 pictures: 2 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description.",
-  "4 pictures: 3 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description.": "4 pictures: 3 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description.",
-  "5 pictures: 4 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description.": "5 pictures: 4 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description.",
-  "6 pictures: 5 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description.": "6 pictures: 5 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description."
+  "Part 5: from picture 5 to picture 6": "Part 5: from picture 5 to picture 6"
  }
 }

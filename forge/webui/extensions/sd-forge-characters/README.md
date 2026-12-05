@@ -62,6 +62,17 @@ also its own work; a "shot" is simply a folder you work in.
 - **🎞 Chosen results to the editor timeline, in order**: the chosen take of every shot under the folder, in the
   board's order, goes to Forge Studio's timeline.
 
+**📸 More pictures of the character** (under the reference): one picture gives a likeness; several give the person.
+Add a few pictures, or give a folder (a LoRA's training pictures, the frames of a video), and the best are picked by
+the face (`forgecharacters/refs.py`, insightface buffalo_l on the card for a few seconds): the folder's own person
+only (ArcFace), large and sharp, **a calm mouth** (106 landmarks: a closed mouth measures 0.25-0.3 height over
+width, a shout 0.85 - a shout among the references made the sheet shout), spread over the ways the head turns, never
+two frames of one moment. FLUX 3 gets the pose template, the best whole picture (clothes, build) and head-and-
+shoulders crops of the others (1-4 in all), with a prompt naming which picture is which. A folder of 296 frames is
+looked through in about a minute. The pictures are kept with the saved character (`reference-2.png` ...).
+Several folders can be given, one per line (or split by `;`): for example a LoRA's frontal training frames plus a
+small folder of calm side views, so the turned heads of the sheet keep the face too.
+
 **Sheet prompt (advanced)**: the text around the character, with `{appearance}`, `{style}`, `{avoid}` and
 `{reference}` filled in. It is the JSON form that worked on Shai's sheets (2026-11-09); change it and save it if you
 like.
@@ -93,6 +104,7 @@ output/characters/<project>/<name>/character.json   the character, the idea, the
                                    sheet.png        the sheet
                                    template.png     the template it was drawn on
                                    reference.png    the reference picture, when one was used
+                                   reference-2.png …  more pictures of the character, when several were used
                                    model.glb        the 3D model, when one was made
                                    model-picture.png  the cut-out front view it was made of
 output/characters/_templates/   templates made default

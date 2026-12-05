@@ -29,7 +29,7 @@ def home():
     from modules import paths, shared
     wanted = str(shared.opts.data.get("sim360_ai4animation_dir") or "").strip() or \
         os.path.join(getattr(paths, "models_path", None) or os.path.join(paths.data_path, "models"), "sim360-ai4animation")
-    needs = (("env", "Scripts", "python.exe"), ("ai4animation", "AI4Animation.py"), ("Demos", "Locomotion", "Biped", "Network.pt"),
+    needs = (("env", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python"))), ("ai4animation", "AI4Animation.py"), ("Demos", "Locomotion", "Biped", "Network.pt"),
              ("Demos", "Locomotion", "Biped", "Program.py"), ("Demos", "_ASSETS_", "Geno", "Model.glb"))
     return os.path.abspath(wanted) if all(os.path.isfile(os.path.join(wanted, *part)) for part in needs) else None
 
@@ -65,7 +65,7 @@ def make_motion(job):
         job.share = 0.1
         environment = {k: v for k, v in os.environ.items() if not k.upper().startswith(("PYTHON", "VIRTUAL_ENV", "HF_", "TORCH_HOME"))}
         helper = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ai4a_motion.py")
-        done = subprocess.run([os.path.join(where, "env", "Scripts", "python.exe"), "-I", "-X", "utf8", helper, where, request, out],
+        done = subprocess.run([os.path.join(where, "env", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python"))), "-I", "-X", "utf8", helper, where, request, out],
                               capture_output=True, env=environment, stdin=subprocess.DEVNULL, timeout=1800,
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         said = (done.stdout + done.stderr).decode("utf8", "replace")
@@ -120,7 +120,7 @@ def read_mocap(job):
     environment = {k: v for k, v in os.environ.items() if not k.upper().startswith(("PYTHON", "VIRTUAL_ENV", "HF_", "TORCH_HOME"))}
     helper = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ai4a_mocap.py")
     try:
-        done = subprocess.run([os.path.join(where, "env", "Scripts", "python.exe"), "-I", "-X", "utf8", helper, where, source, out],
+        done = subprocess.run([os.path.join(where, "env", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python"))), "-I", "-X", "utf8", helper, where, source, out],
                               capture_output=True, env=environment, stdin=subprocess.DEVNULL, timeout=900,
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         said = (done.stdout + done.stderr).decode("utf8", "replace")

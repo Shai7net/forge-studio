@@ -29,10 +29,31 @@ def _results_json(made):
                       ensure_ascii=False)
 
 
-def create(text, reference, template, count, seed, sheet_text_value):
-    """Generator: (character box, status, sheets for the page). The page's main view shows the sheets drawn."""
+def _paths(files):
+    """Paths of gr.File's uploads (temp file objects or plain paths)."""
+    out = []
+    for f in files or []:
+        p = getattr(f, "name", None) or (f.get("name") if isinstance(f, dict) else f)
+        if p and os.path.isfile(p):
+            out.append(p)
+    return out
+
+
+def create(text, reference, template, count, seed, sheet_text_value, more=None, folder="", how_many=4, keep_turns=True):
+    """Generator: (character box, status, sheets for the page). The page's main view shows the sheets drawn.
+    `more` (uploads) and `folder` add pictures of the character: the best `how_many` of them all are picked
+    (refs.py) and all go to FLUX 3, so the face comes out exact rather than alike."""
     keep = gr.update()
     text = (text or "").strip()
+    from . import refs
+    folders = refs.folders_in(folder)
+    for f in folders:
+        if not os.path.isdir(f):
+            yield keep, status("error", f"There is no folder {f}"), keep
+            return
+    candidates = ([reference] if reference else []) + _paths(more) + [p for f in folders for p in refs.pictures_in(f)]
+    if not reference and candidates:
+        reference = candidates[0]
     if not text and not reference:
         yield keep, status("error", "Describe the character (any language), or give a reference picture."), keep
         return
@@ -60,7 +81,6 @@ def create(text, reference, template, count, seed, sheet_text_value):
         yield (text, status("error", "Select FLUX 3 Klein at the top of the page: it draws the character sheets. "
                                      "The character is written above; press Create again after selecting it."), keep)
         return
-    prompt = sheet.compose(character, bool(reference), sheet_text_value)
     count = max(1, min(4, int(count or 1)))
     first = int(seed) if seed is not None and int(seed) >= 0 else random.randint(0, 2 ** 31 - 1)
     shutil.rmtree(WORK_DIR, ignore_errors=True)
@@ -69,10 +89,42 @@ def create(text, reference, template, count, seed, sheet_text_value):
     from modules.call_queue import queue_lock
     yield text, status("busy", "Waiting for Forge to be free…"), keep
     with queue_lock:
-        for k in range(count):
-            yield keep, status("busy", f"FLUX 3 Klein draws sheet {k + 1} of {count} (about a minute each)…"), keep
+        pictures = [reference] if reference else []
+        note = ""
+        if len(candidates) > 1:
+            # the best pictures of the character, by its face (a few seconds on the card; then it is let go)
+            want = max(1, min(4, int(how_many or 4)))
+            seen = {"n": 0}
+            state = []
+
+            def progress(i, n):
+                seen["n"] = n
+
+            yield keep, status("busy", f"Choosing the best {want} of {len(candidates)} pictures of the character "
+                                       "(the face, how sharp, how turned, a calm mouth)…"), keep
             try:
-                picture = sheet.draw(prompt, template, reference, first + k)
+                pics, chosen = refs.references(candidates, want, progress)
+            finally:
+                refs.release()
+            if not pics:
+                yield keep, status("error", "No face was found in those pictures."), keep
+                return
+            pictures = []
+            for k, pic in enumerate(pics):
+                path = os.path.join(WORK_DIR, f"reference-{k + 1}.png")
+                pic.save(path)
+                pictures.append(path)
+            note = (f" From {len(candidates)} pictures: " +
+                    ", ".join(os.path.basename(c["path"]) for c in chosen) + ".")
+            state.append(note)
+        prompt = sheet.compose(character, len(pictures) if pictures else False, sheet_text_value,
+                               keep_turns=keep_turns is not False)
+        for k in range(count):
+            yield keep, status("busy", f"FLUX 3 Klein draws sheet {k + 1} of {count} with {len(pictures)} "
+                                       f"picture{'s' if len(pictures) != 1 else ''} of the character "
+                                       f"(about a minute or two each).{note}"), keep
+            try:
+                picture = sheet.draw(prompt, template, pictures, first + k)
             except Exception as e:  # noqa: BLE001 - shown in the tab
                 yield keep, status("error", f"Drawing failed: {type(e).__name__}: {e}"), keep
                 return
@@ -80,10 +132,10 @@ def create(text, reference, template, count, seed, sheet_text_value):
             picture.save(path)
             made.append({"path": path, "seed": first + k, "prompt": prompt, "character": character,
                          "idea": idea if sheet.parse_character(idea) is None else "", "template": template,
-                         "reference": reference})
+                         "reference": pictures[0] if pictures else None, "references": pictures[1:]})
             yield keep, keep, _results_json(made)
     yield (keep, status("ok", f"{len(made)} sheet{'s' if len(made) > 1 else ''} drawn: choose one on the right, name "
-                              "it and save it."), _results_json(made))
+                              f"it and save it.{note}"), _results_json(made))
 
 
 # ---------------------------------------------------------------------- library
@@ -214,6 +266,25 @@ def build():
                                                  type="filepath", height=220, elem_id="ch_reference")
                             template = gr.Image(value=sheet.default_template(), type="filepath", height=220,
                                                 label="Pose template (the sheet's layout)", elem_id="ch_template")
+                        with gr.Accordion("📸 More pictures of the character: the face comes out exact", open=False,
+                                          elem_id="ch_more_refs"):
+                            gr.Markdown("A few photos or frames of the same character (different angles help). The "
+                                        "best are picked by the face: sharp, large, a calm mouth, spread over the "
+                                        "ways the head turns, other people left out. All of them go to FLUX 3 with the "
+                                        "pose template.", elem_classes=["ch-note"])
+                            more = gr.File(label="Pictures of the character", file_count="multiple",
+                                           file_types=["image"], elem_id="ch_more_files")
+                            folder = gr.Textbox(label="Or folders of pictures, one per line (for example a LoRA's "
+                                                      "training pictures, the frames of a video, a few side views)",
+                                                elem_id="ch_more_folder", lines=2, max_lines=4,
+                                                placeholder=r"C:\...\my character")
+                            how_many = gr.Slider(1, 4, value=4, step=1, label="Pictures of the character to send "
+                                                                              "(more: exact, a little slower)",
+                                                 elem_id="ch_more_count")
+                            keep_turns = gr.Checkbox(value=True, elem_id="ch_keep_turns",
+                                                     label="Keep the pose sheet's head turns (off: the face comes "
+                                                           "first, and the heads turn toward the front when the "
+                                                           "pictures are all frontal)")
                         with gr.Row():
                             template_default = gr.Button("Make this template the default", size="sm")
                             template_builtin = gr.Button("Back to the built-in template", size="sm")
@@ -247,7 +318,8 @@ def build():
             with gr.TabItem("🎬 Storyboard", id="board", elem_id="ch_tab_board"):
                 gr.HTML('<div id="ch_board" class="ch-board"></div>')
 
-        create_btn.click(create, inputs=[character, reference, template, count, seed, sheet_text],
+        create_btn.click(create, inputs=[character, reference, template, count, seed, sheet_text, more, folder, how_many,
+                                         keep_turns],
                          outputs=[character, info, results_json])
         sel_go.click(select_character, inputs=[selected], outputs=[model_view])
         edit_go.click(edit_character, inputs=[selected], outputs=[character, reference, template, info])

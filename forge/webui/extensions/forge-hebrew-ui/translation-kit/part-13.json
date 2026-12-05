@@ -16,6 +16,15 @@
   "Return the complete file as valid JSON with the same structure and nothing before or after it."
  ],
  "texts": {
+  "Looking down through its eyes you see its hands, legs and feet walking (its head is not drawn: the camera is in it). Off: it is not drawn at all while the film looks through its eyes": "Looking down through its eyes you see its hands, legs and feet walking (its head is not drawn: the camera is in it). Off: it is not drawn at all while the film looks through its eyes",
+  "Cuts from the dialogue": "Cuts from the dialogue",
+  "Shot and reverse shot: when another speaks, through its eyes; when it speaks, the second camera on it.": "Shot and reverse shot: when another speaks, through its eyes; when it speaks, the second camera on it.",
+  "Shot and reverse shot: whoever speaks is seen, the second camera on its face. (With a figure whose eyes the route is, the others are seen through its eyes.)": "Shot and reverse shot: whoever speaks is seen, the second camera on its face. (With a figure whose eyes the route is, the others are seen through its eyes.)",
+  "When it speaks": "When it speaks",
+  "Over the shoulder of whom it speaks to": "Over the shoulder of whom it speaks to",
+  "When another speaks": "When another speaks",
+  "Through its eyes (the main camera)": "Through its eyes (the main camera)",
+  "The face of whoever speaks": "The face of whoever speaks",
   "Each cut": "Each cut",
   "Make the cuts from the dialogue": "Make the cuts from the dialogue",
   "The dialogue gives no cuts: it needs lines of figures that speak": "The dialogue gives no cuts: it needs lines of figures that speak",
@@ -355,24 +364,6 @@
   "French": "French",
   "Spanish": "Spanish",
   "Captions from the sound": "Captions from the sound",
-  "Whisper is listening…": "Whisper is listening…",
-  "{0} captions on a caption track. Edit them in FilmCraft; \"Burn captions\" on export writes them into the picture.": "{0} captions on a caption track. Edit them in FilmCraft; \"Burn captions\" on export writes them into the picture.",
-  "What is said (Hebrew is given niqqud by itself)": "What is said (Hebrew is given niqqud by itself)",
-  "Make the narration": "Make the narration",
-  "Making the voice…": "Making the voice…",
-  "On track {0} at the playhead: {1}": "On track {0} at the playhead: {1}",
-  "Music in English words, e.g. calm cinematic piano and soft strings": "Music in English words, e.g. calm cinematic piano and soft strings",
-  "to the end": "to the end",
-  "Make the music": "Make the music",
-  "ACE-Step is composing…": "ACE-Step is composing…",
-  "What is heard (optional, English): footsteps on gravel, wind": "What is heard (optional, English): footsteps on gravel, wind",
-  "Sound for the clip under the playhead": "Sound for the clip under the playhead",
-  "MMAudio is listening to the picture…": "MMAudio is listening to the picture…",
-  "On track {0} under the clip": "On track {0} under the clip",
-  "voices": "voices",
-  "Not installed here: {0}": "Not installed here: {0}",
-  "Each runs on the graphics card in turn, after anything Forge is drawing.": "Each runs on the graphics card in turn, after anything Forge is drawing.",
-  "Loudness of the export": "Loudness of the export",
-  "As mixed": "As mixed"
+  "Whisper is listening…": "Whisper is listening…"
  }
 }

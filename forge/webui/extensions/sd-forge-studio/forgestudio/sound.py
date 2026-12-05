@@ -24,9 +24,9 @@ from . import frames, library, media, paths, projects
 from . import childguard
 
 SD_ROOT = os.path.normpath(os.path.join(paths.WEBUI, "..", ".."))
-WHISPER_PY = os.path.join(SD_ROOT, "auto-subtitle-main", "venv", "Scripts", "python.exe")
+WHISPER_PY = os.path.join(SD_ROOT, "auto-subtitle-main", "venv", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
 ACE_HOME = os.path.join(SD_ROOT, "ACE-Step-1.5")
-ACE_PY = os.path.join(ACE_HOME, ".venv", "Scripts", "python.exe")
+ACE_PY = os.path.join(ACE_HOME, ".venv", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
 HF_CACHE = os.path.join(SD_ROOT, "_cache", "hf")
 HELPERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "helpers")
 CAPTION_LANGUAGES = {"Hebrew": "he", "English": "en", "Arabic": "ar", "Russian": "ru", "Auto": None}

@@ -57,6 +57,9 @@ def load(root, cid):
     for key in ("template", "reference"):
         path = os.path.join(folder, f"{key}.png")
         data[f"{key}_path"] = path if os.path.isfile(path) else None
+    # more pictures of the character (reference-2.png ...), when it was made from several
+    data["references_paths"] = [p for p in (os.path.join(folder, f"reference-{k}.png") for k in range(2, 10))
+                                if os.path.isfile(p)]
     return data
 
 
@@ -89,8 +92,9 @@ def _free_folder(base, name):
     return folder
 
 
-def save(root, project, name, sheet, data, template=None, reference=None):
-    """A new character; returns its id. `sheet`, `template` and `reference` are picture files to copy in."""
+def save(root, project, name, sheet, data, template=None, reference=None, references=None):
+    """A new character; returns its id. `sheet`, `template` and `reference` are picture files to copy in;
+    `references`: more pictures of the character (kept as reference-2.png ...)."""
     project = clean_name(project, DEFAULT_PROJECT)
     base = os.path.join(root, project)
     os.makedirs(base, exist_ok=True)
@@ -100,6 +104,8 @@ def save(root, project, name, sheet, data, template=None, reference=None):
     for key, path in (("template", template), ("reference", reference)):
         if path and os.path.isfile(path):
             _copy_png(path, os.path.join(folder, f"{key}.png"))
+    for k, path in enumerate([p for p in (references or []) if p and os.path.isfile(p)][:8], 2):
+        _copy_png(path, os.path.join(folder, f"reference-{k}.png"))
     now = time.time()
     record = dict(data or {}, name=str(name or "").strip() or os.path.basename(folder), project=project,
                   created=now, updated=now)

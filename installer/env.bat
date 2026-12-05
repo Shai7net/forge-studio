@@ -7,3 +7,6 @@ set "UV_CACHE_DIR=%FS_ROOT%\system\uv-cache"
 set "UV_PYTHON_INSTALL_DIR=%FS_ROOT%\system\python"
 set "PIP_CACHE_DIR=%FS_ROOT%\system\pip-cache"
 if not defined HF_HOME set "HF_HOME=%FS_ROOT%\_cache\hf"
+rem No Triton is installed on Windows, so xformers' Triton kernels are never used; without this xformers warns
+rem "A matching Triton is not available" at every start
+set "XFORMERS_FORCE_DISABLE_TRITON=1"

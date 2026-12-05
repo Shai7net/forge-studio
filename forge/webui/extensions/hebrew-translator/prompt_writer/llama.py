@@ -32,7 +32,7 @@ MODEL_PATTERNS = ("gemma-4-E4B*.gguf",)
 def find_server():
     # Forge Studio's installer puts llama.cpp in <root>/system/llama.cpp (<root> holds forge/webui)
     webui = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-    bundled = os.path.join(webui, "..", "..", "system", "llama.cpp", "llama-server.exe")
+    bundled = os.path.join(webui, "..", "..", "system", "llama.cpp", "llama-server.exe" if os.name == "nt" else "llama-server")
     if os.path.isfile(bundled):
         return os.path.normpath(bundled)
     exe = shutil.which("llama-server")

@@ -7,6 +7,8 @@ on a user's Windows PC. Read the whole file before running anything.
 
 1. Confirm the machine: Windows 10/11 64-bit, an NVIDIA GPU (`nvidia-smi` works), driver 560 or newer, and free
    disk space on the target drive (about 15 GB plus the models: see `installer\models.json` presets).
+   RTX 50 (Blackwell) cards need driver 580 or newer; the installer recognises them by itself and installs PyTorch
+   2.9.1 + CUDA 12.8 without xformers for them (README, "RTX 50 cards"). Do not install other PyTorch versions by hand.
 2. Ask the user which models they want if they did not say: `minimal`, `recommended` (default), `video`, `all`,
    or a comma list of group ids (`python installer\download_models.py --list` shows them with sizes; it needs only
    Python's standard library).
@@ -30,6 +32,11 @@ install.bat -Yes -Models recommended
 - It can take 20-60 minutes (PyTorch alone is ~2.5 GB, models come on top). Run it as a background or long-running
   command and watch `installer\install.log`.
 - It is safe to run again: finished steps are skipped, downloads resume.
+
+On Linux (x86-64; tested on Ubuntu 24.04) the same steps are `./install.sh --yes --models recommended` (options in
+Linux spelling: `--parts`, `--hf-token`, `--no-shortcut`, ... see `./install.sh --help`); it needs `git`, `curl` and
+a C/C++ compiler (`build-essential`), and stops with the exact package to install if one is missing. Start the
+server with `SD_WEBUI_RESTARTING=1 ./forge-studio.sh`; Forge's environment is `forge/webui/venv/bin/python`.
 
 Everything is installed inside the folder: `system\` (uv, Python 3.10.11, MinGit if git was missing, ffmpeg,
 llama.cpp, caches), `forge\webui\venv` (Forge's environment), `DeforumationQT\`. Nothing is installed system-wide;

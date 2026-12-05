@@ -731,7 +731,11 @@ def api_open_folder(path: str = Body(..., embed=True)):
     if not paths.inside(path, _sendable_roots() + [paths.exports_dir()]):
         raise HTTPException(status_code=403, detail="not a Forge Studio folder")
     target = path if os.path.isdir(path) else os.path.dirname(path)
-    os.startfile(target)  # noqa: S606 - opens Explorer on the user's own machine
+    if os.name == "nt":
+        os.startfile(target)  # noqa: S606 - opens Explorer on the user's own machine
+    else:  # Linux: the desktop's file manager
+        import subprocess
+        subprocess.Popen(["xdg-open", target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return {"ok": True}
 
 

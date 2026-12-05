@@ -42,7 +42,7 @@ SOFT_ENDS = 7               # frames over which a talking video leaves the still
 LIPS = ("wav2lip_gan_96", "wav2lip_96", "edtalk_256")
 MUSETALK = "musetalk_v15"
 # what MuseTalk's folder must hold to shape a mouth (its training needs more, and is not done here)
-MUSETALK_NEEDS = (("env", "Scripts", "python.exe"), ("app", "musetalk", "utils", "preprocessing.py"),
+MUSETALK_NEEDS = (("env", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python"))), ("app", "musetalk", "utils", "preprocessing.py"),
                   ("app", "models", "musetalkV15", "unet.pth"), ("app", "models", "musetalkV15", "musetalk.json"),
                   ("app", "models", "sd-vae", "config.json"), ("app", "models", "sd-vae", "diffusion_pytorch_model.bin"),
                   ("app", "models", "whisper", "config.json"), ("app", "models", "whisper", "pytorch_model.bin"),
@@ -417,7 +417,7 @@ def _musetalk(job, video, audio, target, folder):
     environment = {k: v for k, v in os.environ.items()
                    if not re.match(r"(HF_|HUGGINGFACE_|TRANSFORMERS_|DIFFUSERS_|PYTHON|TORCH_HOME|VIRTUAL_ENV)", k, re.I)}
     environment.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HOME=os.path.join(home, "hf"), TORCH_HOME=os.path.join(home, "torch"))
-    command = [os.path.join(home, "env", "Scripts", "python.exe"), "-I", "-u", "-X", "utf8", helper, os.path.join(home, "app"),
+    command = [os.path.join(home, "env", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python"))), "-I", "-u", "-X", "utf8", helper, os.path.join(home, "app"),
                video, audio, target, "--ffmpeg", export.ffmpeg(), "--work", work]
     said = []
     try:

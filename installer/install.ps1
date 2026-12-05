@@ -51,6 +51,14 @@ $Venv = Join-Path $Webui "venv"
 $VenvPy = Join-Path $Venv "Scripts\python.exe"
 $PythonVersion = "3.10.11"
 $LlamaRelease = "b9553"
+# RTX 50 (Blackwell) cards: this PyTorch in place of the lock's 2.6.0+cu126, and no xformers (see "Checking this PC").
+# No onnxruntime-gpu for Python 3.10 has kernels for these cards (checked up to 1.23.2, the last for 3.10; the first
+# with sm_120 kernels are the CUDA 13 builds), so Forge's environment gets the CPU onnxruntime (face detection, pose,
+# background cut run on the processor there) and FaceFusion its own Python 3.12 with a CUDA 13 onnxruntime.
+$NewGpu = $false
+$NewGpuTorch = @{ torch = "2.9.1"; pins = @("torch==2.9.1+cu128", "torchvision==0.24.1+cu128", "torchaudio==2.9.1+cu128"); index = "https://download.pytorch.org/whl/cu128" }
+$NewGpuOnnx = "onnxruntime==1.22.0"
+$NewGpuFaceFusion = @{ python = "3.12"; onnxruntime = "onnxruntime-gpu[cuda,cudnn]==1.32.0" }
 $MinGitUrl = "https://github.com/git-for-windows/git/releases/download/v2.50.1.windows.1/MinGit-2.50.1-64-bit.zip"
 $UvUrl = "https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip"
 $DeforumationQT = @{ url = "https://github.com/Rakile/DeforumationQT.git"; commit = "ad69b619d2" }
@@ -279,11 +287,27 @@ if (-not $ModelsOnly) {
         $gpu = (& nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader,nounits | Select-Object -First 1).Split(",")
         $name = $gpu[0].Trim(); $vram = [int]$gpu[1].Trim(); $driver = $gpu[2].Trim()
         Info "GPU: $name, $([math]::Round($vram / 1024, 1)) GB, driver $driver"
+        # RTX 50 (Blackwell, compute capability 10+/12.0): the locked PyTorch 2.6 + CUDA 12.6 has no kernels for it
+        # ("no kernel image is available for execution on the device"), nor do the xformers wheels. Such cards get
+        # PyTorch 2.9.1 + CUDA 12.8 and PyTorch's own attention (Forge picks it when xformers is absent).
+        $cap = 0
+        try { $c = (& nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>$null | Select-Object -First 1); $cap = [double]::Parse($c.Trim(), [Globalization.CultureInfo]::InvariantCulture) } catch {}
+        if ($cap -ge 10 -or $name -match "RTX\s*50\d\d|RTX PRO \d+ Blackwell") {
+            $script:NewGpu = $true
+            Info "This card needs a newer PyTorch: PyTorch $($NewGpuTorch.torch) + CUDA 12.8 will be installed (PyTorch attention instead of xformers)"
+            Info "ONNX helpers in Forge (face detection, pose, background cut) run on the processor on this card; FaceFusion gets its own CUDA 13 build"
+            if ([double]($driver.Split(".")[0]) -lt 580) { Warn "RTX 50 cards need driver 580 or newer (570 for Forge itself, 580 for FaceFusion's CUDA 13). Update it from nvidia.com (Game Ready or Studio)." }
+        }
         if ($vram -lt 7500) { Warn "Less than 8 GB of video memory: SD 1.5 works; video, FLUX 3 and FIBO may not." }
         if ([double]($driver.Split(".")[0]) -lt 560) {
             Warn "The driver is older than 560: PyTorch with CUDA 12.6 needs 560 or newer. Update it from nvidia.com (Game Ready or Studio)."
             if (-not (Ask "Continue anyway?" $false)) { exit 1 }
         }
+    }
+    # an RTX 50 card the check above did not recognise (or a test of this path): FORGE_STUDIO_RTX50=1
+    if ($env:FORGE_STUDIO_RTX50 -eq "1" -and -not $NewGpu) {
+        $script:NewGpu = $true
+        Info "FORGE_STUDIO_RTX50=1: setting up for an RTX 50 card (PyTorch $($NewGpuTorch.torch) + CUDA 12.8)"
     }
 
     $drive = (Get-Item $Root).PSDrive
@@ -321,16 +345,45 @@ if (-not $ModelsOnly) {
     Run "$System\uv\uv.exe" @("python", "install", $PythonVersion, "--no-bin", "--no-registry") "Installing Python"
 
     # -------------------------------------------------------------------------------------- environment
-    Step "Forge's Python environment (PyTorch 2.6 + CUDA 12.6 and ~240 packages, the exact versions Forge Studio was built with)"
+    if ($NewGpu) { Step "Forge's Python environment (PyTorch $($NewGpuTorch.torch) + CUDA 12.8 for this RTX 50 card, and ~240 packages at the exact versions Forge Studio was built with)" }
+    else { Step "Forge's Python environment (PyTorch 2.6 + CUDA 12.6 and ~240 packages, the exact versions Forge Studio was built with)" }
     if (-not (Test-Path $VenvPy)) {
         Run "$System\uv\uv.exe" @("venv", $Venv, "--python", $PythonVersion, "--seed") "Creating the environment"
     }
     $lock = Join-Path $Installer "requirements-lock.txt"
     $buildPins = Join-Path $Installer "build-constraints.txt"
+    $torchLine = "^(torch|torchvision|torchaudio|xformers|sympy)=="
+    if ($NewGpu) {
+        # the lock without its PyTorch, xformers and sympy (PyTorch 2.9 needs a newer sympy), so an update does not
+        # put PyTorch 2.6 back; the rest of the lock pins everything PyTorch 2.9 pulls in, so nothing else moves.
+        # onnxruntime-gpu becomes the CPU onnxruntime of the same version (see $NewGpuOnnx)
+        $newLock = Join-Path $System "requirements-lock-rtx50.txt"
+        $pins = Join-Path $System "constraints-rtx50.txt"
+        $all = Get-Content -LiteralPath $lock | ForEach-Object { if ($_ -match "^onnxruntime-gpu==") { $NewGpuOnnx } else { $_ } }
+        Set-Content -Encoding ASCII -LiteralPath $newLock -Value ($all | Where-Object { $_ -notmatch $torchLine })
+        Set-Content -Encoding ASCII -LiteralPath $pins -Value ($all | Where-Object { $_ -match "^[A-Za-z0-9_.\-]+==" -and $_ -notmatch $torchLine })
+        $lock = $newLock
+        # both packages are the same 'onnxruntime' folder: the GPU one goes first, or removing it later would take
+        # the CPU one's files with it
+        # (a check that prints nothing: Windows PowerShell stops on a program's error output)
+        $has = "import importlib.metadata as m, sys; sys.exit(0 if any((d.metadata['Name'] or '').lower() == sys.argv[1] for d in m.distributions()) else 1)"
+        & $VenvPy -c $has "onnxruntime-gpu"
+        if ($LASTEXITCODE -eq 0) {
+            Run "$System\uv\uv.exe" @("pip", "uninstall", "--python", $VenvPy, "onnxruntime-gpu") "Removing onnxruntime-gpu (no kernels for RTX 50 in Python 3.10)"
+            & $VenvPy -c $has "onnxruntime"
+            if ($LASTEXITCODE -eq 0) { Run "$System\uv\uv.exe" @("pip", "install", "--python", $VenvPy, "--reinstall", "--no-deps", $NewGpuOnnx) "Restoring onnxruntime" }
+        }
+    }
     # --no-deps: the lock is the complete, working environment, installed exactly as it is. Re-resolving refuses it:
     # A1111/Forge pin protobuf 3.20.3, pillow 9.5 and opencv 4.8, which some packages declare too old although they
     # run with them (pip check lists 7 such declarations).
     Run "$System\uv\uv.exe" @("pip", "install", "--python", $VenvPy, "-r", $lock, "--no-deps", "--index-strategy", "unsafe-best-match", "--build-constraints", $buildPins) "Installing packages"
+    if ($NewGpu) {
+        Run "$System\uv\uv.exe" (@("pip", "install", "--python", $VenvPy) + $NewGpuTorch.pins + @("-c", $pins, "--index-url", $NewGpuTorch.index, "--extra-index-url", "https://pypi.org/simple", "--index-strategy", "unsafe-best-match")) "Installing PyTorch $($NewGpuTorch.torch) + CUDA 12.8"
+        # xformers has no kernels for these cards; Forge uses PyTorch's attention when it is not there
+        & $VenvPy -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('xformers') else 1)"
+        if ($LASTEXITCODE -eq 0) { Run "$System\uv\uv.exe" @("pip", "uninstall", "--python", $VenvPy, "xformers") "Removing xformers (no kernels for RTX 50)" }
+    }
     if (-not ((Test-Path "$System\ffmpeg\ffmpeg.exe") -and (Test-Path "$System\ffmpeg\ffprobe.exe"))) {
         $zip = Join-Path $System "ffmpeg.zip"
         Get-File $FfmpegUrl $zip
@@ -465,13 +518,25 @@ if (-not $ModelsOnly) {
                 Rename-Item $part "facefusion"
             }
             $ffPy = Join-Path $ff "venv\Scripts\python.exe"
+            $ffPython = $PythonVersion; $ffOnnx = $FaceFusion.onnxruntime
+            if ($NewGpu) {
+                # RTX 50: onnxruntime with kernels for these cards needs Python 3.11+; an environment made for an
+                # older card (3.10) is made again
+                $ffPython = $NewGpuFaceFusion.python; $ffOnnx = $NewGpuFaceFusion.onnxruntime
+                $cfg = Join-Path $ff "venv\pyvenv.cfg"
+                if ((Test-Path $cfg) -and -not (Select-String -LiteralPath $cfg -Pattern "^version(_info)?\s*=\s*$([regex]::Escape($ffPython))\." -Quiet)) {
+                    Info "FaceFusion's environment is made again with Python $ffPython (for this RTX 50 card)"
+                    Remove-Item -Recurse -Force (Join-Path $ff "venv")
+                }
+                Run "$System\uv\uv.exe" @("python", "install", $ffPython, "--no-bin", "--no-registry") "Installing Python $ffPython"
+            }
             if (-not (Test-Path $ffPy)) {
-                Run "$System\uv\uv.exe" @("venv", (Join-Path $ff "venv"), "--python", $PythonVersion, "--seed") "FaceFusion environment"
+                Run "$System\uv\uv.exe" @("venv", (Join-Path $ff "venv"), "--python", $ffPython, "--seed") "FaceFusion environment"
             }
             # its requirements, with onnxruntime for NVIDIA cards in place of the CPU one (as FaceFusion's own
             # installer does for "cuda")
             $req = Join-Path $System "facefusion-requirements.txt"
-            $lines = @(Get-Content -LiteralPath (Join-Path $ff "requirements.txt") | Where-Object { $_ -notmatch "^onnxruntime" }) + $FaceFusion.onnxruntime
+            $lines = @(Get-Content -LiteralPath (Join-Path $ff "requirements.txt") | Where-Object { $_ -notmatch "^onnxruntime" }) + $ffOnnx
             Set-Content -Encoding ASCII -LiteralPath $req -Value $lines
             Run "$System\uv\uv.exe" @("pip", "install", "--python", $ffPy, "-r", $req) "FaceFusion packages"
             # CUDA and cuDNN come from Forge's PyTorch (the same CUDA 12 / cuDNN 9 that onnxruntime-gpu 1.22 needs):
@@ -479,7 +544,13 @@ if (-not $ModelsOnly) {
             # PyTorch's folder and systemfmpeg first in PATH whenever this Python starts (once each); both are
             # found from FaceFusion's own place, so the Forge Studio folder can be moved.
             $site = Join-Path $ff "venv\Lib\site-packages"
-            Set-Content -Encoding ASCII -LiteralPath (Join-Path $site "forge-studio-cuda.pth") -Value "import os; r = os.path.normpath(os.path.join(sitedir, '..', '..', '..', '..', '..')); [os.environ.__setitem__('PATH', p + os.pathsep + os.environ.get('PATH', '')) for p in (os.path.join(r, 'system', 'ffmpeg'), os.path.join(r, 'forge', 'webui', 'venv', 'Lib', 'site-packages', 'torch', 'lib')) if os.path.isdir(p) and p.lower() not in os.environ.get('PATH', '').lower().split(os.pathsep)]"
+            if ($NewGpu) {
+                # RTX 50: its CUDA 13 + cuDNN come as packages of its own ([cuda,cudnn]); onnxruntime loads them
+                # first thing (preload_dlls), before anything on PATH, and Forge's CUDA 12 stays out of PATH
+                Set-Content -Encoding ASCII -LiteralPath (Join-Path $site "forge-studio-cuda.pth") -Value "import os; r = os.path.normpath(os.path.join(sitedir, '..', '..', '..', '..', '..')); p = os.path.join(r, 'system', 'ffmpeg'); os.path.isdir(p) and p.lower() not in os.environ.get('PATH', '').lower().split(os.pathsep) and os.environ.__setitem__('PATH', p + os.pathsep + os.environ.get('PATH', '')); exec(`"try:\n import onnxruntime\n onnxruntime.preload_dlls()\nexcept Exception:\n pass`") if os.environ.get('FORGE_STUDIO_NO_PRELOAD') is None else None"
+            } else {
+                Set-Content -Encoding ASCII -LiteralPath (Join-Path $site "forge-studio-cuda.pth") -Value "import os; r = os.path.normpath(os.path.join(sitedir, '..', '..', '..', '..', '..')); [os.environ.__setitem__('PATH', p + os.pathsep + os.environ.get('PATH', '')) for p in (os.path.join(r, 'system', 'ffmpeg'), os.path.join(r, 'forge', 'webui', 'venv', 'Lib', 'site-packages', 'torch', 'lib')) if os.path.isdir(p) and p.lower() not in os.environ.get('PATH', '').lower().split(os.pathsep)]"
+            }
             Set-Content -Encoding ASCII -NoNewline -LiteralPath $ffMarker -Value $FaceFusion.tag
             Info "ready: $ff (its models come the first time they are used)"
         }
@@ -571,7 +642,7 @@ import json, os, sys
 p, models = sys.argv[1], sys.argv[2]
 d = json.load(open(p, encoding='utf-8-sig'))
 if not d.get('sd_model_checkpoint'):
-    for name in ('DreamShaper_8_pruned.safetensors', 'Juggernaut-XL_v9_RunDiffusionPhoto_v2.safetensors', 'flux3-image-klein-int8-convrot.safetensors'):
+    for name in ('CyberRealistic_FINAL_FP16.safetensors', 'Juggernaut-XL_v9_RunDiffusionPhoto_v2.safetensors', 'flux3-image-klein-int8-convrot.safetensors'):
         if os.path.isfile(os.path.join(models, name)):
             d['sd_model_checkpoint'] = name
             break

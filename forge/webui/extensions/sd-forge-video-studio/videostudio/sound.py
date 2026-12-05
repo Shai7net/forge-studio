@@ -64,10 +64,10 @@ def status():
     def ok(path):
         return os.path.exists(path)
     return {
-        "voices": ok(os.path.join(VOICE_ENV, "Scripts", "python.exe")) and ok(os.path.join(VOICES_DIR, "chatterbox", "t3_mtl23ls_v2.safetensors")),
+        "voices": ok(os.path.join(VOICE_ENV, *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))) and ok(os.path.join(VOICES_DIR, "chatterbox", "t3_mtl23ls_v2.safetensors")),
         "piper": ok(os.path.join(VOICES_DIR, "phonikud", "piper-he-shaul.onnx")),
-        "effects": ok(os.path.join(MMAUDIO_HOME, "venv", "Scripts", "python.exe")) and ok(os.path.join(MMAUDIO_HOME, "weights", "mmaudio_large_44k_v2.pth")),
-        "lips": ok(os.path.join(MUSETALK_HOME, "env", "Scripts", "python.exe")) and ok(os.path.join(MUSETALK_HOME, "app", "models", "musetalkV15", "unet.pth")),
+        "effects": ok(os.path.join(MMAUDIO_HOME, "venv", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))) and ok(os.path.join(MMAUDIO_HOME, "weights", "mmaudio_large_44k_v2.pth")),
+        "lips": ok(os.path.join(MUSETALK_HOME, "env", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))) and ok(os.path.join(MUSETALK_HOME, "app", "models", "musetalkV15", "unet.pth")),
     }
 
 
@@ -138,7 +138,7 @@ def make_speech(task, text, language, voice, out, recording=None, exaggeration=0
     with open(request, "w", encoding="utf-8") as f:
         json.dump({"text": text, "out": out, "engine": engine, "language": LANGUAGES.get(language, "he"),
                    "reference": reference, "exaggeration": float(exaggeration), "seed": int(seed)}, f, ensure_ascii=False)
-    python = os.path.join(VOICE_ENV, "Scripts", "python.exe")
+    python = os.path.join(VOICE_ENV, *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
     _run_helper(task, "voice", [python, "-I", "-u", "-X", "utf8", os.path.join(HELPERS, "voice_say.py"), VOICES_DIR, request],
                 task.dir, _clean_env({"HF_HUB_OFFLINE": "1", "HF_HOME": os.path.join(HOME_DIR, "cache", "hf")}), span)
     return out
@@ -150,7 +150,7 @@ def make_effects(task, video, prompt, negative, seed, out, span=(0, 1), text_onl
         json.dump({"video": video, "out": out, "prompt": prompt or "", "negative": negative or "", "seed": int(seed),
                    "text_only": bool(text_only),
                    "work": os.path.join(task.dir, "effects"), "ffmpeg": ffmpeg(), "home": MMAUDIO_HOME}, f, ensure_ascii=False)
-    python = os.path.join(MMAUDIO_HOME, "venv", "Scripts", "python.exe")
+    python = os.path.join(MMAUDIO_HOME, "venv", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
     _run_helper(task, "effects", [python, "-u", "-X", "utf8", os.path.join(HELPERS, "mmaudio_v2a.py"), request],
                 MMAUDIO_HOME, _clean_env({"HF_HOME": HF_CACHE}), span)
     return out
@@ -183,7 +183,7 @@ def lipsync(task, video, speech, start, out, span=(0, 1)):
     delay = int(round(start * 1000))
     subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", speech,
                     "-af", f"aresample=16000,adelay={delay}|{delay},apad,atrim=duration={length:.9f}", "-ac", "1", padded], check=True)
-    python = os.path.join(MUSETALK_HOME, "env", "Scripts", "python.exe")
+    python = os.path.join(MUSETALK_HOME, "env", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
     work = os.path.join(MUSETALK_HOME, "work", f"vs-{time.time_ns()}")
     env = _clean_env({"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_HOME": os.path.join(MUSETALK_HOME, "hf"),
                       "TORCH_HOME": os.path.join(MUSETALK_HOME, "torch")})

@@ -28,18 +28,39 @@ IMAGE_ROPE_SCALE = 0.5
 AXES = (32, 32, 32, 32)
 THETA = 10000.0
 
-try:
-    import xformers.ops as xops
-except Exception:  # noqa: BLE001
-    xops = None
+def _load_xformers():
+    """xformers' attention, unless Forge runs with --disable-xformers. Its wheels are built for one PyTorch and have
+    no kernels for RTX 50 cards, so on those the installer leaves it out and Forge uses PyTorch's attention."""
+    try:
+        from backend.args import args
+        if getattr(args, "disable_xformers", False):
+            return None
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        import xformers.ops as xops
+        return xops
+    except Exception:  # noqa: BLE001
+        return None
+
+
+xops = _load_xformers()
 
 
 def attention(q, k, v):
     """q, k, v: [B, L, H, D] -> [B, L, H*D]."""
+    global xops
     if xops is not None and q.is_cuda:
-        out = xops.memory_efficient_attention(q, k, v)
-    else:
-        out = F.scaled_dot_product_attention(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2)).transpose(1, 2)
+        try:
+            out = xops.memory_efficient_attention(q, k, v)
+            return out.reshape(out.shape[0], out.shape[1], -1)
+        except (NotImplementedError, RuntimeError) as e:
+            if isinstance(e, torch.cuda.OutOfMemoryError):
+                raise
+            # An xformers that imports but has no kernel for this card or this PyTorch: use PyTorch's from now on.
+            print(f"[FLUX 3] xformers attention failed ({str(e).splitlines()[0][:120]}), using PyTorch's attention")
+            xops = None
+    out = F.scaled_dot_product_attention(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2)).transpose(1, 2)
     return out.reshape(out.shape[0], out.shape[1], -1)
 
 

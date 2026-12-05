@@ -363,5 +363,40 @@
   "i": 72,
   "en": "Dialogue",
   "ctx": "[t] the Dialogue tab's name (sd-forge-dialogue)"
+ },
+ {
+  "i": 73,
+  "en": "📸 More pictures of the character: the face comes out exact",
+  "ctx": "[t] Characters tab, more pictures of the character (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 74,
+  "en": "A few photos or frames of the same character (different angles help). The best are picked by the face: sharp, large, a calm mouth, spread over the ways the head turns, other people left out. All of them go to FLUX 3 with the pose template.",
+  "ctx": "[t] Characters tab, more pictures of the character (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 75,
+  "en": "Pictures of the character",
+  "ctx": "[t] Characters tab, more pictures of the character (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 76,
+  "en": "Or folders of pictures, one per line (for example a LoRA's training pictures, the frames of a video, a few side views)",
+  "ctx": "[t] Characters tab, more pictures of the character (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 77,
+  "en": "Pictures of the character to send (more: exact, a little slower)",
+  "ctx": "[t] Characters tab, more pictures of the character (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 78,
+  "en": "Keep the pose sheet's head turns (off: the face comes first, and the heads turn toward the front when the pictures are all frontal)",
+  "ctx": "[t] Characters tab, more pictures of the character (sd-forge-characters, forgecharacters/ui.py)"
+ },
+ {
+  "i": 79,
+  "en": "No face was found in those pictures.",
+  "ctx": "[t] Characters tab, more pictures of the character (sd-forge-characters, forgecharacters/ui.py)"
  }
 ]

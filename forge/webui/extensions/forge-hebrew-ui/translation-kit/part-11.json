@@ -16,6 +16,10 @@
   "Return the complete file as valid JSON with the same structure and nothing before or after it."
  ],
  "texts": {
+  "3 pictures: 2 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description.": "3 pictures: 2 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description.",
+  "4 pictures: 3 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description.": "4 pictures: 3 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description.",
+  "5 pictures: 4 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description.": "5 pictures: 4 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description.",
+  "6 pictures: 5 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description.": "6 pictures: 5 parts, one for each pair, joined into one video. The length below is per part; each part can have its own description.",
   "Write what happens in the prompt below and press Generate. Behind the scenes the opening picture is written from your words and drawn by FLUX 3 Klein, then the video model (Wan or LTX) animates it.": "Write what happens in the prompt below and press Generate. Behind the scenes the opening picture is written from your words and drawn by FLUX 3 Klein, then the video model (Wan or LTX) animates it.",
   "Advanced: the opening picture": "Advanced: the opening picture",
   "Who draws it": "Who draws it",
@@ -418,22 +422,6 @@
   "Gamepad": "Gamepad",
   "Drag: look · Wheel: zoom · W A S D: move · Q E: down, up · Shift: fast · Space: enter a portal · Backspace: back · F: full screen": "Drag: look · Wheel: zoom · W A S D: move · Q E: down, up · Shift: fast · Space: enter a portal · Backspace: back · F: full screen",
   "WebGL 2 is not available in this browser": "WebGL 2 is not available in this browser",
-  "Enlarge first": "Enlarge first",
-  "Hires. fix for an object: its picture is enlarged and then drawn again at the new size. A denoising of about 0.35 keeps what it is and sharpens it.": "Hires. fix for an object: its picture is enlarged and then drawn again at the new size. A denoising of about 0.35 keeps what it is and sharpens it.",
-  "Somebody running (their eyes)": "Somebody running (their eyes)",
-  "On a bicycle": "On a bicycle",
-  "Head tilt (°)": "Head tilt (°)",
-  "Eyes shut": "Eyes shut",
-  "Through somebody's eyes: 0 open, 1 shut. Between two keys the lids glide.": "Through somebody's eyes: 0 open, 1 shut. Between two keys the lids glide.",
-  "A blow from behind": "A blow from behind",
-  "The head is thrown forward as the camera gets here": "The head is thrown forward as the camera gets here",
-  "Blink here": "Blink here",
-  "A quick blink as the camera gets here": "A quick blink as the camera gets here",
-  "Gets to this world by": "Gets to this world by",
-  "A portal, or a fade": "A portal, or a fade",
-  "A blink": "A blink",
-  "A blink: the eyes shut on one place and open on another": "A blink: the eyes shut on one place and open on another",
-  "Carried from here on as": "Carried from here on as",
-  "As before": "As before"
+  "Enlarge first": "Enlarge first"
  }
 }

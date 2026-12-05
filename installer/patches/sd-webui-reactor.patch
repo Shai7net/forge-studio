@@ -1,8 +1,23 @@
 diff --git a/install.py b/install.py
-index 596596c..d845f6e 100644
+index 596596c..3fa3f1d 100644
 --- a/install.py
 +++ b/install.py
-@@ -108,7 +108,7 @@ with open(req_file) as file:
+@@ -85,7 +85,13 @@ with open(req_file) as file:
+     import torch
+     cuda_version = None
+     try:
+-        if torch.cuda.is_available():
++        if torch.cuda.is_available() and torch.cuda.get_device_capability(0)[0] >= 10:
++            # Forge Studio: no onnxruntime-gpu for Python 3.10 has kernels for RTX 50 (Blackwell) cards, so Forge
++            # Studio's installer puts the CPU onnxruntime there; keep it (ReActor runs on the CPU on these cards)
++            ort = "onnxruntime"
++            if last_device == "CUDA" or last_device is None:
++                last_device = "CPU"
++        elif torch.cuda.is_available():
+             cuda_version = torch.version.cuda
+             print(f"CUDA {cuda_version}")
+             if first_run or last_device is None:
+@@ -108,7 +114,7 @@ with open(req_file) as file:
                  extra_index_url = "https://aiinfra.pkgs.visualstudio.com/PublicPackages/_packaging/onnxruntime-cuda-12/pypi/simple/"
              else: # CU11.8
                  extra_index_url = "https://aiinfra.pkgs.visualstudio.com/PublicPackages/_packaging/onnxruntime-cuda-11/pypi/simple"

@@ -952,7 +952,7 @@ def finish_tools():
     """What the finishing steps can use on this PC (for the export dialog)."""
     import importlib.util
     hdr_home = os.path.normpath(os.path.join(paths.WEBUI, "..", "..", "sdr2hdr"))
-    engine = os.path.join(paths.WEBUI, "video-studio", "env", "Scripts", "python.exe")
+    engine = os.path.join(paths.WEBUI, "video-studio", "env", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
     return {
         "rtx": importlib.util.find_spec("nvvfx") is not None,
         "rife": os.path.isfile(os.path.join(paths.WEBUI, "models", "Deforum", "RIFE46.pkl")),

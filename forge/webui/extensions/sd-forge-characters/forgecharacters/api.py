@@ -100,7 +100,9 @@ def mount(app: FastAPI):
         data = {"character": character, "idea": work.get("idea", ""), "sheet_prompt": work.get("prompt", ""),
                 "seed": work.get("seed"), "model": "FLUX 3 Klein (edit with reference)"}
         cid = library.save(LIBRARY_DIR, project or library.DEFAULT_PROJECT, name, path, data,
-                           template=work.get("template"), reference=work.get("reference"))
+                           template=work.get("template"), reference=work.get("reference"),
+                           references=[p for p in (work.get("references") or []) if isinstance(p, str)
+                                       and os.path.realpath(p).startswith(os.path.realpath(WORK_DIR))])
         return {"id": cid, "character": _character_json(library.load(LIBRARY_DIR, cid))}
 
     @app.post("/characters/api/rename")

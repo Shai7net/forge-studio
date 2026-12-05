@@ -4,7 +4,7 @@
   "groups": [
     {"id": "required", "title": "LCM LoRAs (SD 1.5 + SDXL) and the 360 panorama LoRA", "always": true,
      "why": "Fast 4-8 step drawing (the LCM styles, AnimateDiff and Deforum workflows use them) and 360 panoramas."},
-    {"id": "sd15", "title": "SD 1.5 checkpoints: DreamShaper 8 + its inpainting model + VAE",
+    {"id": "sd15", "title": "SD 1.5 checkpoint: CyberRealistic (photoreal, VAE baked in) + the SD 1.5 VAE",
      "why": "The model family AnimateDiff, Deforum, Infinite Zoom and most ControlNets work with."},
     {"id": "sdxl", "title": "SDXL checkpoint: Juggernaut XL v9 + SDXL VAE (fp16 fix)",
      "why": "Higher-resolution pictures; Deforum works with SDXL too."},
@@ -56,10 +56,8 @@
     {"group": "required", "dest": "models/Lora/SD/360Diffusion_v1.safetensors", "mb": 144, "license": "CreativeML OpenRAIL-M",
      "url": "ProGamerGov/360-Diffusion-LoRA-sd-v1-5/resolve/main/360Diffusion_v1.safetensors"},
 
-    {"group": "sd15", "dest": "models/Stable-diffusion/DreamShaper_8_pruned.safetensors", "mb": 2034, "license": "CreativeML OpenRAIL-M",
-     "url": "Lykon/DreamShaper/resolve/main/DreamShaper_8_pruned.safetensors"},
-    {"group": "sd15", "dest": "models/Stable-diffusion/DreamShaper_8_INPAINTING.inpainting.safetensors", "mb": 2034, "license": "CreativeML OpenRAIL-M",
-     "url": "Lykon/DreamShaper/resolve/main/DreamShaper_8_INPAINTING.inpainting.safetensors"},
+    {"group": "sd15", "dest": "models/Stable-diffusion/CyberRealistic_FINAL_FP16.safetensors", "mb": 2034, "license": "CreativeML OpenRAIL-M",
+     "url": "cyberdelia/CyberRealistic/resolve/main/CyberRealistic_FINAL_FP16.safetensors"},
     {"group": "sd15", "dest": "models/VAE/vae-ft-mse-840000-ema-pruned.safetensors", "mb": 319, "license": "MIT",
      "url": "stabilityai/sd-vae-ft-mse-original/resolve/main/vae-ft-mse-840000-ema-pruned.safetensors"},
 

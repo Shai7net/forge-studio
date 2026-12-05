@@ -1776,10 +1776,10 @@ index e870696..83e0fcf 100644
 +                cn.cond_hint, cn.transformer_options = hint, cn_options
 +                cn.advanced_mask_weighting, cn.advanced_frame_weighting = mask, frame_weights
 diff --git a/scripts/animatediff_mm.py b/scripts/animatediff_mm.py
-index 52a2b23..fb3595d 100644
+index 52a2b23..40bbd7a 100644
 --- a/scripts/animatediff_mm.py
 +++ b/scripts/animatediff_mm.py
-@@ -47,7 +47,15 @@ class AnimateDiffMM:
+@@ -47,11 +47,23 @@ class AnimateDiffMM:
              if unet_manual_cast(unet_dtype(), get_torch_device()) is not None:
                  mm_config["operations"] = manual_cast
              self.mm = MotionWrapper(**mm_config)
@@ -1796,7 +1796,15 @@ index 52a2b23..fb3595d 100644
          self.set_layer_mapping(shared.sd_model)
  
  
-@@ -93,6 +101,12 @@ class AnimateDiffMM:
+     def inject(self, sd_model, model_name="mm_sd15_v3.safetensors"):
++        if sd_model is None or not hasattr(sd_model, "forge_objects"):
++            # the checkpoint itself failed to load: say so, instead of "'NoneType' object has no attribute 'is_sdxl'"
++            raise RuntimeError("No Stable Diffusion checkpoint is loaded, so AnimateDiff cannot run. "
++                               "The console shows why the checkpoint failed to load (look above this message).")
+         unet: UnetPatcher = sd_model.forge_objects.unet.clone()
+         sd_ver = "SDXL" if sd_model.is_sdxl else "SD1.5"
+         assert sd_model.is_sdxl == self.mm.is_xl, f"Motion module incompatible with SD. You are using {sd_ver} with {self.mm.mm_type}."
+@@ -93,6 +105,12 @@ class AnimateDiffMM:
              return unet.memory_required(input_shape)
  
          def mm_cn_forward(model, inner_model, hint, **kwargs):
@@ -1809,7 +1817,7 @@ index 52a2b23..fb3595d 100644
              controls = []
              control_batch_size = shared.opts.data.get("animatediff_control_batch_size", 0)
              if control_batch_size == 0:
-@@ -118,6 +132,7 @@ class AnimateDiffMM:
+@@ -118,6 +136,7 @@ class AnimateDiffMM:
              return controls
  
          from scripts.animatediff_infv2v import AnimateDiffInfV2V
@@ -2250,7 +2258,7 @@ index 9b0f469..43b546a 100644
              {"minimum": 0, "maximum": 128, "step": 4},
              section=section,
 diff --git a/scripts/animatediff_ui.py b/scripts/animatediff_ui.py
-index 8873ee6..c3c8732 100644
+index 8873ee6..4521a12 100644
 --- a/scripts/animatediff_ui.py
 +++ b/scripts/animatediff_ui.py
 @@ -4,6 +4,7 @@ import os
@@ -2677,7 +2685,16 @@ index 8873ee6..c3c8732 100644
      setting_sd_model_checkpoint = None
      animatediff_ui_group = []
  
-@@ -259,10 +543,123 @@ class AnimateDiffUiGroup:
+@@ -236,6 +520,8 @@ class AnimateDiffUiGroup:
+         if not os.path.isdir(model_dir):
+             os.mkdir(model_dir)
+         def get_sd_rm_tag():
++            if shared.sd_model is None:  # no checkpoint loaded (or it failed to): list every motion module
++                return []
+             if shared.sd_model.is_sdxl:
+                 return ["sd1"]
+             elif shared.sd_model.is_sd2:
+@@ -259,10 +545,123 @@ class AnimateDiffUiGroup:
          return gr.Dropdown.update(choices=new_model_list, value=selected)
  
  
@@ -2801,7 +2818,7 @@ index 8873ee6..c3c8732 100644
              with gr.Row():
                  with gr.Row():
                      model_list = self.get_model_list()
-@@ -347,28 +744,32 @@ class AnimateDiffUiGroup:
+@@ -347,28 +746,32 @@ class AnimateDiffUiGroup:
                      value=self.params.interp_x, label="Interp X", precision=0, 
                      elem_id=f"{elemid_prefix}interp-x"
                  )
@@ -2852,7 +2869,7 @@ index 8873ee6..c3c8732 100644
              with gr.Row():
                  self.params.video_path = gr.Textbox(
                      value=self.params.video_path,
-@@ -380,6 +781,94 @@ class AnimateDiffUiGroup:
+@@ -380,6 +783,94 @@ class AnimateDiffUiGroup:
                      label="Mask path",
                      elem_id=f"{elemid_prefix}mask-path"
                  )
@@ -2947,7 +2964,7 @@ index 8873ee6..c3c8732 100644
              if is_img2img:
                  with gr.Accordion("I2V Traditional", open=False):
                      with gr.Row():
-@@ -417,6 +906,11 @@ class AnimateDiffUiGroup:
+@@ -417,6 +908,11 @@ class AnimateDiffUiGroup:
                          label="Optional last frame. Leave it blank if you do not need one.",
                          type="pil",
                      )
@@ -2959,7 +2976,7 @@ index 8873ee6..c3c8732 100644
  
          # Set up controls to be copy-pasted using infotext
          fields = self.params.get_param_names(is_img2img)
-@@ -449,10 +943,19 @@ class AnimateDiffUiGroup:
+@@ -449,10 +945,19 @@ class AnimateDiffUiGroup:
              AnimateDiffUiGroup.txt2img_submit_button = component
              return
  
