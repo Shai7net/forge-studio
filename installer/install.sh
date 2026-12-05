@@ -45,6 +45,8 @@ done
 
 INSTALLER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$INSTALLER")"
+# A zip from GitHub keeps no execute bits: make the scripts runnable as ./install.sh and from the applications menu.
+chmod +x "$ROOT"/install.sh "$ROOT"/forge-studio.sh "$ROOT"/update.sh "$ROOT"/download-models.sh "$INSTALLER"/install.sh 2>/dev/null || true
 WEBUI="$ROOT/forge/webui"
 SYSTEM="$ROOT/system"
 VENV="$WEBUI/venv"
