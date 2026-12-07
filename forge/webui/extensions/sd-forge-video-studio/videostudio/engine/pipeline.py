@@ -150,8 +150,10 @@ def load_video(path, width, height, frames, every=1):
     vf = f"scale={width}:{height}:force_original_aspect_ratio=increase:flags=lanczos,crop={width}:{height}"
     if every > 1:
         vf = "select=not(mod(n\,%d)),setpts=N/TB," % every + vf
+    # passthrough: the video's own frames, never a constant rate made up by repeating some (a phone's variable
+    # frame rate came out with doubled frames, the people frozen for a frame here and there)
     cmd = [ffmpeg_exe(), "-loglevel", "error", "-i", path, "-vf", vf, "-frames:v", str(frames),
-           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+           "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
     a = np.frombuffer(raw, dtype=np.uint8).reshape(-1, height, width, 3)
     if a.shape[0] < frames:
@@ -324,6 +326,9 @@ def generate(job, emit):
     if job.get("mode") == "compose":
         from .animate import compose
         return compose(job, emit)
+    if job.get("mode") == "environment":
+        from .environment import generate_environment
+        return generate_environment(job, emit)
     report, device, dtype = start(job, emit)
     out_dir = job["output_dir"]
 

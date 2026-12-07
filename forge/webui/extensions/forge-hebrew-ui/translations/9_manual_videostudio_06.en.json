@@ -1,0 +1,137 @@
+[
+ {
+  "i": 0,
+  "en": "Replace the environment",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 2,
+  "en": "The new place on the first frame",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 3,
+  "en": "From (seconds)",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 4,
+  "en": "Seconds of the video to change",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 5,
+  "en": "Preview a frame",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 6,
+  "en": "A picture of the new place (optional)",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 7,
+  "en": "How much of the place changes",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 8,
+  "en": "Strong: a new place, the layout of the ground stays",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 9,
+  "en": "Gentle: the same place in a new look (keeps more of the shapes)",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 10,
+  "en": "Quality of the new place",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 11,
+  "en": "480p - fast (10-15 min per 5 s, tested on 8 GB)",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 12,
+  "en": "576p - sharper (about 1.5x as long)",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 13,
+  "en": "The new place's light on the people",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 14,
+  "en": "Keep the filmed people (cut out and put back on top)",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 15,
+  "en": "Keep the filmed sound",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 16,
+  "en": "Putting the people back",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 17,
+  "en": "Upload the video first.",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 18,
+  "en": "Replace the environment needs the video.",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 19,
+  "en": "A video is being made: preview after it ends.",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 20,
+  "en": "Describe the new place, in English, e.g. 'a volcano landscape at dusk, the stream is a river of glowing lava, black volcanic rock, smoke and embers in the air'",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, javascript/video-studio.js, 2026-12-06)"
+ },
+ {
+  "i": 21,
+  "en": "Far away (optional): what shows in the distance",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 22,
+  "en": "a huge volcano erupting, glowing lava falls down its dark slopes",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 23,
+  "en": "Finishing (on a glowing place: lava, fire)",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 24,
+  "en": "Stones under the feet",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 25,
+  "en": "Lava crust and flow",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 26,
+  "en": "Heat shimmer and embers",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ },
+ {
+  "i": 27,
+  "en": "One final grade (grain, vignette)",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py, 2026-12-06)"
+ }
+]

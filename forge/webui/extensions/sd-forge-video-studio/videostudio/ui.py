@@ -16,7 +16,7 @@ import functools
 import gradio as gr
 from PIL import Image
 
-from . import CACHE_DIR, JOBS_DIR, OUTPUT_DIR, WEBUI_DIR, faceswap, h3, ltx, models, prompting, runner, sheets, sound
+from . import CACHE_DIR, JOBS_DIR, OUTPUT_DIR, WEBUI_DIR, faceswap, h3, ltx, models, places, prompting, runner, sheets, sound
 
 _FRAME_ACTIVE = False
 _FRAME_STOP = threading.Event()
@@ -49,7 +49,8 @@ def frame_task(function):
     return draw
 
 MODES = {"t2v": "Text to Video", "i2v": "Image to Video", "ingredients": "Ingredients to Video",
-         "replace": "Replace a character", "ltx_audio": "Image + Audio to Video"}
+         "replace": "Replace a character", "environment": "Replace the environment",
+         "ltx_audio": "Image + Audio to Video"}
 MAX_INGREDIENTS = 4  # Phantom was trained on up to four
 # Measured on his character sheet (2026-11-09): Phantom kept the clothes but drew a different, real person; FLUX 3
 # Klein drawing the first frame from the sheet kept face, clothes and the 3D style, and Wan's Image to Video keeps
@@ -110,10 +111,11 @@ STAGES = {
     "picture": "Drawing the first frame",
     "voice": "Making the voice", "effects": "Making the sound effects", "lips": "Moving the lips",
     "mixing": "Mixing the sound", "prepare": "Reading the video (pose, face, the person's outline)",
+    "compose": "Putting the people back",
 }
 # Share of the whole job each stage takes (for one progress bar over all of them), measured at 480p.
 WEIGHTS = [("start", 0.0), ("prepare", 0.0), ("text", 0.02), ("condition", 0.05), ("loading", 0.05), ("sampling", 0.75),
-           ("decode", 0.07), ("interpolate", 0.03), ("upscale", 0.02), ("writing", 0.01)]
+           ("decode", 0.07), ("interpolate", 0.03), ("compose", 0.02), ("upscale", 0.02), ("writing", 0.01)]
 
 
 def fit_size(width, height, area, multiple=16):
@@ -532,10 +534,15 @@ def generate(mode, count, *args, cancelled=None, on_job=None):
     audio_picture, audio_file, native_audio, frame_by = (list(ltx_inputs) + [None, None, True, None])[:4]
     more = list(ltx_inputs[4:4 + 3 * MORE_CHARACTERS])
     extra_characters = list(zip(more[0::3], more[1::3], more[2::3]))
+    environment = list(ltx_inputs[4 + 3 * MORE_CHARACTERS:4 + 3 * MORE_CHARACTERS + 11])
     if native_audio is None:
         native_audio = True
     mode = mode if mode in MODES else "i2v"
     nothing = gr.update()
+    if mode == "environment":
+        yield from generate_environment(prompt, negative, seed, upscale, int8, attention, styles, auto_sound,
+                                        sound_words, preset, *environment, **controls)
+        return
 
     def out(status, preview=nothing, video=nothing, details=nothing, last=nothing):
         return status, preview, video, details, last
@@ -813,6 +820,29 @@ def replacement_length(video, start=0):
     return gr.update(value=remaining, minimum=.001, maximum=max(.001, total), step=.001)
 
 
+def environment_length(video, start=0):
+    if not video:
+        return gr.update(value=10, minimum=1, maximum=ENV_MAX_SECONDS, step=.001)
+    _, _, total, _ = video_info(video)
+    remaining = max(1.0, total - max(0, float(start or 0)))
+    return gr.update(value=min(remaining, ENV_MAX_SECONDS), minimum=1, maximum=max(1.0, min(total, ENV_MAX_SECONDS)),
+                     step=.001)
+
+
+def _guarded_preview(fn):
+    import functools
+    import traceback
+
+    @functools.wraps(fn)
+    def wrapper(*args):
+        try:
+            return fn(*args)
+        except Exception as e:  # noqa: BLE001 - shown in the status box
+            traceback.print_exc()
+            return gr.update(), status_html("error", error=f"{type(e).__name__}: {e}")
+    return wrapper
+
+
 def find_people(video, start, character=None):
     """The frame at `start` (and the character picture) with every person numbered, and the choices for 'Person to
     replace' and 'Person in the picture'."""
@@ -1085,6 +1115,625 @@ def generate_replace(prompt, negative, seed, smooth, upscale, int8, attention, l
     if made and auto_sound and not (keep_sound and has_sound):
         words = (sound_words or "").strip() or wan_prompt or "ambient sound of the scene"
         yield from _sound_after(made, words, out, nothing, details)
+
+
+ENV_QUALITY = {"480p - fast (10-15 min per 5 s, tested on 8 GB)": 480 * 832,
+               "576p - sharper (about 1.5x as long)": 576 * 1024}
+ENV_MAX_SECONDS = 30
+_ENV_LOOK = {}  # the last "Preview a frame": {fingerprint: (seed, keyframe 1 as Klein drew it)}
+
+
+def env_wan_preset(preset):
+    """The Wan 2.2 model for Replace the environment: the selected one when it is Wan and complete, else the first
+    complete Wan model."""
+    wan = [p for p in models.PRESETS if not ltx.is_ltx(p) and not h3.is_h3(p) and models.PRESETS[p].get("experts")]
+    if preset in wan and not models.missing(preset):
+        return preset
+    return next((p for p in wan if not models.missing(p)), wan[0])
+
+
+def env_missing(preset):
+    keys = models.preset_files(env_wan_preset(preset)) + ["sam2", "sam2_config", "sam2_pre", "sam2_proc",
+                                                           "sam2_video", "dw_det", "dw_pose"]
+    return [k for k in keys if not models.present(k)]
+
+
+def env_plan(video, start, seconds, quality):
+    """What the job will do with this video: sizes, frame rate, plate step, parts and their keyframes."""
+    import cv2
+    w, h, total, has_sound = video_info(video)
+    cap = cv2.VideoCapture(video)
+    fps = float(cap.get(cv2.CAP_PROP_FPS) or 0) or 30.0
+    cap.release()
+    start = max(0.0, min(float(start or 0), max(0.0, total - 1)))
+    seconds = max(1.0, min(float(seconds or total), total - start, ENV_MAX_SECONDS))
+    gw, gh = fit_size(w, h, min(w * h, ENV_QUALITY.get(quality, 480 * 832)))
+    every = places.every_for(fps)
+    plate_n, bounds = places.plan_parts(-(-int(seconds * fps) // every))
+    return dict(width=gw, height=gh, source_width=w - w % 2, source_height=h - h % 2, fps=fps, start=start,
+                seconds=seconds, every=every, plate=plate_n, bounds=bounds, has_sound=has_sound)
+
+
+def klein_edit(text, refs, width, height, seed):
+    """A FLUX 3 Klein edit with reference pictures: the selected checkpoint when it is FLUX 3, else Klein's own
+    engine for this one picture (the selected checkpoint and its options stay)."""
+    from modules import processing, shared
+    glue = flux3_glue()
+    if glue is None:
+        raise RuntimeError("Replace the environment needs FLUX 3 Klein (it draws the new place on the keyframes).")
+    if not glue.active(shared.sd_model):
+        return draw_with_installed_flux(glue, text, refs, width, height, seed)
+    p = processing.StableDiffusionProcessingImg2Img(
+        sd_model=shared.sd_model, init_images=[refs[0]], denoising_strength=1.0, prompt=text, negative_prompt="",
+        width=width, height=height, steps=places.KEY_STEPS, cfg_scale=1.0, sampler_name="Euler", seed=int(seed),
+        do_not_save_samples=True, do_not_save_grid=True)
+    p.flux3_edit_mode = glue.EDIT_MODES[0]
+    p.flux3_references = refs
+    try:
+        res = processing.process_images(p)
+    finally:
+        p.close()
+    return res.images[0]
+
+
+def klein_fill_top(picture, band, text, seed):
+    """Klein redraws only the top `band` of the picture (0..1 of its height, a soft lower edge): the far distance
+    drawn into the haze above the ground, the rest left exactly as it is (it holds the masked rows in place).
+    Klein's own engine for this one picture (the selected checkpoint and its options stay)."""
+    import numpy as np
+    import torch
+    from modules import devices, shared
+    glue = flux3_glue()
+    info = installed_flux3_checkpoint(glue) if glue else None
+    if info is None:
+        raise RuntimeError("The far distance needs an installed FLUX 3 Klein model.")
+    runner.free_forge_memory()
+    engine = glue.feng.Flux3Engine(glue.components(info))
+    try:
+        engine.load(devices.device)
+        with engine.lock, torch.inference_mode(), torch.autocast("cuda", enabled=False):
+            embedding = engine.encode(glue.clean_prompt(prompting.LORA_TAG.sub("", text)))
+            a = np.asarray(picture.convert("RGB")).astype(np.float32) / 127.5 - 1
+            init = engine.encode_image(torch.from_numpy(a).permute(2, 0, 1)[None])
+            lh, lw = init.shape[-2:]
+            mask = torch.zeros((1, 1, lh, lw))
+            rows = max(1, int(round(band * lh)))
+            mask[..., :rows, :] = 1
+            for k in range(3):  # a soft lower edge, three latent rows
+                if rows + k < lh:
+                    mask[..., rows + k, :] = 1 - (k + 1) / 4
+            noise = torch.randn(init.shape, generator=torch.Generator("cpu").manual_seed(int(seed)))
+            latent = engine.sample(noise, embedding, places.KEY_STEPS, init=init, mask=mask, refs=None,
+                                   should_stop=lambda: _FRAME_STOP.is_set() or shared.state.interrupted)
+            if _FRAME_STOP.is_set() or shared.state.interrupted:
+                raise FrameCancelled()
+            return glue._to_pil(engine.decode(latent)[0])
+    finally:
+        engine.unload()
+
+
+def shot_feet(plate, bounds, cuts, track):
+    """Where the people stand over each shot (YOLO's people on every fourth plate frame and every keyframe's).
+    Returns (reach, feet, shot_pts): reach {a shot's first plate frame: the highest point anyone stands on during the
+    shot, in that first frame's picture, 0..1 of its height, below 0 above its top edge}; feet {a keyframe's plate
+    frame: [N, 2] feet points there, in plate pixels}; shot_pts {a shot's first plate frame: every feet point of the
+    shot carried back to that frame}. Empty without the model."""
+    import cv2
+    import numpy as np
+    from . import camera
+    finder = places.people_model(WEBUI_DIR)
+    if finder is None or not len(plate):
+        return {}, {}, {}
+    h = plate.shape[1]
+    cuts = set(int(c) for c in cuts or ())
+    starts = [bounds[0]] + [b for b in bounds[1:] if b in cuts]
+    ends = starts[1:] + [bounds[-1] + 1]
+    keyset = set(bounds)
+    reach, feet, shot_pts = {}, {}, {}
+    try:
+        for s, e in zip(starts, ends):
+            top, every_pt = 1.0, []
+            for i in range(s, min(e, len(plate))):
+                if (i - s) % 4 and i not in keyset:
+                    continue
+                pts = places.feet_points(finder(plate[i]))
+                if i in keyset:
+                    feet[i] = pts
+                if len(pts):
+                    p = cv2.perspectiveTransform(pts[None].astype(np.float64), camera.between(track, s, i))[0]
+                    top = min(top, float(p[:, 1].min()) / h)
+                    every_pt.append(p.astype(np.float32))
+            reach[s] = top
+            shot_pts[s] = np.concatenate(every_pt) if every_pt else np.zeros((0, 2), np.float32)
+    finally:
+        del finder
+        import gc
+        gc.collect()
+        try:
+            import torch
+            torch.cuda.empty_cache()
+        except Exception:  # noqa: BLE001
+            pass
+    return reach, feet, shot_pts
+
+
+_FEET_CHECK = {}  # keyframe number -> (share of the feet on sky or haze as drawn, after the fix)
+
+
+def ground_where_floating(picture, pts, words, seed, k, folder):
+    """A keyframe whose people stand on its sky: the picture above and around those feet (from the top edge to a
+    little below the highest of them, a fifth of the width either side) is dropped and Klein repairs it with the
+    ground going on up there and the horizon above the highest of them; the rest stays exactly as carried.
+    Returns (picture, share of the feet still on sky)."""
+    import numpy as np
+    from . import camera
+    if not len(pts):
+        return picture, 0.0
+    top = places.open_top(picture)
+    h, w = top.shape
+    xs = np.clip(pts[:, 0].round().astype(int), 0, w - 1)
+    ys = np.clip(pts[:, 1].round().astype(int), 0, h - 1)
+    bad = top[ys, xs]
+    if not bad.any():
+        return picture, 0.0
+    cut = min(h, int(ys[bad].max() + 0.05 * h))
+    x0, x1 = max(0, int(xs[bad].min() - 0.2 * w)), min(w, int(xs[bad].max() + 0.2 * w))
+    valid = np.ones((h, w), np.float32)
+    valid[:cut, x0:x1] = 0
+    horizon = max(0.0, float(ys[bad].min()) / h - 0.08)
+    repaired = klein_edit(places.repair_prompt(words, horizon), [Image.fromarray(camera.soften_new(picture, valid))],
+                          w, h, seed + 7)
+    rep = np.asarray(repaired.convert("RGB").resize((w, h), Image.LANCZOS))
+    Image.fromarray(rep).save(os.path.join(folder, f"key{k}-ground.png"))
+    out = camera.edge_guard(camera.merge_repair(picture, valid, rep, extend=False))[0]
+    return out, places.floating(out, pts)
+
+
+def redraw_green(picture, words, seed, k, folder):
+    """A keyframe that kept the filmed place's plants (a green bush; v7's first keyframe did, and the video model
+    then animated a dark bush in a lava field) while the words do not ask for green: those areas are greyed,
+    softened and drawn again by Klein as the ground around them; the rest stays exactly as it is. The finish's
+    green-to-ash pass is the second guard. Returns the picture."""
+    import numpy as np
+    from . import camera, look
+    if any(word in (words or "").lower() for word in look.GREEN_WORDS):
+        return picture
+    mask = places.green_mask(picture)
+    share = float(mask.mean())
+    if share < 0.004:
+        return picture
+    h, w = mask.shape
+    valid = 1.0 - mask.astype(np.float32)
+    # filled from the ground around it first: greyed, the bush's dark shape stayed and Klein drew a soft dark patch
+    import cv2
+    given = cv2.inpaint(np.ascontiguousarray(picture), mask.astype(np.uint8), max(3, w // 60), cv2.INPAINT_TELEA)
+    repaired = klein_edit(places.GROUND_REPAIR.format(words=places._words(words)),
+                          [Image.fromarray(camera.soften_new(given, valid))], w, h, seed + 11)
+    rep = np.asarray(repaired.convert("RGB").resize((w, h), Image.LANCZOS))
+    out = camera.edge_guard(camera.merge_repair(picture, valid, rep, extend=False))[0]
+    after = float(places.green_mask(out).mean())
+    print(f"[Video Studio] keyframe {k + 1}: {share:.1%} green (plants kept from the video), drawn again ({after:.1%})",
+          flush=True)
+    if after >= share:
+        return picture
+    Image.fromarray(out).save(os.path.join(folder, f"key{k}-green.png"))
+    return out
+
+
+def _key_points(points, plan, kw, kh):
+    import numpy as np
+    if points is None or not len(points):
+        return np.zeros((0, 2), np.float32)
+    return points * np.array([kw / plan["width"], kh / plan["height"]], np.float32)
+
+
+@frame_task
+def draw_first_key(video, plan, words, place, seed, folder, far="", frame=0, k=0, reach=None, feet=None,
+                   shot_pts=None):
+    """Keyframe 1 (or the first keyframe of a later shot of an edited video: `frame`, at the video's own rate, and
+    `k`, the keyframe's number): Klein's edit of that frame into the new place, without the people (a clean plate),
+    then the far distance (`far`, when given) drawn into the haze above its ground. Returns Klein's own picture
+    (its size, the video's shape).
+
+    reach: the highest point anyone stands on during the shot (shot_feet), 0..1 of the height: the horizon and the
+    far distance stay above it, or people walking up there later stand in the sky. feet: the people's feet on this
+    frame (plate pixels): a keyframe that leaves them standing on sky or haze is drawn again."""
+    os.makedirs(folder, exist_ok=True)
+    src = places.frame_at(video, frame, plan["fps"], plan["start"], plan["source_width"], plan["source_height"],
+                          os.path.join(folder, f"frame{int(frame):05d}.png"))
+    import numpy as np
+    from . import camera
+    with Image.open(src) as im:
+        refs = [im.convert("RGB")]
+    sky = filmed = places.sky_line(np.asarray(refs[0]))
+    if reach is not None and reach < sky + 0.02:
+        sky = max(0.0, reach - 0.03)  # someone walks up past the filmed horizon later in the shot
+    if place:
+        with Image.open(place) as im:
+            refs.append(im.convert("RGB"))
+    kw, kh = places.key_size(plan["source_width"], plan["source_height"])
+    path = os.path.join(folder, f"key{k}-flux.png")
+    # the feet on this frame and every foot of the shot carried back here: the later keyframes carry this one
+    pts = _key_points(feet, plan, kw, kh)
+    later = _key_points(shot_pts, plan, kw, kh)
+    if len(later):
+        later = later[(later[:, 1] >= 0) & (later[:, 1] < kh) & (later[:, 0] >= 0) & (later[:, 0] < kw)]
+        pts = np.concatenate([pts, later]) if len(pts) else later
+
+    def draw(seed, sky, with_far):
+        clean = klein_edit(places.clean_prompt(words, place, sky), refs, kw, kh, seed)
+        if with_far:
+            clean.save(os.path.join(folder, f"key{k}-clean.png"))
+            # the haze or sky above the ground, and at least FAR_MIN (a camera looking down still sees its haze),
+            # but never down to where people will stand
+            own = places.far_band(np.asarray(clean.convert("RGB")))
+            band = min(0.45, max(places.FAR_MIN, own + 0.01))
+            if reach is not None:
+                band = min(band, reach - 0.05)
+            # a camera looking down (no filmed sky, a thin strip of far land over the ground): Klein's own ridge stays
+            drawn = (own >= places.FAR_SEEN or filmed >= places.SKY_SEEN) and band >= 0.08
+            if drawn:
+                clean = klein_fill_top(clean.convert("RGB").resize((kw, kh), Image.LANCZOS), band,
+                                       places.far_prompt(far), seed)
+            # how far down the far distance reaches, for the finishing passes (its haze, sky and crater light)
+            with open(os.path.join(folder, f"key{k}-far.json"), "w", encoding="utf-8") as fh:
+                json.dump({"band": round(float(band if drawn else own + 0.01), 3), "drawn": bool(drawn)}, fh)
+        # Klein sometimes darkens a side edge like a vignette; carried along the camera it became a dark strip
+        out = camera.edge_guard(np.asarray(clean.convert("RGB").resize((kw, kh), Image.LANCZOS)))[0]
+        return out, places.floating(out, pts)
+
+    out, lost = draw(seed, sky, bool((far or "").strip()))
+    after = lost
+    if lost > 0.05:
+        # people standing on sky or haze: the ground goes on up there
+        Image.fromarray(out).save(os.path.join(folder, f"key{k}-floating.png"))
+        fixed, after = ground_where_floating(out, pts, words, seed, k, folder)
+        print(f"[Video Studio] keyframe {k + 1}: {lost:.0%} of the feet on sky or haze, ground drawn there ({after:.0%})")
+        if after < lost:
+            out = fixed
+        after = min(after, lost)
+    _FEET_CHECK[k] = (lost, after)
+    out = redraw_green(out, words, seed, k, folder)
+    # and a softer, textured darkening toward a side (edge_guard takes only dark and flat bands): carried in as the
+    # camera panned, it stood beside the side strip as a dark vertical band under a cairn
+    out = camera.lift_edges(out)
+    Image.fromarray(out).save(path)
+    return path
+
+
+@frame_task
+def draw_next_key(previous, M, plan, k, words, seed, folder, first=None, M0=None, feet=None):
+    """Keyframe k+1: what the camera already saw is carried along the camera track (from keyframe 1 directly where
+    it can see there, M0; else from keyframe k, M: camera.between, in the plate's pixels); Klein repairs a copy and
+    only the new areas past the edges are taken from it, colour-matched. Taking Klein's whole picture every time
+    drifted: each edit re-encodes it, and by keyframe 6 the place had turned blue, soft and noisy.
+
+    feet: the people's feet on this frame (plate pixels). Where someone stands above the old top edge, the ground
+    goes on up there (Klein's repair, told so) instead of the smoke extend_up continues; a keyframe that leaves
+    them on sky or haze is drawn again that way."""
+    import numpy as np
+    from . import camera
+    with Image.open(previous) as im:
+        prev = np.asarray(im.convert("RGB"))
+    kh, kw = prev.shape[:2]
+    S = np.diag([kw / plan["width"], kh / plan["height"], 1.0])
+    to_key = lambda m: S @ m @ np.linalg.inv(S)  # noqa: E731
+    base = None
+    if first is not None and M0 is not None:
+        with Image.open(first) as im:
+            base = np.asarray(im.convert("RGB").resize((kw, kh), Image.LANCZOS))
+    carried, valid = camera.next_key(prev, base, to_key(M), None if M0 is None else to_key(M0))
+    Image.fromarray(carried).save(os.path.join(folder, f"key{k}-carried.png"))
+    pts = _key_points(feet, plan, kw, kh)
+    up = camera.extend_up(carried, valid)[1]
+    on_top = False
+    if up is not None and len(pts):
+        xs = np.clip(pts[:, 0].astype(int), 0, kw - 1)
+        ys = np.clip(pts[:, 1].astype(int), 0, kh - 1)
+        on_top = bool((up[ys, xs] > 0.3).any())
+
+    def draw(seed, ground):
+        repaired = klein_edit(places.repair_prompt(words, 0.0 if ground else None),
+                              [Image.fromarray(camera.soften_new(carried, valid))], kw, kh, seed)
+        rep = np.asarray(repaired.convert("RGB").resize((kw, kh), Image.LANCZOS))
+        Image.fromarray(rep).save(os.path.join(folder, f"key{k}-repair.png"))
+        out = camera.edge_guard(camera.merge_repair(carried, valid, rep, extend=not ground))[0]
+        return out, places.floating(out, pts)
+
+    out, lost = draw(seed, on_top)
+    after = lost
+    if lost > 0.05:
+        # what stands under them was carried from a keyframe that has sky there: dropped and drawn as ground (the
+        # next keyframes carry from this one, not from the shot's first)
+        Image.fromarray(out).save(os.path.join(folder, f"key{k}-floating.png"))
+        fixed, after = ground_where_floating(out, pts, words, seed, k, folder)
+        print(f"[Video Studio] keyframe {k + 1}: {lost:.0%} of the feet on sky or haze, ground drawn there ({after:.0%})")
+        if after < lost:
+            out = fixed
+            Image.fromarray(out).save(os.path.join(folder, f"key{k}-grounded.png"))
+        after = min(after, lost)
+    _FEET_CHECK[k] = (lost, after)
+    out = redraw_green(out, words, seed, k, folder)
+    path = os.path.join(folder, f"key{k}-flux.png")
+    Image.fromarray(out).save(path)
+    return path
+
+
+def quick_comp(video, plan, key_raw, relight, folder, words=""):
+    """Preview a frame's picture: the filmed people of the first frame (RVM on the CPU, a few frames to settle it)
+    over keyframe 1, lit and finished as the engine does it (without what needs time: stones, flow, embers)."""
+    import numpy as np
+    from . import comp, look
+    rvm_path = comp.rvm_file(WEBUI_DIR)
+    if not rvm_path:
+        return key_raw
+    frames = places.read_frames(video, plan["fps"], plan["start"], 0.5, plan["width"], plan["height"])
+    if not len(frames):
+        return key_raw
+    matte = comp.RVM(rvm_path, gpu=False)
+    for f in list(frames[:8][::-1]):
+        alpha = matte(f)
+    with Image.open(key_raw) as im:
+        bg = np.asarray(im.convert("RGB").resize((plan["width"], plan["height"]), Image.LANCZOS))
+    alpha = comp.soft((alpha >= 0.5).astype(np.uint8))
+    fin = look.Finish((plan["height"], plan["width"]), plan["fps"], np.eye(3)[None], None, ("lava", "grade"), words)
+    if not fin.glowing(bg[None]):
+        fin.opts &= {"grade"}
+    bg = fin.plate(bg, 0, people=alpha)
+    out = comp.Comp(plan["height"], relight=float(relight))(frames[0], alpha, bg, light=fin.light)
+    out = fin.final(out, 0, people=alpha)
+    path = os.path.join(folder, "preview-comp.png")
+    Image.fromarray(out).save(path)
+    return path
+
+
+def env_fingerprint(video, place, start, words, quality, far=""):
+    return places.fingerprint(video, place, round(float(start or 0), 3), (words or "").strip(), quality,
+                              (far or "").strip())
+
+
+def env_words(prompt, styles):
+    """The new place's words (styles applied, LoRA tags out: Klein and Wan read plain words)."""
+    styled, _ = prompting.apply_styles(prompt or "", "", styles or [])
+    return prompting.split_loras(styled)[0].strip()
+
+
+def env_wan_prompt(words, far=""):
+    # the clean plate: Wan draws the place alone (the people go back on top after)
+    far = (far or "").strip().rstrip(".")
+    return (f"A handheld video moving through an empty place, with no people: {words.rstrip('.')}." +
+            (f" Far away: {far}." if far else "") +
+            " Everything in it moves naturally while the camera moves as in the video.")
+
+
+ENV_FINISH = {"Stones under the feet": "stones", "Lava crust and flow": "lava", "Heat shimmer and embers": "heat",
+              "One final grade (grain, vignette)": "grade"}
+
+
+def comp_rvm_file():
+    from . import comp
+    return comp.rvm_file(WEBUI_DIR)
+
+
+def first_shot_feet(video, plan):
+    """shot_feet for the first shot only (Preview a frame draws its keyframe 1 as Generate would)."""
+    import numpy as np
+    from . import camera
+    try:
+        plate = places.read_frames(video, plan["fps"], plan["start"], plan["seconds"], plan["width"], plan["height"],
+                                   plan["every"])
+        cuts = camera.find_cuts(plate)
+        plate_n, bounds = places.plan_parts(len(plate), cuts=cuts)
+        end = next((c for c in cuts if c < plate_n), plate_n)
+        first = [b for b in bounds if b < end]
+        track = camera.track(plate[:end])
+        reach, feet, shot_pts = shot_feet(plate[:end], first, (), track)
+        return reach.get(0), feet.get(0), shot_pts.get(0)
+    except Exception as e:  # noqa: BLE001 - the preview still draws, as before
+        print(f"[Video Studio] where the people stand: {type(e).__name__}: {e}")
+        return None, None, None
+
+
+def preview_environment(video, place, start, seconds, quality, prompt, styles, seed, relight=1.0, far=""):
+    """Preview a frame: Klein draws the new place on the video's first frame (without the people) and the filmed
+    people of that frame are put on it. Generate keeps this keyframe when the video, the words, the picture and the
+    seed have not changed."""
+    if not video:
+        return None, status_html("error", error="Upload the video first.")
+    words = env_words(prompt, styles)
+    if not words:
+        return None, status_html("error", error="Describe the new place in the prompt (for example: a volcano "
+                                                "landscape, the stream is a river of lava).")
+    if runner.busy():
+        return None, status_html("error", error="A video is being made: preview after it ends.")
+    seed = int(seed) if seed is not None and int(seed) >= 0 else random.randint(0, 2 ** 31 - 1)
+    plan = env_plan(video, start, seconds, quality)
+    folder = os.path.join(JOBS_DIR, "inputs", time.strftime("%Y%m%d-%H%M%S") + "-look")
+    from modules.call_queue import queue_lock
+    t0 = time.time()
+    reach, feet, shot_pts = first_shot_feet(video, plan)
+    with queue_lock:
+        try:
+            raw = draw_first_key(video, plan, words, place, seed, folder, far, reach=reach, feet=feet,
+                                 shot_pts=shot_pts)
+        except FrameCancelled:
+            return None, status_html("cancelled", note="preview stopped")
+    shown = quick_comp(video, plan, raw, relight, folder, words)
+    _ENV_LOOK.clear()
+    _ENV_LOOK[env_fingerprint(video, place, plan["start"], words, quality, far)] = (seed, raw)
+    return shown, status_html("done", 1.0, elapsed=time.time() - t0,
+                              note=f"the new place on the first frame (seed {seed}); Generate keeps this look")
+
+
+def generate_environment(prompt, negative, seed, upscale, int8, attention, styles, auto_sound, sound_words, preset,
+                         video, place, start, seconds, quality, strength, keep_people, relight, keep_sound,
+                         far="", finish=None, cancelled=None, on_job=None):
+    """Replace the environment: FLUX 3 Klein draws the new place on keyframes of the video, Wan 2.2 draws the clips
+    between them over the video's own motion, and the filmed people go back on top (see engine/environment.py)."""
+    nothing = gr.update()
+
+    def out(status, preview=nothing, video=nothing, details=nothing, last=nothing):
+        return status, preview, video, details, last
+
+    if not video:
+        yield out(status_html("error", error="Replace the environment needs the video."))
+        return
+    words = env_words(prompt, styles)
+    if not words:
+        yield out(status_html("error", error="Describe the new place in the prompt (for example: a volcano "
+                                             "landscape, the stream is a river of lava)."))
+        return
+    if flux3_glue() is None:
+        yield out(status_html("error", error="Replace the environment needs FLUX 3 Klein: it draws the new place on "
+                                             "the keyframes."))
+        return
+    gone = env_missing(preset)
+    if gone:
+        yield out(status_html("error", error="Some model files are missing: " +
+                              ", ".join(os.path.basename(models.file_path(k)) for k in gone) +
+                              " (download the Wan model in Models and the Replace a character files in that tab)."))
+        return
+    if runner.busy():
+        yield out(status_html("error", error="A video is already being made (it keeps going even if this page was "
+                                             "reloaded). Wait for it, press Stop, or press Show the last video."))
+        return
+    plan = env_plan(video, start, seconds, quality)
+    look = _ENV_LOOK.get(env_fingerprint(video, place, plan["start"], words, quality, far))
+    if look and (seed is None or int(seed) < 0 or int(seed) == look[0]):
+        seed = look[0]
+    else:
+        look = None
+        seed = int(seed) if seed is not None and int(seed) >= 0 else random.randint(0, 2 ** 31 - 1)
+    wan = env_wan_preset(preset)
+    pr = models.PRESETS[wan]
+
+    from modules.call_queue import queue_lock
+    from . import camera
+    import numpy as np
+    yield out(status_html("start", 0, note="waiting for Forge to be free"))
+    with runner.generation_queue(queue_lock, cancelled):
+        stage_dir = os.path.join(JOBS_DIR, "inputs", time.strftime("%Y%m%d-%H%M%S"))
+        os.makedirs(stage_dir, exist_ok=True)
+        source = _copy_input(video, stage_dir, "video")
+        place_copy = _copy_input(place, stage_dir, "place") if place else None
+        t0 = time.time()
+        yield out(status_html("picture", 0, note="following the camera through the video"))
+        plate = places.read_frames(source, plan["fps"], plan["start"], plan["seconds"], plan["width"], plan["height"],
+                                   plan["every"])
+        # an edited video: each shot gets a place of its own (carried across a cut, the place stayed while the
+        # filmed people jumped to the next shot, and the comp showed)
+        cuts = camera.find_cuts(plate)
+        plate_n, bounds = places.plan_parts(len(plate), cuts=cuts)
+        cuts = [c for c in cuts if c < plate_n]
+        track = camera.track(plate[:plate_n])
+        for c in cuts:
+            track[c] = np.eye(3)  # no camera motion across a cut
+        track_path = os.path.join(stage_dir, "track.npz")
+        np.savez(track_path, H=track)
+        yield out(status_html("picture", 0, elapsed=time.time() - t0, note="finding where the people stand"))
+        reach, feet, shot_pts = shot_feet(plate[:plate_n], bounds, cuts, track)
+        _FEET_CHECK.clear()
+        del plate
+        count = len(bounds) - 1
+        used = ((plate_n - 1) * plan["every"] + 1) / plan["fps"]
+        details = (f"{MODES['environment']} | {plan['width']}x{plan['height']} | {used:.1f} s at {plan['fps']:.2f} "
+                   f"fps from {plan['start']:.1f} s | " + (f"{len(cuts) + 1} shots, " if cuts else "") +
+                   f"{count} part{'s' if count > 1 else ''}, {len(bounds)} keyframes (FLUX 3 Klein) | seed {seed} | {wan}")
+        raws, shot = [], 0  # shot: the keyframe that starts the current shot
+        for k in range(len(bounds)):
+            if k == 0 and look:
+                # the previewed keyframe, if no one of the shot stands on its sky (Preview checked the same feet)
+                with Image.open(look[1]) as im:
+                    seen = np.asarray(im.convert("RGB"))
+                pts = [p for p in (feet.get(bounds[0]), shot_pts.get(bounds[0])) if p is not None and len(p)]
+                pts = _key_points(np.concatenate(pts) if pts else None, plan, seen.shape[1], seen.shape[0])
+                pts = pts[(pts[:, 1] >= 0) & (pts[:, 1] < seen.shape[0])]
+                lost = places.floating(seen, pts)
+                if lost > 0.05:
+                    look = None
+                else:
+                    _FEET_CHECK[0] = (lost, lost)
+            if k == 0 and look:
+                raws.append(look[1])
+                yield out(status_html("picture", 1 / len(bounds), note="keyframe 1: the previewed look"),
+                          preview=look[1], details=details)
+                continue
+            new_shot = k > 0 and bounds[k] in cuts
+            note = ("FLUX 3 Klein draws the new place on the first frame" if k == 0 else
+                    f"keyframe {k + 1} of {len(bounds)}: a new shot, FLUX 3 Klein draws the place on its first frame"
+                    if new_shot else
+                    f"keyframe {k + 1} of {len(bounds)}: the place carried with the camera, repaired by FLUX 3 Klein")
+            yield out(status_html("picture", k / len(bounds), elapsed=time.time() - t0, note=note), details=details)
+            try:
+                if k == 0:
+                    raws.append(draw_first_key(source, plan, words, place_copy, seed, stage_dir, far,
+                                               reach=reach.get(bounds[0]), feet=feet.get(bounds[0]),
+                                               shot_pts=shot_pts.get(bounds[0])))
+                elif new_shot:
+                    shot = k
+                    raws.append(draw_first_key(source, plan, words, place_copy, seed, stage_dir, far,
+                                               frame=bounds[k] * plan["every"], k=k, reach=reach.get(bounds[k]),
+                                               feet=feet.get(bounds[k]), shot_pts=shot_pts.get(bounds[k])))
+                else:
+                    raws.append(draw_next_key(raws[-1], camera.between(track, bounds[k - 1], bounds[k]), plan, k,
+                                              words, seed, stage_dir, first=raws[shot],
+                                              M0=camera.between(track, bounds[shot], bounds[k]),
+                                              feet=feet.get(bounds[k])))
+                    if os.path.isfile(os.path.join(stage_dir, f"key{k}-grounded.png")):
+                        shot = k  # the ground drawn here goes on; the shot's first keyframe has sky there
+            except FrameCancelled:
+                yield out(status_html("cancelled", note="keyframes stopped"))
+                return
+            except Exception as e:  # noqa: BLE001 - shown on the page
+                yield out(status_html("error", error=f"Drawing keyframe {k + 1} failed: {type(e).__name__}: {e}"))
+                return
+            yield out(status_html("picture", (k + 1) / len(bounds), elapsed=time.time() - t0,
+                                  note=f"keyframe {k + 1} of {len(bounds)} drawn"), preview=raws[-1])
+        fails = [f"keyframe {k + 1}: {a:.0%}" for k, (_, a) in sorted(_FEET_CHECK.items()) if a > 0.05]
+        check = ("feet check: FAIL (" + ", ".join(fails) + " of the feet on sky)" if fails else
+                 f"feet check: pass ({len(_FEET_CHECK)} keyframes" +
+                 (f", {sum(1 for b, a in _FEET_CHECK.values() if b > 0.05)} grounded" if
+                  any(b > 0.05 for b, _ in _FEET_CHECK.values()) else "") + ")") if _FEET_CHECK else ""
+        if check:
+            print(f"[Video Studio] {check}")
+            details += f" | {check}"
+        keys = [{"index": b, "path": places.fit_to(raw, plan["width"], plan["height"],
+                                                   os.path.join(stage_dir, f"key{k}.png"))}
+                for k, (b, raw) in enumerate(zip(bounds, raws))]
+        ups = models.upscaler_models()
+        far_info = {}  # each shot's far distance: plate frame of its first keyframe -> {band, drawn}
+        for k, b in enumerate(bounds):
+            f = os.path.join(stage_dir, f"key{k}-far.json")
+            if (k == 0 or b in cuts) and os.path.isfile(f):
+                with open(f, encoding="utf-8") as fh:
+                    far_info[str(b)] = json.load(fh)
+        spec = {
+            "far": far_info,
+            "mode": "environment", "prompt": env_wan_prompt(words, far), "negative": (negative or "").strip(),
+            "words": words, "finish": [ENV_FINISH[k] for k in (finish if finish is not None else ENV_FINISH)
+                                       if k in ENV_FINISH],
+            "source_video": source, "source_fps": plan["fps"], "start": plan["start"], "seconds": plan["seconds"],
+            "every": plan["every"], "part_frames": 40, "plate_frames": plate_n, "keyframes": keys, "cuts": cuts,
+            "track": track_path, "rvm_model": comp_rvm_file(), "place_image": place_copy,
+            "width": plan["width"], "height": plan["height"], "steps": int(pr["steps"]), "shift": float(pr["shift"]),
+            "cfg": 1.0, "seed": seed, "int8": bool(int8), "attention": attention,
+            "denoise_start_step": places.STRENGTHS.get(strength, 1), "keep_people": bool(keep_people),
+            "relight": float(relight), "keep_sound": bool(keep_sound),
+            "text_encoder": models.file_path(pr["text_encoder"]), "vae": models.file_path(pr["vae"]),
+            "experts": [{"path": models.file_path(k), "until_sigma": s, "label": label} for k, s, label in pr["experts"]],
+            "pose_detector": models.file_path("dw_det"), "pose_model": models.file_path("dw_pose"),
+            "sam_model": os.path.dirname(models.file_path("sam2")),
+            "cache_dir": CACHE_DIR, "output_dir": os.path.join(OUTPUT_DIR, time.strftime("%Y-%m-%d")),
+            "basename": f"{time.strftime('%H%M%S')}-environment-{seed}", "model_label": wan,
+            "film_model": models.film_model(), "interpolate": False,
+            "upscale": {"model": ups.get(upscale.split(" ", 1)[-1]), "scale": float(upscale.split(" ", 1)[0][1:])}
+            if upscale != UPSCALE_OFF else None,
+        }
+        os.makedirs(spec["output_dir"], exist_ok=True)
+        controls = {k: v for k, v in (("cancelled", cancelled), ("on_job", on_job)) if v is not None}
+        made = yield from _run_job(spec, details, out, nothing, **controls)
+    if made and auto_sound and not (keep_sound and plan["has_sound"]):
+        yield from _sound_after(made, (sound_words or "").strip() or words, out, nothing, details, **controls)
 
 
 def step_base(base, i, count):
@@ -1640,6 +2289,49 @@ def build():
                                                       "1 min per person)", info='Optional for photographic faces; leave off for drawn or 3D characters.')
                         rep_models = gr.Markdown(replace_models_markdown())
                         rep_download = gr.Button("Download the missing files", size="sm")
+                    with gr.Tab(MODES["environment"], id="environment", elem_id="vs_tab_environment") as environment_tab:
+                        gr.Markdown(elem_classes=["vs-hint"], value=(
+                            "The people in your video stay exactly as filmed; the place around them becomes a new "
+                            "one. **Describe the new place in the prompt**: what the ground, the water and the sky "
+                            "become (*a volcano landscape at dusk, the stream is a river of glowing lava*). FLUX 3 "
+                            "Klein draws the new place, empty, on the first frame and carries it with the camera to a "
+                            "few more keyframes, Wan 2.2 brings it to life between them, and the filmed people are cut "
+                            "out (SAM 2.1 and RVM) and put back on top with the new place's light on them. **Far away** "
+                            "draws what shows in the distance (a volcano) into the haze at the top, and **Finishing** "
+                            "puts stones under the feet, a moving crust on the lava, a dark smoky sky, heat and embers, and one grade over "
+                            "the whole picture. **Preview a frame** shows the look before the whole video."))
+                        with gr.Row():
+                            env_video = gr.Video(label="Video", elem_id="vs_env_video", height=360)
+                            env_look = gr.Image(label="The new place on the first frame", interactive=False,
+                                                elem_id="vs_env_look", height=360)
+                        with gr.Row(elem_id="vs_env_timing"):
+                            env_start = gr.Number(value=0, label="From (seconds)", precision=3, elem_id="vs_env_start")
+                            env_seconds = gr.Slider(1, ENV_MAX_SECONDS, value=10, step=.001,
+                                                    label="Seconds of the video to change", elem_id="vs_env_seconds")
+                            env_preview = gr.Button("Preview a frame", size="sm", elem_id="vs_env_preview")
+                        with gr.Row(elem_id="vs_env_options"):
+                            env_place = gr.Image(label="A picture of the new place (optional)", type="filepath",
+                                                 elem_id="vs_env_place", height=220)
+                            with gr.Column():
+                                env_strength = gr.Radio(list(places.STRENGTHS), value=places.DEFAULT_STRENGTH,
+                                                        label="How much of the place changes", elem_id="vs_env_strength")
+                                env_quality = gr.Dropdown(list(ENV_QUALITY), value=next(iter(ENV_QUALITY)),
+                                                          label="Quality of the new place", elem_id="vs_env_quality")
+                                env_relight = gr.Slider(0, 2, value=1, step=.1,
+                                                        label="The new place's light on the people",
+                                                        elem_id="vs_env_relight")
+                        env_far = gr.Textbox(label="Far away (optional): what shows in the distance", lines=1,
+                                             elem_id="vs_env_far",
+                                             placeholder="a huge volcano erupting, glowing lava falls down its "
+                                                         "dark slopes")
+                        env_finish = gr.CheckboxGroup(list(ENV_FINISH), value=list(ENV_FINISH),
+                                                      label="Finishing (on a glowing place: lava, fire)",
+                                                      elem_id="vs_env_finish")
+                        with gr.Row():
+                            env_keep_people = gr.Checkbox(value=True, elem_id="vs_env_keep_people",
+                                                          label="Keep the filmed people (cut out and put back on top)")
+                            env_keep_sound = gr.Checkbox(value=True, label="Keep the filmed sound",
+                                                         elem_id="vs_env_keep_sound")
                     with gr.Tab(MODES['ltx_audio'], id='ltx_audio', elem_id='vs_tab_ltx_audio') as audio_tab:
                         gr.Markdown(elem_classes=['vs-hint'], value='LTX: animate a picture to your audio. Speech and singing drive the video. '
                                     'An LTX model is selected automatically. Add the picture and recording, then describe the scene. '
@@ -1789,7 +2481,9 @@ def build():
                   prompt, negative, quality, seconds, seed, preset, steps, shift, cfg, sampler, int8, attention,
                   width, height, smooth, upscale, lora1, lora1_w, lora2, lora2_w, styles, auto_sound, sound_words,
                   rep_video, rep_char, rep_person, rep_start, rep_seconds, rep_quality, rep_fps, rep_mask, rep_keep,
-                  rep_steps, rep_relight, rep_char_person, rep_who, rep_faces] + ingredients + [ing_method, ltx_picture, ltx_recording, native_audio, frame_by] + rep_more
+                  rep_steps, rep_relight, rep_char_person, rep_who, rep_faces] + ingredients + [ing_method, ltx_picture, ltx_recording, native_audio, frame_by] + rep_more + [
+                  env_video, env_place, env_start, env_seconds, env_quality, env_strength, env_keep_people, env_relight,
+                  env_keep_sound, env_far, env_finish]
         def start_ingredients_download(name):
             models.DOWNLOADS.start(models.ingredients_missing())
             error = models.DOWNLOADS.status().get('error')
@@ -1866,8 +2560,15 @@ def build():
         rep_video.change(lambda video: (0, replacement_length(video)), inputs=[rep_video],
                          outputs=[rep_start, rep_seconds], queue=False)
         rep_start.change(replacement_length, inputs=[rep_video, rep_start], outputs=[rep_seconds], queue=False)
+        env_video.change(lambda video: (0, environment_length(video)), inputs=[env_video],
+                         outputs=[env_start, env_seconds], queue=False)
+        env_start.change(environment_length, inputs=[env_video, env_start], outputs=[env_seconds], queue=False)
+        env_preview.click(_guarded_preview(preview_environment),
+                          inputs=[env_video, env_place, env_start, env_seconds, env_quality, prompt, styles, seed,
+                                  env_relight, env_far],
+                          outputs=[env_look, status])
         audio_tab.select(audio_preset, inputs=[preset], outputs=[preset], queue=False)
-        for source_tab in [text_tab, image_tab, ingredients_tab, replace_tab, audio_tab]:
+        for source_tab in [text_tab, image_tab, ingredients_tab, replace_tab, environment_tab, audio_tab]:
             event = ui_event(source_tab.select, source_length, inputs=length_in, outputs=[seconds],
                              script='videoStudioMediaInputs', queue=False)
             ui_event(event.then, source_dimensions, inputs=dimensions_in, outputs=[width, height],

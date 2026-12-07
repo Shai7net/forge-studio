@@ -7,6 +7,10 @@
 #vs_main[data-vs-mode="replace"] #vs_quality,
 #vs_main[data-vs-mode="replace"] #vs_seconds,
 #vs_main[data-vs-mode="replace"] #vs_shape,
+#vs_main[data-vs-mode="environment"] #vs_quality,
+#vs_main[data-vs-mode="environment"] #vs_seconds,
+#vs_main[data-vs-mode="environment"] #vs_shape,
+#vs_main[data-vs-mode="environment"] #vs_smooth,
 #vs_main[data-vs-mode="i2v"] #vs_shape,
 #vs_main[data-vs-mode="ltx_audio"] #vs_shape { display: none !important; }
 /* Open dropdown lists drew see-through over the prompt box in this Forge theme. */

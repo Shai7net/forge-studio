@@ -9,7 +9,7 @@ function videoStudioOpenTab() {
 
 function videoStudioMode() {
     return {vs_tab_t2v: "t2v", vs_tab_i2v: "i2v", vs_tab_ingredients: "ingredients",
-            vs_tab_replace: "replace", vs_tab_ltx_audio: "ltx_audio"}[videoStudioOpenTab()] || "t2v";
+            vs_tab_replace: "replace", vs_tab_environment: "environment", vs_tab_ltx_audio: "ltx_audio"}[videoStudioOpenTab()] || "t2v";
 }
 
 function videoStudioSubmit(...args) {
@@ -114,9 +114,21 @@ function videoStudioTranslate() {
 }
 
 // Replace a character has its own length and quality: the shared ones are hidden while it is open.
+// Replace the environment: the prompt describes the new place, not a motion.
+const VS_ENV_PLACEHOLDER = "Describe the new place, in English, e.g. 'a volcano landscape at dusk, the stream is a " +
+    "river of glowing lava, black volcanic rock, smoke and embers in the air'";
 function videoStudioSyncControls() {
     const main = gradioApp().getElementById('vs_main'), mode = videoStudioMode();
     if (main && main.dataset.vsMode !== mode) main.dataset.vsMode = mode;
+    const prompt = gradioApp().querySelector('#vs_prompt textarea');
+    if (!prompt) return;
+    if (prompt.dataset.vsPlaceholder === undefined) prompt.dataset.vsPlaceholder = prompt.placeholder;
+    const want = mode === "environment" ? VS_ENV_PLACEHOLDER : prompt.dataset.vsPlaceholder;
+    if (prompt.dataset.vsPlaceholderEn !== want) {
+        prompt.dataset.vsPlaceholderEn = want;
+        prompt.placeholder = want;
+        if (window.hebrewUi && window.hebrewUi.refresh) window.hebrewUi.refresh(prompt.closest('#vs_prompt'));
+    }
 }
 
 document.addEventListener("click", (e) => {
@@ -297,3 +309,29 @@ onUiLoaded(() => {
         button.title = "Send the picture to Video Studio: Image to Video";
     }
 });
+
+// Replace the environment: a tooltip on every option (Forge's hints.js shows window.titles by the label's text; the
+// Hebrew interface translates them from its dictionary)
+(function() {
+    const hints = {
+        "From (seconds)": "Where in the video the change starts.",
+        "Seconds of the video to change": "How long a part of the video is changed, from the start time (up to 30 s). Longer takes longer: 10-15 minutes per 5 seconds at 480p, about 55 minutes for 22 seconds.",
+        "Preview a frame": "FLUX 3 Klein draws the new place on the first frame and the filmed people are put on it, in about a minute and a half. Generate keeps this look when nothing above has changed.",
+        "A picture of the new place (optional)": "A photo or drawing of the place to turn into. Klein takes its look; the layout of the ground still comes from the video.",
+        "How much of the place changes": "Strong: a new place on the same layout of the ground. Gentle: the same place in a new look, keeping more of its shapes.",
+        "Quality of the new place": "The size the new place is drawn at. 480p is tested on an 8 GB card; 576p is sharper and slower. The finished video is enlarged after.",
+        "The new place's light on the people": "How much the new place's light and colour fall on the filmed people: 0 leaves them as filmed, 1 matches them to the place (glow from lava, its darkness), 2 is stronger.",
+        "Far away (optional): what shows in the distance": "Drawn into the top of the first frame, behind everything: a volcano, a city skyline, mountains. Leave it empty to let the prompt decide.",
+        "Finishing (on a glowing place: lava, fire)": "Passes over the finished picture. On a place without glowing ground only the final grade runs.",
+        "Stones under the feet": "Dark stones appear under the feet that stand on glowing ground, so nobody seems to walk in lava.",
+        "Lava crust and flow": "A cooled crust that moves with the flow over the glowing ground, the ground's light on the place, and a dark, smoky sky lit from below.",
+        "Heat shimmer and embers": "The air over the glow shimmers and sparks rise from it, some in front of the people.",
+        "One final grade (grain, vignette)": "One look over people and place together: soft bloom on the glow, a filmic curve, film grain and a vignette.",
+        "Keep the filmed people (cut out and put back on top)": "The people are cut out of the video (DWPose, SAM 2.1, RVM) and put back over the new place, lit by it. Off: the whole picture is redrawn.",
+        "Keep the filmed sound": "The video's own sound goes into the result.",
+    };
+    // a button's text starts with a space (Gradio's icon slot), and hints.js matches the text exactly
+    hints[" Preview a frame"] = hints["Preview a frame"];
+    const apply = () => { if (window.titles) Object.assign(window.titles, hints); else setTimeout(apply, 500); };
+    apply();
+})();

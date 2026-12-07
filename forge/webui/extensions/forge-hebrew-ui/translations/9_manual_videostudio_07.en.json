@@ -1,0 +1,77 @@
+[
+ {
+  "i": 0,
+  "en": "Where in the video the change starts.",
+  "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ },
+ {
+  "i": 1,
+  "en": "How long a part of the video is changed, from the start time (up to 30 s). Longer takes longer: 10-15 minutes per 5 seconds at 480p, about 55 minutes for 22 seconds.",
+  "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ },
+ {
+  "i": 2,
+  "en": "FLUX 3 Klein draws the new place on the first frame and the filmed people are put on it, in about a minute and a half. Generate keeps this look when nothing above has changed.",
+  "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ },
+ {
+  "i": 3,
+  "en": "A photo or drawing of the place to turn into. Klein takes its look; the layout of the ground still comes from the video.",
+  "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ },
+ {
+  "i": 4,
+  "en": "Strong: a new place on the same layout of the ground. Gentle: the same place in a new look, keeping more of its shapes.",
+  "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ },
+ {
+  "i": 5,
+  "en": "The size the new place is drawn at. 480p is tested on an 8 GB card; 576p is sharper and slower. The finished video is enlarged after.",
+  "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ },
+ {
+  "i": 6,
+  "en": "How much the new place's light and colour fall on the filmed people: 0 leaves them as filmed, 1 matches them to the place (glow from lava, its darkness), 2 is stronger.",
+  "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ },
+ {
+  "i": 7,
+  "en": "Drawn into the top of the first frame, behind everything: a volcano, a city skyline, mountains. Leave it empty to let the prompt decide.",
+  "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ },
+ {
+  "i": 8,
+  "en": "Passes over the finished picture. On a place without glowing ground only the final grade runs.",
+  "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ },
+ {
+  "i": 9,
+  "en": "Dark stones appear under the feet that stand on glowing ground, so nobody seems to walk in lava.",
+  "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ },
+ {
+  "i": 10,
+  "en": "A cooled crust that moves with the flow over the glowing ground, the ground's light on the place, and a dark, smoky sky lit from below.",
+  "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ },
+ {
+  "i": 11,
+  "en": "The air over the glow shimmers and sparks rise from it, some in front of the people.",
+  "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ },
+ {
+  "i": 12,
+  "en": "One look over people and place together: soft bloom on the glow, a filmic curve, film grain and a vignette.",
+  "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ },
+ {
+  "i": 13,
+  "en": "The people are cut out of the video (DWPose, SAM 2.1, RVM) and put back over the new place, lit by it. Off: the whole picture is redrawn.",
+  "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ },
+ {
+  "i": 14,
+  "en": "The video's own sound goes into the result.",
+  "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ }
+]

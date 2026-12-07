@@ -258,6 +258,234 @@ jumped to the partner. Each frame's skeleton is the detected body whose points l
 Each frame's area also covers its two neighbours on each side: the VAE packs four frames into one latent frame, and
 a fast-moving skirt otherwise left traces in the background that came out as white smoke.
 
+## Replace the environment (video to video)
+
+The people of a video stay exactly as filmed; the place around them is drawn anew (a volcano, a snowfield, a
+neon city). It is a VFX comp, built from models that fit an 8 GB card, after the way Mickmumpitz shoots AI VFX
+(a prepared plate is what the video model starts from, keyframes set the look, the real people go back on top):
+
+1. **The camera (in Forge).** The background's motion between each pair of frames is one homography: corners are
+   followed with Lucas-Kanade and the homography is fitted with RANSAC, so people who move on their own fall out as
+   outliers (`videostudio/camera.py`). Chained, these carry a picture made for one frame to any other frame.
+   **An edited video** (several shots) is cut into its shots first: a cut changes most of the picture at once
+   (thumbnails 14-18 apart against at most 5 for a fast camera, and their colours stop matching). Each shot gets a
+   place of its own - its first frame a keyframe drawn anew, no part, no FILM frame and no camera motion across the
+   cut, the matte, the stones, the crust and the people's light starting again. Carried across a cut, the place
+   stayed while the filmed people jumped to the next shot, and the comp showed. A shot of under 5 plate frames at
+   the very end is left out.
+2. **A clean plate (FLUX 3 Klein, in Forge).** Klein's edit draws the new place on the first frame **without the
+   people** (**Preview a frame** shows it, with the filmed people of that frame put back on top, and Generate keeps
+   it). Every next keyframe (one per ~2.5 s) is what the camera already saw, carried along the camera track (from
+   the first keyframe directly where it can, so nothing is redrawn twice), and Klein repairs only the new areas past
+   the edges, colour-matched and blended over a wide soft band. Klein usually redraws the whole picture a little
+   moved and larger (7% down and 2% larger, measured, when the camera tilted up), so its repair is first laid back
+   over the carried picture (a similarity transform from ORB matches; `camera.align_repair`): blended unaligned,
+   the band showed a second, fainter volcano beside the first. What Klein is given past the old edge is a soft
+   blur, not the edge column repeated: from those straight streaks and the line where they began it drew a post
+   standing at the side of the picture, which the video model then kept (`camera.soften_new`). Taking Klein's whole picture each time drifted: every
+   edit re-encodes it, and by the sixth keyframe the place had turned blue, soft and noisy. Klein also likes to lower
+   the horizon for a dramatic sky, which left far-away people floating in it, so the prompt says where the ground
+   ends, measured from the frame's own sky. Before any keyframe is drawn, YOLO 11 finds everyone on every fourth
+   frame (it finds the small people far away that a matte model leaves out) and their feet are carried back along
+   the camera track to the shot's first frame: the horizon and the far distance stay above the highest point anyone
+   stands on during the shot, so someone who walks up a path later in the shot does not walk into a sky drawn there.
+   The far distance (a volcano) is drawn into at least the top 18% only when the camera sees a horizon: the filmed
+   frame shows sky (4% or more), or Klein's clean plate has at least 8% of haze or sky above its ground. With
+   neither (a camera looking down), the clean plate's own textured distant ridge stays. (The filmed sky counts
+   because Klein may draw trees up to the top edge, which measured as no haze at all, and that shot lost its
+   volcano.) Forced to 18% there, the far words painted a smooth violet mound with a glowing cut-out edge over the
+   ridge, whose outline stayed above it as a second line. How far down the far distance reaches, and whether a far
+   subject was drawn, goes to the finishing passes (`key{k}-far.json`, the job's `far`).
+   Where the camera tilts back up past what the previous keyframe saw, the carried picture there is the first
+   keyframe's alone (`camera.next_key`): blended half and half with the previous keyframe's repeated last row, it
+   brought pale vertical streaks into the sky that every later keyframe and the video kept.
+   Each keyframe is then checked: if the people's feet on that frame stand in its sky (the run of bright grey or
+   blue from the top of each column), the part of it under and around those people - from the top down to just
+   below their feet, a fifth of the frame wider on each side - is dropped and drawn again by Klein as ground, with
+   the horizon above the highest of them, and the one with fewer feet in the air is kept. (Drawing the whole
+   keyframe again did nothing on a carried keyframe: the old sky came back with the carry.) A redrawn keyframe
+   starts the carry again, so the keyframes after it are carried from it, and the shot's first keyframe is checked
+   against everyone's feet over the whole shot, since every later one is carried from it. The check ends as one
+   line in the Generate details: "feet check: pass" or "feet check: FAIL" with the keyframe and its share of feet
+   in the sky. Where someone stands above a carried keyframe's old top edge, the
+   ground there is Klein's repair, told that the ground goes on to the top, not the smoke continued upwards.
+   Klein filled the spot a person was taken from with a wisp of smoke; the people walked through that spot later
+   and stood in a pale fog, so the words ask for the ground there as solid as around it, with no smoke or mist. Each keyframe is a one-reference edit: given two references, Klein drew
+   the second one again and ignored the edit. A picture of the new place (optional) goes along as a second reference
+   on the first keyframe only. No side edge stays dark or empty: a band at the edge that is darker than the band
+   next to it and flat across (a dark border Klein drew, an edge column repeated where no keyframe sees) is
+   replaced by its neighbour's mirror, on the keyframes and again on every finished frame (`camera.edge_guard`).
+   A softer, textured darkening toward a side on a keyframe Klein drew from scratch (a vignette, measured 55 -> 42
+   over a tenth of the width) is lifted back to the light just inside it (`camera.lift_edges`): carried in as the
+   camera panned, it stood beside the side strip as a dark vertical band. It is measured row by row, each edge
+   pixel against its own row just inside, from the upper quarter of those ratios, and only a gradual fall-off
+   counts: a vignette darkens every row evenly toward the edge, a tree trunk or rock standing at the edge darkens
+   only its own rows and is a step. (Taken from column means, a trunk over half the height counted as a vignette and
+   the snow under it was lifted into a pale vertical strip.)
+   Mirroring any darker edge band also mirrored a lava crack next to a dark rock into a symmetric strip, so the
+   band must be flat as well. Above the top edge, when the camera tilts up into a smooth sky or smoke, the seen
+   picture is continued as smoke or sky (`camera.extend_up`) instead of Klein's repair, which drew a second ridge
+   there; over treetops or buildings (a detailed top) Klein's aligned repair continues them, since a smooth band
+   there read as a grey stripe across a forest. A slanted side edge (the camera turned a little) is not a tilt up:
+   the top rows of the columns beside it are unseen too, and the smoke continued from them stood down the side as
+   a grey pillar. A side edge is told from a top edge by its steepness (a tilt's top line stays near level even
+   when the camera rolls); counting the fully unseen rows of a tilt as a side strip left the whole top to Klein,
+   which drew a second volcano over the first. Below that edge too, in the soft band where the seen picture fades
+   out, it fades into the continued smoke and not into Klein's repair, whose volcano (drawn higher up) showed
+   through there as a faint second cone. A narrow side strip (under a fifth of the width) where Klein's repair does not continue the seen
+   picture - it had redrawn the place from another height, smoke where the carried picture has ground - is the
+   seen picture next to it shifted over the strip instead (`camera.mirror_sides`, measured per row in LAB),
+   mirrored only in the last few pixels at the edge; a wide mirror showed its fold as a light line and made
+   stones a symmetric pile. The shifted band is a copy, so a thing of its own in it (a cairn on the skyline) stood
+   beside itself: in rows of smooth smoke or sky (where a thing stands out as a silhouette), a blob bigger than a
+   stone and far from its row's median is taken out of the copy - the row's own colour with the next band's fine
+   texture, fading in from the seen edge, so the thing goes on a little and melts into haze instead of ending at a
+   straight line. Not in rows of rough ground: a dark patch there is ground, and washing it out made the strip a
+   pale flat column again. Klein's repair is no way out: it had a cairn of its own at the edge. Not where something glows next to the edge: a lava crack copied there became a
+   symmetric blot the video model kept.
+   **No plants the words did not ask for**: a keyframe that kept a plant of the video (measured by excess green,
+   `places.green_mask`; a darkened bush is below any saturation test) has that plant filled from the ground
+   around it first and then repaired by Klein as ground (`ui.redraw_green`). Greyed instead of filled, Klein
+   drew it as a dark soft patch. Skipped when the words ask for green.
+   **Far away** (optional, e.g. *a huge volcano erupting, glowing lava falls down its dark slopes*) is drawn after
+   the clean plate, by a masked Klein edit of only the haze or sky above the ground on the first keyframe (the band
+   is measured: the rows from the top with little detail and no glow). Put in the main words instead, Klein composed
+   a new view around the volcano and dropped the horizon to a third of the picture, so the far people floated again.
+   The later keyframes carry it along with the rest, and Wan is told about it.
+3. **The people (DWPose + SAM 2.1 + RVM).** Everyone found on the first frame is followed by SAM 2.1 as an object of
+   their own. When someone new walks in (two checks in a row), the tracking window is cut there and starts again
+   with everyone followed so far plus the new person. Someone found late was usually there before (DWPose missed
+   a small child far away on the first checks, and a newcomer must be seen twice): SAM follows them backwards from
+   there to the shot's start, until they are out of view or their mask jumps; without it a child standing in the
+   shot from its first frame was missing for its first second. RVM's matte is joined to it near the people, which adds what
+   they hold and wear (a backpack SAM's body points left out). A small part of the matte beside someone but not
+   joined to them - the head of a flower held by a stem too thin for both mattes - is joined back along RVM's soft
+   matte where that runs to them as a thin line (the stem, found as the strongest path through the soft matte).
+   **What a hand holds.** RVM often has nothing there while a small held thing moves at arm's length (a carnation
+   held out was empty in its matte for 1.5 s), and later its soft cloud beside the stem pulled in a grey patch of
+   the filmed street. So a part of SAM's matte apart from the body, no bigger than half a hand's box, within two
+   hand sizes of one of DWPose's hands, not taller than wide and with no body keypoint in it (not a person), is
+   what that hand holds: it is joined to the hand along the thin line the frame itself shows (pixels that differ
+   from their 7 px median; the weakest fifth of the path must stand out; a small price per pixel keeps a blurred
+   stem straight), and RVM's pixels within its own size of the part and its stem are left out. It counts only
+   when held parts are found on 5 of the 9 frames around (a far child's head beside a raised hand for two frames
+   is not held). Frames where SAM lost the held part for a moment (up to 6 frames, same shot) get it back from a
+   nearby frame that has it: looked for around where it was by colour over its shape, taken only when the best
+   match is clearly better than the area around it (half the typical error), then joined to the hand the same
+   way (the stem may be motion-blurred there). A held thing has its own alpha: no erosion and a hard edge (0.6 px),
+   and in the comp it is treated like skin - a quarter of the ambient colour pull and of the relight, no light
+   wrap and no "low sun" rim calming (a red flower read as warm backlight) - so a carnation stays pink and its
+   stem shows (chroma 16 -> 24 of the filmed 47 on a snowy forest, where the place's darker light takes the
+   rest). Otherwise a part beside someone is left out, since alone it floated in the air as a blob. The cut loses a pixel at its edge, which still holds
+   the filmed background, and gets a soft edge; on the edge no channel may be brighter than the person just inside
+   it (despill), so no light fringe shows on a dark place. DWPose's feet are kept for the stones (below).
+   **What someone sits on** goes with them: for everyone DWPose sees sitting (thighs near level), SAM is asked
+   about points beside and below their hips, and a mask that is a thing of its own (not a person, not the whole
+   ground) reaching the hips - a bench, a chair, a low wall - is followed and kept from the video like the people.
+   The place is drawn empty, and a bench drawn somewhere else left a woman sitting on the air.
+4. **The place (Wan 2.2 I2V, first + last frame).** The keyframes carried to every frame make the prepared plate.
+   One clip is drawn between each pair of keyframes, starting from its stretch of the plate noised to the chosen
+   strength (**Strong**: from step 1 of 4, high-noise expert for one step; **Gentle**: from step 2, the low-noise
+   expert only), so the camera move stays and the place comes alive (flowing lava, smoke, light). Wan draws the
+   place empty: the people never go through it, so they cannot leave ghosts. The plate is every second frame of a
+   24-60 fps video; FILM draws the frames between. Each expert loads once for all the parts.
+5. **The finish of the plate** (`videostudio/look.py`, **Finishing**; the lava, stones and heat passes run only
+   when the place has glowing ground):
+   * green plants the keyframes kept turn to the place's ash (unless the words ask for green), found by excess
+     green rather than saturation, since a graded bush is dark and dull green;
+   * **Lava crust and flow**: thin veins far away on the ground are dropped (they read as floating squiggles; above
+     the horizon nothing is dropped, so a far volcano keeps its crater and the lava run down its slope), and the channels
+     get a cracked black crust with bright gaps, open in the hot core of wide channels (on the ground only: over a
+     far crater the crust became a ring of cracked cells, a glowing portal on the volcano's side). The crust is a Voronoi
+     crack texture on two flow-map phases: carried with the camera track and along the channel (structure tensor
+     of the channel mask, toward the camera), each phase reset while its weight is zero, with a slow pulse;
+   * **Stones under the feet**: where DWPose finds a foot planted (still between two checks once the camera's
+     motion is taken out; a carried child's feet are skipped), a dark stone is put on the ground and held there along
+     the camera track for a few seconds either side, only where the plate glows under it, with a hot rim;
+   * the glow lights the ground around it, falling off with distance (on the ground only: spread over a far
+     crater's smoke and cone it made a round glowing disc), and the far field sinks into smoke lit from below;
+   * **a dark sky** (with Lava crust and flow): the bright, grey, unlit top of the picture - a pale overcast reads
+     as a cloudy day, not an active volcano - is graded to heavy charcoal and brown, darkest at the top, lit orange
+     from below where it meets the ground and over the glow, its cloud shapes kept (a little stronger than drawn).
+     Smoke the crater lights is darkened too (only the lava itself is kept bright: left out, the crater-lit smoke
+     stayed as a round orange disc around the crater), turned from pink to orange, and the crater's pale core
+     to deep orange: left bright in a darkened sky it read as a round sun. It stays lighter than the dark ground, so
+     the volcano's outline reads;
+   * **Heat shimmer and embers**: the plate (never the people) wavers just above the glow, and embers rise from it
+     with motion blur, carried with the camera.
+   * the heights of these passes (the far field, the sky, the ground's lava and light, the crater's light) were laid
+     out for a camera that sees a horizon. For a shot whose camera looks down they follow how far down its far
+     distance reaches (scaled by its band against 18%, at least 0.3), the orange from below goes only where
+     something glows near, and a thin strip of far land with no far subject drawn takes the ground's colour family
+     (its brightness and texture kept): at the fixed heights the passes laid a pink sky with an orange cut-out
+     outline over it, haze over near ground and a crater's light column over lava spots on the ground.
+     At the sky's boundary (found on the smoothed mask, so stony ground is not taken for one) a pixel that is half
+     sky, half ridge is finished as that mix of its brightest and darkest neighbours' finished colours, and the
+     sharpening there keeps texture only: given the mask's share of the darkening it came out darker than both sides
+     (a dark hairline like a crack) or paler (a glowing line), and the sharpening rang along the ridge.
+6. **The comp.** The filmed people over the finished plate: their blacks and light level matched to the ground
+   around them (filmed daylight is flatter and brighter than a dark place, and that alone made them look pasted
+   in), the place's tint, warm light from the glow stronger toward their feet and on the edges that face it (a
+   rim), a little of the background wrapped over the edge and a soft contact shadow. The rim and the wrap reach only
+   a few pixels in (a distance transform), so a thin leg keeps its own colour instead of turning pale and
+   see-through; their blacks go down to the ground's but are never lifted above their own (a hazy drawn ground
+   has grey blacks, and matching those halved the people's contrast with raised blacks - measured 0.5 x + 19 - so
+   they read as pale figures in a fog); very dark pixels are lifted evenly rather than by a large gain, which
+   turned their colour noise into blue specks; the haze and the bloom are kept off the people. In a place with no
+   fire of its own (snow, a forest, a night street) the people take its ambient light instead: its colour, more in
+   their shadows (a cool fill from the sky), the filmed key light's colour taken off their highlights (a low warm
+   sun on the hair and shoulders turned to the colour of the rest of them), and a little less exposure where the
+   new place is darker than the filmed one. Then three measured steps in LAB against the drawn place right around
+   them (by eye, the street sun stayed on the hair and a vest stayed street-bright): their colours spread around the
+   place's own cast no more than the place's colours do (a dim forest is grey-blue; measured on the snowy forest,
+   gloves went from b +6 to about the snow's -12), warm highlights pulled to the colour of the place's own
+   highlights (not a green-yellow vest), and their near-whites (bright and near-neutral: gloves, not a vest) no
+   brighter than the place's diffuse white (at most 0.65x; measured: gloves at the snow's shadow, the people's mean
+   lightness 62-68 -> 55-59 in a dusk forest). Skin hues get a quarter of the colour changes, so faces stay natural. A place of fire keeps the warm
+   light from the glow. Measurements are smoothed over time so the
+   light does not flicker. Matching a bright daylight film to a dark place takes their contrast down (measured
+   0.45x on a man walking over lava), and their own texture went with it, so the jeans read as soft and
+   see-through though their matte was solid: their local detail (above a 1.5 px blur at the source size) is kept
+   at the square root of that gain instead (legs 10.4 -> 13.8 in sharpness at the same brightness), and so is
+   the middle-scale detail well inside them (to 6 px), where a soft, low-bitrate source keeps most of its texture
+   (+25% on a man filmed close).
+   **One final grade** then goes over people and place together: bloom from the glow (over
+   the horizon a far crater's light goes up into its smoke as a narrow column lit from below, broken by the
+   smoke's shapes, instead of a round bloom that read as a sun; only where a far subject was drawn), one
+   curve (warm only on a place of fire), grain and a slight vignette, the step that makes the layers sit together.
+7. **Enlarging.** Real-ESRGAN enlarges the finished video, but it paints small, soft filmed people into smears,
+   so the people are put back from a plain Lanczos enlargement of the comp (lightly sharpened), and the grain goes
+   on after, once, over everything at the final size. Smooth areas of the place (sky, haze, smoke, snow) and a few
+   pixels around them take the plain enlargement too (`post.smooth_from_plain`): Real-ESRGAN adds nothing there
+   and drew a dark outline along their edges (a distant ridge against the sky: 3.2 levels deep, 18 at worst,
+   against 0.7 for the plain enlargement). The video's own sound is put back.
+
+Check videos are left in the job's work folder: `people.mp4` (the matte), `plate.mp4` (the carried keyframes),
+`background.mp4` (the drawn place) and `comp.mp4` (the comp before enlarging). Turn off **Keep the filmed people**
+to get the empty place alone.
+
+Measured on an 8 GB RTX card at 480p: Preview a frame 75-90 s; Generate 9-15 minutes for 5.5 s (9 for a steady
+landscape clip with 3 keyframes, 15 for a moving portrait clip with a cut and 6) and 52 minutes for 22 s of an
+edited video with 3 shots: keyframes 10.6 min (13, ~50 s each), people 4.6 min, Wan 9.7 min with its conditions,
+decode 1.9, FILM 1.0, finish and comp 12.0, enlarging 4.4, the people put back sharp with the grain 3.4. The card
+peaked at 7.3 GB. **Stop** ends a job within a second, at any step, and frees the card.
+
+Limits:
+* The place is drawn for the camera's view; a camera that turns far away from what the keyframes saw makes Klein
+  invent the rest at the next keyframe, and a fast whip pan can show the seam between the two for a moment.
+* People are cut from the filmed video at its own sharpness; a soft phone video stays soft (they are not
+  re-drawn). Hair and motion blur are cut with RVM's soft edge, but a person crossing a very busy background can
+  keep a little of it in their hair.
+* Light that is part of the filmed picture stays in its shape: a low sun behind someone still lights the same side
+  of their hair. The comp takes its warm colour off and matches their level to the place, but does not move it.
+* Only what people sit on is kept from the video; what they lean on or hold large (a car, a door) is redrawn.
+* Nothing in the new place touches the people: they cast a soft contact shadow and take the place's light, but do
+  not splash lava or leave footprints in snow; the stones under their feet are only for glowing ground.
+* The finishing passes are written for a glowing place (lava, fire); on any other place only the grade runs.
+* An edited video gets a new place for every shot, drawn from that shot's first frame: they share the words but
+  not the exact layout, so a cut shows the same kind of place, not the same spot from another angle.
+* Far away: Klein draws a clean, simple cone for "a volcano"; ask for its shape in the words if it matters.
+
 ## The Wan model
 
 Wan 2.2 I2V A14B with the lightx2v 4-step distillation of 2026-04-12 (`lightx2v/Wan2.2-Distill-Models`), as GGUF
