@@ -262,7 +262,12 @@ a fast-moving skirt otherwise left traces in the background that came out as whi
 
 The people of a video stay exactly as filmed; the place around them is drawn anew (a volcano, a snowfield, a
 neon city). It is a VFX comp, built from models that fit an 8 GB card, after the way Mickmumpitz shoots AI VFX
-(a prepared plate is what the video model starts from, keyframes set the look, the real people go back on top):
+(a prepared plate is what the video model starts from, keyframes set the look, the real people go back on top).
+
+**Models it needs.** FLUX 3 Klein, a Wan 2.2 model from Models, and the Replace a character files (SAM 2.1,
+DWPose). Its two small helpers, YOLO 11 segmentation (`models/yolo/yolo11m-seg.pt`, 45 MB, the feet check) and
+RVM (`models/time-strata/rvm_resnet50_fp32.onnx`, 107 MB, the soft people matte, shared with Time Strata), are
+downloaded by the tab itself on the first Preview or Generate and checked by size and sha256.
 
 1. **The camera (in Forge).** The background's motion between each pair of frames is one homography: corners are
    followed with Lucas-Kanade and the homography is fitted with RANSAC, so people who move on their own fall out as

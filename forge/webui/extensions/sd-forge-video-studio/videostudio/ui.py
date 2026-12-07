@@ -1138,6 +1138,18 @@ def env_missing(preset):
     return [k for k in keys if not models.present(k)]
 
 
+def env_fetch_helpers():
+    """Fetches YOLO 11-seg and RVM when missing (Preview and Generate both use them). An error text, or None."""
+    for key in models.env_helpers_missing():
+        name = os.path.basename(models.file_path(key))
+        print(f"[Video Studio] downloading {name} for Replace the environment")
+        try:
+            models.fetch_one(key)
+        except Exception as e:  # noqa: BLE001 - shown to the user
+            return f"Could not download {name} ({type(e).__name__}: {e}). Check the connection and press again."
+    return None
+
+
 def env_plan(video, start, seconds, quality):
     """What the job will do with this video: sizes, frame rate, plate step, parts and their keyframes."""
     import cv2
@@ -1546,6 +1558,9 @@ def preview_environment(video, place, start, seconds, quality, prompt, styles, s
                                                 "landscape, the stream is a river of lava).")
     if runner.busy():
         return None, status_html("error", error="A video is being made: preview after it ends.")
+    err = env_fetch_helpers()
+    if err:
+        return None, status_html("error", error=err)
     seed = int(seed) if seed is not None and int(seed) >= 0 else random.randint(0, 2 ** 31 - 1)
     plan = env_plan(video, start, seconds, quality)
     folder = os.path.join(JOBS_DIR, "inputs", time.strftime("%Y%m%d-%H%M%S") + "-look")
@@ -1597,6 +1612,12 @@ def generate_environment(prompt, negative, seed, upscale, int8, attention, style
         yield out(status_html("error", error="A video is already being made (it keeps going even if this page was "
                                              "reloaded). Wait for it, press Stop, or press Show the last video."))
         return
+    if models.env_helpers_missing():
+        yield out(status_html("start", 0, note="downloading the people finder and matte (150 MB, once)"))
+        err = env_fetch_helpers()
+        if err:
+            yield out(status_html("error", error=err))
+            return
     plan = env_plan(video, start, seconds, quality)
     look = _ENV_LOOK.get(env_fingerprint(video, place, plan["start"], words, quality, far))
     if look and (seed is None or int(seed) < 0 or int(seed) == look[0]):

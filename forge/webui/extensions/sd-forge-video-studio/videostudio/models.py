@@ -62,6 +62,15 @@ FILES = {
                    url=HF + "yzd-v/DWPose/resolve/main/yolox_l.onnx"),
     "dw_pose": dict(path="../ControlNetPreprocessor/openpose/dw-ll_ucoco_384.onnx", size=134399116,
                     url=HF + "yzd-v/DWPose/resolve/main/dw-ll_ucoco_384.onnx"),
+    # Replace the environment: YOLO 11 segmentation finds the small far-away people (the feet check) and RVM cuts the
+    # people out with soft hair edges (shared with Time Strata, which keeps it in models/time-strata)
+    "env_people": dict(path="../yolo/yolo11m-seg.pt", size=45400152,
+                       sha256="eb9a06f63e2206c35d68d839b08c362429ebecf933ad54c1ad68b2fd001c17cf",
+                       url="https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11m-seg.pt"),
+    "env_matte": dict(path="../time-strata/rvm_resnet50_fp32.onnx", size=107479165,
+                      sha256="25db300fcb6ee27f941a1b52c97856e8d1f13c7f35817f81a612f89af0e8a85c",
+                      url="https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/"
+                          "rvm_resnet50_fp32.onnx"),
 }
 INGREDIENT_FILES = ["phantom_q3", "umt5", "vae21"]
 
@@ -181,25 +190,11 @@ class Download:
         try:
             base = 0
             for k in keys:
-                info = FILES[k]
                 dest = file_path(k)
-                os.makedirs(os.path.dirname(dest), exist_ok=True)
                 with self.lock:
                     self.state["text"] = os.path.basename(dest)
-                _fetch(info["url"], dest, lambda n: self._progress(base + n))
-                if os.path.getsize(dest) != info["size"]:
-                    raise RuntimeError(f"{os.path.basename(dest)}: size {os.path.getsize(dest)} != {info['size']}")
-                if info.get('sha256'):
-                    with self.lock:
-                        self.state['text'] = 'Verifying ' + os.path.basename(dest)
-                    digest = hashlib.sha256()
-                    with open(dest, 'rb') as source:
-                        for block in iter(lambda: source.read(8 << 20), b''):
-                            digest.update(block)
-                    if digest.hexdigest() != info['sha256']:
-                        os.replace(dest, dest + '.invalid')
-                        raise RuntimeError('Checksum mismatch: ' + os.path.basename(dest))
-                base += info["size"]
+                fetch_one(k, lambda n: self._progress(base + n), lambda: self._text('Verifying ' + os.path.basename(dest)))
+                base += FILES[k]["size"]
         except Exception as e:
             with self.lock:
                 self.state["error"] = f"{type(e).__name__}: {e}"
@@ -210,6 +205,39 @@ class Download:
     def _progress(self, n):
         with self.lock:
             self.state["done"] = n
+
+    def _text(self, text):
+        with self.lock:
+            self.state["text"] = text
+
+
+def fetch_one(key, on_bytes=lambda n: None, on_verify=lambda: None):
+    """Fetches one file in the calling thread and checks its size (and sha256 when known)."""
+    info = FILES[key]
+    dest = file_path(key)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    _fetch(info["url"], dest, on_bytes)
+    if os.path.getsize(dest) != info["size"]:
+        raise RuntimeError(f"{os.path.basename(dest)}: size {os.path.getsize(dest)} != {info['size']}")
+    if info.get('sha256'):
+        on_verify()
+        digest = hashlib.sha256()
+        with open(dest, 'rb') as source:
+            for block in iter(lambda: source.read(8 << 20), b''):
+                digest.update(block)
+        if digest.hexdigest() != info['sha256']:
+            os.replace(dest, dest + '.invalid')
+            raise RuntimeError('Checksum mismatch: ' + os.path.basename(dest))
+
+
+def env_helpers_missing():
+    """The two small helpers of Replace the environment that the tab fetches by itself on Generate (150 MB, once).
+    Any RVM file Time Strata already has will do."""
+    from . import comp
+    gone = [] if present("env_people") else ["env_people"]
+    if not comp.rvm_file(WEBUI_DIR):
+        gone.append("env_matte")
+    return gone
 
 
 def _aria2c():
