@@ -18,6 +18,8 @@ _headers = {}
 
 def title_family(title):
     text = str(title or '').lower()
+    if 'ideogram' in text:
+        return 'ideogram'
     if 'fibo' in text:
         return 'fibo'
     if 'flux' in text:
@@ -32,7 +34,7 @@ def file_family(filename, metadata=None):
     description = ' '.join(str(metadata.get(k, '')) for k in
                            ('modelspec.architecture', 'ss_base_model_version', 'ss_sd_model_name'))
     hint = title_family(description + ' ' + Path(filename).name)
-    if hint in ('fibo', 'flux', 'sdxl'):
+    if hint in ('ideogram', 'fibo', 'flux', 'sdxl'):
         return hint
     path = Path(filename)
     if path.suffix.lower() != '.safetensors' or not path.is_file():
@@ -69,7 +71,9 @@ def checkpoint_family(title):
     info = sd_models.checkpoints_list.get(title) or sd_models.checkpoint_aliases.get(title)
     if info is None:
         return title_family(title)
-    for module_name, check, family in [('fibo2.glue', 'is_fibo_info', 'fibo'), ('flux3.glue', 'is_flux3_info', 'flux')]:
+    for module_name, check, family in [('forge_ideogram46.glue', 'is_ideogram_info', 'ideogram'),
+                                       ('fibo2.glue', 'is_fibo_info', 'fibo'),
+                                       ('flux3.glue', 'is_flux3_info', 'flux')]:
         module = sys.modules.get(module_name)
         if module and getattr(module, check)(info):
             return family
@@ -209,6 +213,6 @@ def guard_processing(p):
     for key in ('prompt', 'negative_prompt'):
         value = getattr(p, key, '')
         setattr(p, key, [clean(x) for x in value] if isinstance(value, list) else clean(value))
-    if family in ('flux', 'fibo'):
+    if family in ('ideogram', 'flux', 'fibo'):
         pause_scripts(p)
     return family

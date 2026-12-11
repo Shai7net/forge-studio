@@ -41,6 +41,7 @@
 /forge/webui/time-strata/
 /forge/webui/video-studio/
 /forge/webui/fibo2/
+/forge/webui/ideogram46/
 /forge/webui/ui-skins/
 /forge/webui/extensions/hebrew-translator/data/
 /forge/webui/extensions/sd-forge-characters/data/
@@ -64,6 +65,7 @@
 !/forge/webui/extensions/sd-forge-dialogue/
 !/forge/webui/extensions/sd-forge-fibo2/
 !/forge/webui/extensions/sd-forge-flux3/
+!/forge/webui/extensions/sd-forge-ideogram46/
 !/forge/webui/extensions/sd-forge-simulation-360/
 !/forge/webui/extensions/sd-forge-studio/
 !/forge/webui/extensions/sd-forge-time-strata/

@@ -1,0 +1,2 @@
+Forge virtual checkpoint descriptor for Ideogram 4.6 Dev INT8.
+The actual gated weights live in models/Ideogram46 and are loaded only by the isolated worker.

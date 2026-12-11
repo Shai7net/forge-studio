@@ -24,6 +24,50 @@
     content: "🌐";
 }
 
+/* the strength slider sits under the 🌐; the 🌐 moves up to make room for it */
+.pw-has-strength > .pw-write {
+    bottom: 21px;
+}
+
+.pw-strength {
+    position: absolute;
+    bottom: 4px;
+    right: 8px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--background-fill-primary);
+    opacity: 0.75;
+    direction: ltr;
+    cursor: default;
+}
+
+.pw-strength:hover,
+.pw-strength:focus-within {
+    opacity: 1;
+}
+
+.pw-strength-value {
+    min-width: 17px;
+    font-size: 10px;
+    line-height: 15px;
+    color: var(--body-text-color-subdued);
+    text-align: right;
+}
+
+.pw-strength input[type="range"] {
+    width: 54px;
+    height: 12px;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--color-accent);
+    cursor: pointer;
+}
+
 .pw-write:hover {
     opacity: 1;
     border-color: var(--color-accent);

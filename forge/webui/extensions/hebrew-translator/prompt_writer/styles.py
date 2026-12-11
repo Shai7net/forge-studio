@@ -16,6 +16,8 @@ TARGETS = {
     "wan_i2v": "Wan video, from a picture",
     "fibo": "FIBO 2.0 (structured JSON)",
     "fibo_edit": "FIBO 2.0 edit",
+    "ideogram": "Ideogram 4.6 (structured JSON)",
+    "ideogram_edit": "Ideogram 4.6 edit (JSON instruction)",
     "negative": "Negative prompt",
     "character": "Character for a reference sheet (JSON)",
     "wan_replace": "Wan Animate: replace a character",
@@ -33,16 +35,54 @@ FAMILY = {"sd15": "tags", "sdxl": "mixed", "pony": "booru", "booru": "booru", "f
           "wan_t2v": "video", "wan_i2v": "video", "fibo": "json", "fibo_edit": "edit", "negative": "negative",
           "character": "character", "wan_ingredients": "video", "mmaudio": "sound", "ace_music": "music",
           "ltx_t2v": "ltx", "ltx_i2v": "ltx", "ltx_ingredients": "ltx", "wan_replace": "replace",
-          "first_frame": "prose"}
+          "first_frame": "prose", "ideogram": "ideogram", "ideogram_edit": "ideogram_edit"}
 
+# targets whose answer is one JSON object (longer answers: they get more tokens and fewer learned examples)
+JSON_TARGETS = ("fibo", "character", "ideogram", "ideogram_edit")
+
+# How much the writer adds, from the strength slider under 🌐 (0.1 to 1). Each level covers up to its number.
 CREATIVITY = {
+    "Literal": "Translate the user's words literally and add NOTHING: no style, light, camera, quality or detail "
+               "words they did not write, no new objects. An instruction stays an instruction in the same form "
+               "(\"change the man's shirt to red\" becomes \"Change the man's shirt to red.\"). Ignore any word count "
+               "given below: the prompt is as short as the user's words. In a JSON caption, include only the "
+               "subjects, objects and text the user named, each with a short description.",
     "Faithful": "Add as little as possible: translate the idea into clear prompt English and add only the words "
                 "the target model needs (for example its style and quality words). Invent nothing.",
     "Rich": "Make the idea concrete and visual: how the subject looks, what exactly happens, where, the light, the "
             "framing and the style. Add only details that serve the idea; no new characters, objects or story.",
+    "Richer": "Make the idea vivid and complete: concrete looks, materials and colors, a deliberate composition, the "
+              "light and the setting, and a few fitting details that make the scene believable (in a JSON caption: "
+              "secondary objects and props that belong in this scene). Never change what the user asked for.",
     "Creative": "Turn the idea into a striking picture: choose a strong composition, lighting, setting and style "
-                "that make it memorable, and add details that enrich it. Never change what the user asked for.",
+                "that make it memorable, and add details that enrich it (in a JSON caption: populate the scene with "
+                "believable secondary subjects, props and signs with real text, in the foreground, the middle and "
+                "the background). Never change what the user asked for.",
 }
+LEVELS = ((0.2, "Literal"), (0.4, "Faithful"), (0.6, "Rich"), (0.8, "Richer"), (1.0, "Creative"))
+LEVEL_STRENGTH = {"Literal": 0.1, "Faithful": 0.3, "Rich": 0.5, "Richer": 0.7, "Creative": 1.0}
+
+
+def strength_value(creativity):
+    """The strength (0.1 to 1) of a slider value or of a level's name ("Rich"); 0.5 when unknown."""
+    if isinstance(creativity, str):
+        if creativity in LEVEL_STRENGTH:
+            return LEVEL_STRENGTH[creativity]
+        try:
+            creativity = float(creativity)
+        except ValueError:
+            return 0.5
+    try:
+        value = float(creativity)
+    except (TypeError, ValueError):
+        return 0.5
+    return 0.5 if value != value else min(1.0, max(0.1, value))
+
+
+def level(creativity):
+    """The level's name for a strength or a name."""
+    value = strength_value(creativity)
+    return next(name for top, name in LEVELS if value <= top + 1e-9)
 
 BASE = """You write prompts for AI image and video generators. The user describes an idea, usually in Hebrew (sometimes English or a mix). Understand it the way a native Hebrew speaker means it, including slang, idioms and words with two meanings, and write ONE prompt in English for the target model described below.
 
@@ -102,6 +142,30 @@ Only when the user asks for written words in the picture, add "text_render": a l
     "ltx_ingredients": """LTX-2.3 makes the video and its sound together, from a long, precise description. Write ONE flowing paragraph of 90 to 180 words in the present tense, in chronological order, as one continuous shot: start with the main action, then the exact movements and gestures, how the people and things look, the place and the background, the camera (angle and movement: static, slow push-in, tracking shot, orbit, handheld...), the light and the colors, and any change during the shot. End with the sound: the ambient sound, the sound effects and any music, and every spoken line in double quotes, saying who speaks and how (\"she whispers: ...\"); spoken words stay in the language the user wants them spoken. No lists, no cuts, no quality tags, no negative words. FLUX 3 first draws the opening frame from the user's pictures: name each pictured character or thing as "the <2-6 word look> from picture N" (picture 1 when there is one) and keep the pictures' style.""",
     "wan_ingredients": """Wan 2.2 makes a 5 second video of characters and things the user gives as pictures: FLUX 3 first draws the opening frame from those pictures, then Wan animates it. Write one paragraph of 60 to 110 words in the present tense describing ONE continuous shot. Name each pictured character or thing as "the <2-6 word look> from picture N" (picture 1 when there is one; the user may say "the character", "him", "her" or a name), then the setting, exactly what they do in order with clear motion verbs, their expressions, what the camera does (tracking shot, slow push-in, orbit, low angle...), the light and the time of day, and the style (keep the pictures' style; if a style is given below, end with it). Describe motion over time, not a still picture. No cuts, no lists, no quality tags.""",
     "fibo_edit": """FIBO 2.0 Edit changes the user's own picture. Write ONE direct English instruction in the imperative, 1 to 3 sentences: exactly what to change, how it should look after, and what must stay as it is ("keep the face, the pose and the background unchanged"). Do not describe the whole picture. When several reference pictures are used, call them <image_1>, <image_2>... in the user's order.""",
+    # Ideogram 4.6: the caption schema and rules of Ideogram's own open-source magic prompt (ideogram-oss/ideogram4.6,
+    # src/ideogram4/magic_prompt_system_prompts/text_to_image_v1.txt, Apache-2.0), shortened for a small writer.
+    # Key order matters to the model; tidy_ideogram puts every key in its place whatever order the writer used.
+    "ideogram": """Ideogram 4.6 follows a structured JSON caption far more exactly than plain text. After "Prompt:" write ONE minified JSON object on one line (double quotes, no markdown, no comments) with these keys, in this order:
+"high_level_description": one sentence (two at most, under 50 words) that starts with the subject: the subject(s), the medium and the overall composition. Real people, brands, characters and places by their full names.
+"style_description": {"aesthetics": a few mood and look words, "lighting": the light, then for a photo "photo": camera, lens and framing, and "medium": "photograph"; for anything else "medium": "illustration", "3d_render", "painting" or "graphic_design", and "art_style": the style in a few words; last, optionally, "color_palette": up to 8 uppercase #RRGGBB colors of the picture}.
+"compositional_deconstruction": {"background": ..., "elements": [...]}.
+- background: the scene's shell only: walls, the floor or ground and its state (wet, sandy, snowy), the sky, weather, horizon, distant scenery, blurred crowds, the scene's light. Never furniture, people, animals or objects that could be placed: those are elements.
+- elements: one entry per subject or placeable thing. A single subject (a person, an animal, a car, a building) is ONE element; its parts go in its desc. {"type":"obj","bbox":[y1,x1,y2,x2],"desc":"..."}, and for every piece of written text {"type":"text","bbox":[y1,x1,y2,x2],"text":"the exact words","desc":"..."}. bbox: 0-1000 from the top-left corner, y first, for the target aspect ratio given below; leave bbox out for crowds, fields of flowers or particles. desc: 20 to 60 words that start with what it is: for a person skin tone, hair, every garment with its color, expression, pose, a held object; for a thing its shape, material and color. No shadows, no camera words, no "vibrant/stunning/glowing" in a desc.
+- Text: the "text" value holds the exact characters to draw, in the user's own language (Hebrew stays Hebrew, never translated or transliterated), \\n between lines. Everything else is English. Every quoted phrase the user wrote is a text element. Inside other strings write names of signs in single quotes, never double quotes.
+- Every person, animal and object the user names is an element of its own, and every quoted phrase a text element: count what the user named and check the list before you answer. A subject resting on something (a cat on books) is its own element next to it.
+- Be concrete: one value for everything, never "or", "such as", "various", "maybe".
+- A photo with no style asked: an everyday phone-photo look, natural daylight, neutral white balance, an off-center framing; never "warm" for the light.
+- A transparent background: "background":"transparent background" and "on a transparent background" in the high_level_description.""",
+    # image to image: Ideogram's instruction caption (image_to_image_v1.txt of the same repository). The writer does
+    # not see the pictures, so what stays the same is named the way the user's words name it.
+    "ideogram_edit": """Ideogram 4.6 edits the user's picture (image 1; more reference pictures are image 2, image 3...). After "Prompt:" write ONE minified JSON object on one line (double quotes, no markdown):
+{"instruction_caption":{"high_level_instruction":"...","content_change_instructions":[{"type":"...","desc":"..."}],"content_that_stay_the_same":[{"type":"...","desc":"..."}],"style_change_instructions":[],"style_that_stay_the_same":[{"type":"...","desc":"..."}]}}
+- high_level_instruction: one sentence on how the result relates to the pictures ("The same man from image 1 standing on a snowy street instead of the beach").
+- content_change_instructions: one entry per change the user asked for, and nothing else. type is one of: object_reference:object_modify, object_reference:object_move, object_add, object_remove, character_reference:character_modify, character_reference:character_move, character_add, character_remove, text_reference:text_modify, text_add, text_remove, background_variation, color_palette, style_reference, perspective_shift, spot_change, background_removal, general_edits. desc: 1 to 3 sentences in the active voice ("Change...", "Add...", "Replace..."), naming the picture at the first mention ("the woman from image 1"); for anything new say its color, material or kind, its size and where it is (top-left, center, bottom-right... from the viewer's side).
+- content_that_stay_the_same: what must not change, with types character_reference:character_same, object_reference:object_same, background_reference or layout_reference: the people, the background and the framing of image 1 that the user did not ask to change.
+- style_change_instructions: a color, light, material or art-style change the user asked for, with both ends named ("from cool daylight to golden sunset light"); type style_transfer, color_palette or style_reference; [] when there is none.
+- style_that_stay_the_same: [{"type":"style_reference","desc":"The photographic style, light and colors of image 1."}] unless the style changes.
+Words to write in the picture go in single quotes inside a desc, in their own language. Never "or", never bounding boxes, never aspect ratios.""",
 }
 
 # One example per target, used while fewer than two liked examples of its own exist. The learned ones replace it.
@@ -202,6 +266,37 @@ EXAMPLES = {
     "fibo_edit": ("תצבע את המכונית בצהוב",
                   "Paint the car bright yellow. Keep the road, the mountains, the lighting, the camera angle and "
                   "every other detail unchanged."),
+    # the words to draw stay Hebrew in "text"; everything else is English
+    "ideogram": ('פוסטר למסעדת פלאפל בשם "פלאפל שמש" עם פיתה מלאה בפלאפל, ולמטה כתוב "טעים, חם, טרי"',
+                 '{"high_level_description":"A graphic design poster for a falafel restaurant named \'פלאפל שמש\', '
+                 'with a stuffed falafel pita in the center and a short tagline at the bottom.",'
+                 '"style_description":{"aesthetics":"bold, appetizing, clean layout","lighting":"even, bright, flat '
+                 'light","medium":"graphic_design","art_style":"flat vector illustration with thick dark outlines",'
+                 '"color_palette":["#F2B33D","#2E7D32","#FFF8E7","#C0392B"]},'
+                 '"compositional_deconstruction":{"background":"A solid light cream poster surface with a faint '
+                 'sun-ray pattern spreading from the center.","elements":['
+                 '{"type":"text","bbox":[60,120,230,880],"text":"פלאפל שמש","desc":"Large bold rounded sans-serif '
+                 'headline in deep green across the top of the poster."},'
+                 '{"type":"obj","bbox":[280,230,800,770],"desc":"A round pita bread stuffed with five golden-brown '
+                 'falafel balls, chopped tomato and cucumber, green parsley and a drizzle of white tahini, in flat '
+                 'vector style."},'
+                 '{"type":"text","bbox":[850,250,930,750],"text":"טעים, חם, טרי","desc":"Small red sans-serif '
+                 'tagline centered along the bottom edge."}]}}'),
+    "ideogram_edit": ("תלביש לה מעיל אדום ותוסיף שלג",
+                      '{"instruction_caption":{"high_level_instruction":"The same woman from image 1 wearing a red '
+                      'coat in a snowy version of the same scene",'
+                      '"content_change_instructions":[{"type":"character_reference:character_modify","desc":"Dress '
+                      'the woman from image 1 in a knee-length red wool coat with large black buttons, keeping her '
+                      'face, hair and pose."},{"type":"background_variation","desc":"Cover the ground, the roofs and '
+                      'the branches in image 1 with fresh white snow, and add light snowflakes falling across the '
+                      'whole frame."}],'
+                      '"content_that_stay_the_same":[{"type":"character_reference:character_same","desc":"The woman '
+                      'from image 1: her face, hair, pose and place in the frame."},{"type":"layout_reference",'
+                      '"desc":"The framing and composition of image 1."}],'
+                      '"style_change_instructions":[{"type":"color_palette","desc":"From the colors of image 1 to a '
+                      'cold winter look of white snow under soft grey daylight."}],'
+                      '"style_that_stay_the_same":[{"type":"style_reference","desc":"The photographic style of '
+                      'image 1."}]}}'),
 }
 
 
@@ -215,6 +310,10 @@ MEANINGS = {
         "The girl turns to the camera and smiles; the wind moves her hair.",
     "ידיים מעוותות, מטושטש, טקסט, סימן מים": "Deformed hands, blurry, text, watermark.",
     "תצבע את המכונית בצהוב": "Paint the car yellow.",
+    'פוסטר למסעדת פלאפל בשם "פלאפל שמש" עם פיתה מלאה בפלאפל, ולמטה כתוב "טעים, חם, טרי"':
+        "A poster for a falafel restaurant named 'Falafel Shemesh' with a pita full of falafel, and at the bottom "
+        "it says 'tasty, hot, fresh'.",
+    "תלביש לה מעיל אדום ותוסיף שלג": "Dress her in a red coat and add snow.",
     "בחור צעיר וחייכן עם כובע מצחייה אדום הפוך, חולצה לבנה וג'ינס קרוע, סגנון אנימציה תלת ממדית":
         "A young smiling guy with a backward red cap, a white shirt and ripped jeans, 3D animation style.",
     "הבחורה עם הכובע הצהוב והכלב הדלמטי רוקדים ואלס במקום הזוג":
@@ -248,11 +347,15 @@ def parse(text):
     return meaning, prompt.strip()
 
 
-def system_prompt(target, creativity="Rich", notes=(), avoid=(), words=()):
+def system_prompt(target, creativity="Rich", notes=(), avoid=(), words=(), aspect=""):
     """The writer's instructions for `target`, with the user's word lessons and notes from earlier ratings, and
-    versions he disliked."""
-    text = BASE.format(creativity=CREATIVITY.get(creativity, CREATIVITY["Rich"]), target=TARGETS[target],
-                       guide=GUIDES[target])
+    versions he disliked. `creativity`: the strength (0.1 to 1) or a level's name; `aspect`: "W:H" of the picture
+    (Ideogram's boxes are drawn for it)."""
+    how = CREATIVITY[level(creativity)]
+    text = BASE.format(creativity=how, target=TARGETS[target], guide=GUIDES[target])
+    if target == "ideogram":
+        text += (f"\nTarget image aspect ratio: {aspect or '1:1'} (width:height). Every bbox is for this shape: "
+                 "a round thing on a wide picture gets a wider x-span than y-span.")
     if target in ("mmaudio", "ace_music"):
         text = ("You translate sound and music requests from ANY language into English for an audio model. "
                 "Preserve the user's intent and write only audible details. Never turn the request into an image or video prompt.\n"
@@ -270,12 +373,12 @@ def system_prompt(target, creativity="Rich", notes=(), avoid=(), words=()):
             "where the subject goes, what it lands on, walking toward the camera). A still picture that mentions two "
             "moments shows the subject twice. Each person or animal appears exactly once: say how many (a single cat, "
             "two women).")
-        text = text.replace(CREATIVITY.get(creativity, CREATIVITY["Rich"]),
+        text = text.replace(how,
                             "Make the opening moment concrete and visual: how the subject looks, its starting pose, "
                             "where, the light, the framing and the style. No new characters, objects or story.")
     if target == "negative":
         # a list of things to avoid has nothing to enrich
-        text = text.replace(CREATIVITY.get(creativity, CREATIVITY["Rich"]), CREATIVITY["Faithful"])
+        text = text.replace(how, CREATIVITY["Faithful"])
     if words:
         text += ("\n\nWords the user taught you (they are in this request; translate them exactly so):\n"
                  + "\n".join(f"- {he} = {en}" for he, en in words))
@@ -296,7 +399,7 @@ _BOORU = re.compile(r"illustrious|noob|ilxl|animagine|\bwai", re.I)
 
 def target_for(field, architecture="", checkpoint="", video_mode=""):
     """The target for a prompt field. `architecture` is "sd15", "sdxl", "flux" (read from the checkpoint's
-    weights) or "fibo" (a FIBO 2.0 checkpoint of sd-forge-fibo2), `video_mode` the open Video Studio sub-tab,
+    weights), "fibo" (a FIBO 2.0 checkpoint of sd-forge-fibo2) or "ideogram" (sd-forge-ideogram46), `video_mode` the open Video Studio sub-tab,
     "ltx:<sub-tab>" when Video Studio's video model is an LTX one."""
     field = field or ""
     ltx = (video_mode or "").startswith("ltx:")
@@ -324,6 +427,9 @@ def target_for(field, architecture="", checkpoint="", video_mode=""):
         # img2img and Edit Turbo always edit a picture; Dev in txt2img draws a new one
         edit = field.startswith("img2img") or re.search(r"edit", checkpoint or "", re.I)
         return "fibo_edit" if edit else "fibo"
+    if architecture == "ideogram":
+        # img2img edits its picture (image 1); txt2img draws a new one from a full caption
+        return "ideogram_edit" if field.startswith("img2img") else "ideogram"
     if architecture == "flux":
         return "flux"
     if architecture == "sdxl":
@@ -347,18 +453,350 @@ def split_tags(text):
     return _LORA.sub(" ", text or "").strip(), tags
 
 
+def _repair_json(text):
+    """Candidates for a JSON object the writer broke: a quote inside a string that was not escaped (צה"ל, a quoted
+    sign), an escape JSON does not have (\\' around a shop's name), a line break inside a string, or an answer cut
+    off by the token limit (the FIBO caption stopped at 320
+    tokens, 2026-12-11: "Expecting ',' delimiter"). The full repair first, then the same cut back to the end of an
+    earlier member, nearest first."""
+    out, stack, cuts = [], [], []
+    in_str = esc = False
+    n = len(text)
+    for i, c in enumerate(text):
+        if in_str:
+            if esc:
+                esc = False
+                if c in '"\\/bfnrtu':
+                    out.append("\\" + c)
+                else:
+                    out.append(c)  # \' and other escapes JSON does not have: the character alone
+            elif c == "\\":
+                esc = True
+            elif c == '"':
+                j = i + 1
+                while j < n and text[j] in " \t\r\n":
+                    j += 1
+                if j >= n or text[j] in ",:}]":
+                    in_str = False
+                    out.append(c)
+                else:
+                    out.append('\\"')  # a quote in the middle of the words
+            elif c in "\r\n":
+                out.append("\\n")
+            else:
+                out.append(c)
+            continue
+        if c == '"':
+            in_str = True
+        elif c in "{[":
+            stack.append("}" if c == "{" else "]")
+        elif c in "}]":
+            if not stack or stack[-1] != c:
+                continue  # a stray closer
+            stack.pop()
+            out.append(c)
+            if not stack:
+                break  # the object is complete; what follows is chatter
+            continue
+        elif c == ",":
+            cuts.append(("".join(out), list(stack)))
+        out.append(c)
+    body = "".join(out)
+    closers = lambda st: "".join(reversed(st))
+    full = body + ('"' if in_str else "")
+    full = re.sub(r"[,:\s]+$", "", full)
+    yield full + closers(stack)
+    for cut, st in reversed(cuts[-8:]):
+        yield re.sub(r"[,\s]+$", "", cut) + closers(st)
+
+
+class _Glued(dict):
+    """An object the writer glued out of two: `{"type": "obj", ..., "desc": "a cat", "type": "obj", ...}`, the
+    `},{` between them left out (the bookstore poster, 2026-12-11). JSON keeps only the last of each key and the
+    cat was lost; `parts` holds each object."""
+    parts = ()
+
+
+def _pairs(pairs):
+    groups, seen = [[]], set()
+    for key, value in pairs:
+        if key in seen:
+            groups.append([])
+            seen = set()
+        groups[-1].append((key, value))
+        seen.add(key)
+    if len(groups) == 1:
+        return dict(pairs)
+    glued = _Glued(pairs)
+    glued.parts = [dict(group) for group in groups]
+    return glued
+
+
+def _unglue(value):
+    """`value` with every glued object in a list split back into its objects."""
+    if isinstance(value, list):
+        out = []
+        for item in value:
+            out.extend(_unglue(part) for part in (item.parts if isinstance(item, _Glued) else [item]))
+        return out
+    if isinstance(value, dict):
+        return {key: _unglue(item) for key, item in value.items()}
+    return value
+
+
+def _loads(text):
+    import json
+    return _unglue(json.loads(text, object_pairs_hook=_pairs))
+
+
+def load_json_object(text):
+    """The JSON object in a model's answer (```json fences and chatter around it are fine); a broken or cut-off
+    object is repaired when it can be. ValueError when there is none."""
+    import json
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", (text or "").strip())
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0:
+        raise ValueError(f"the writer gave no JSON: {text[:120]!r}")
+    if end > start:
+        try:
+            value = _loads(text[start:end + 1])
+            if isinstance(value, dict):
+                return value
+        except ValueError:
+            pass
+    # a key with no value at the end of an object: `"desc": "...", ""}` (the bookstore poster, 2026-12-11)
+    dangling = re.sub(r',\s*"[^"\\]*"\s*(?=})', "", text[start:])
+    for source in dict.fromkeys((dangling, text[start:])):
+        for candidate in _repair_json(source):
+            try:
+                value = _loads(candidate)
+            except ValueError:
+                continue
+            if isinstance(value, dict) and value:
+                return value
+    raise ValueError(f"the writer's JSON could not be read: {text[start:start + 160]!r}")
+
+
 def tidy_json(text):
     """FIBO's caption as JSON, laid out to be read and edited in the prompt box. A model answer that is not valid
     JSON raises ValueError (sd-forge-fibo2 refuses a prompt that starts with "{" and does not parse)."""
     import json
-    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end < start:
-        raise ValueError(f"the writer gave no JSON caption: {text[:120]!r}")
-    value = json.loads(text[start:end + 1])
-    if not isinstance(value, dict) or not isinstance(value.get("short_description"), str):
+    value = load_json_object(text)
+    if not isinstance(value.get("short_description"), str):
         raise ValueError("the writer's JSON caption has no short_description")
     return json.dumps(value, ensure_ascii=False, indent=1)
+
+
+# ---------------------------------------------------------------------- Ideogram 4.6 captions
+
+_HEX = re.compile(r"^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$")
+
+
+def _palette(colors, cap):
+    out = []
+    for color in colors if isinstance(colors, list) else []:
+        m = _HEX.match(str(color).strip())
+        if m:
+            h = m.group(1).upper()
+            out.append("#" + ("".join(ch * 2 for ch in h) if len(h) == 3 else h))
+    return out[:cap]
+
+
+def _first(source, keys):
+    for key in keys:
+        value = source.get(key) if isinstance(source, dict) else None
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
+
+
+def _bbox(value):
+    if not (isinstance(value, (list, tuple)) and len(value) == 4):
+        return None
+    try:
+        y1, x1, y2, x2 = (max(0, min(1000, int(round(float(v))))) for v in value)
+    except (TypeError, ValueError):
+        return None
+    y1, y2 = sorted((y1, y2))
+    x1, x2 = sorted((x1, x2))
+    return [y1, x1, y2, x2] if y2 > y1 and x2 > x1 else None
+
+
+_WHERE = (("top", "upper", "above"), ("bottom", "lower", "below", "foot of"), ("left",), ("right",))
+
+
+def _box_fit(box, element, width, height):
+    """How well a box [y1, x1, y2, x2] agrees with its element: a one-line text lies wider than tall (in pixels, on
+    a picture of width x height), and where the desc says it is (top / bottom / left / right)."""
+    y1, x1, y2, x2 = box
+    score = 0
+    if element["type"] == "text" and "\n" not in element.get("text", ""):
+        score += 1 if (x2 - x1) * width >= (y2 - y1) * height else -1
+    words = (element.get("desc") or "").lower()
+    cy, cx = (y1 + y2) / 2, (x1 + x2) / 2
+    for side, near in zip(_WHERE, (cy < 400, cy > 600, cx < 400, cx > 600)):
+        if any(w in words for w in side):
+            score += 1 if near else -1
+    return score
+
+
+def _oriented(box, element, aspect):
+    """The small writer sometimes writes a box as [x1, y1, x2, y2]: the headline of a poster came out as a tall
+    strip down the left side (2026-12-11). When the box with its axes swapped fits the element better, it is
+    swapped."""
+    try:
+        width, height = (max(1e-3, float(v)) for v in str(aspect or "1:1").split(":"))
+    except ValueError:
+        width = height = 1.0
+    swapped = [box[1], box[0], box[3], box[2]]
+    return swapped if _box_fit(swapped, element, width, height) > _box_fit(box, element, width, height) else box
+
+
+_GERSHAYIM = re.compile(r'(?<=[\u05D0-\u05EA])"(?=[\u05D0-\u05EA](?![\u05D0-\u05EA]))')
+_QUOTED = re.compile(r'"([^"\n]{1,80})"|\u201C([^\u201D\n]{1,80})\u201D|\u00AB([^\u00BB\n]{1,80})\u00BB')
+
+
+def quoted(source):
+    """The words the user put in quotes. A gershayim inside a Hebrew word (צה"ל, ארה"ב) is not a quote; a prefix
+    letter before one is (ב"דף חדש")."""
+    text = _GERSHAYIM.sub("\u05F4", source or "")
+    out = []
+    for m in _QUOTED.finditer(text):
+        words = next(g for g in m.groups() if g is not None).strip().replace("\u05F4", '"')
+        if words and words not in out:
+            out.append(words)
+    return out
+
+
+def _plain(text):
+    return re.sub(r"[\W_]+", "", str(text).replace("\u05F4", '"')).lower()
+
+
+def missing_words(source, caption):
+    """Words the user quoted that the writer kept, in quotes, in the caption's prose but gave no text element: the
+    shop's name on the bookstore poster (2026-12-11). Words it translated (a quoted style: "ציור שמן" became oil
+    painting) are not words to draw and are left alone."""
+    cd = caption.get("compositional_deconstruction") or {}
+    elements = cd.get("elements") or []
+    drawn = _plain(" ".join(e.get("text", "") for e in elements))
+    prose = " ".join([caption.get("high_level_description", ""), cd.get("background", "")]
+                     + [e.get("desc", "") for e in elements])
+    out = []
+    for words in quoted(source):
+        if _plain(words) and _plain(words) not in drawn and re.search(
+                r"['\"\u2018\u2019\u201C\u201D]\s*" + re.escape(words) + r"\s*['\"\u2018\u2019\u201C\u201D]", prose):
+            out.append(words)
+    return out
+
+
+def ideogram_caption(value, aspect="", source=""):
+    """Ideogram's text-to-image caption with every key where its verifier wants it (ideogram4/caption_verifier.py):
+    high_level_description, style_description (aesthetics, lighting, photo + medium | medium + art_style,
+    color_palette), compositional_deconstruction (background, elements: type, bbox, [text], desc, color_palette).
+    Common shortcuts a writer uses (summary, objects, bg, palette) are read too; a box written with its axes swapped
+    is turned back (`aspect`: "W:H" of the picture), and words the user quoted (`source`) that the writer named but
+    did not place get a text element. ValueError when nothing usable."""
+    cd = value.get("compositional_deconstruction")
+    cd = cd if isinstance(cd, dict) else {}
+    out = {}
+    summary = _first(value, ("high_level_description", "summary", "short_description", "description", "prompt"))
+    if summary:
+        out["high_level_description"] = summary
+    sd = value.get("style_description")
+    if isinstance(sd, dict):
+        medium = _first(sd, ("medium",))
+        photo, art = _first(sd, ("photo",)), _first(sd, ("art_style",))
+        # exactly one of photo / art_style; with both (or neither) the medium decides
+        is_photo = bool(photo) if bool(photo) != bool(art) else medium.lower().startswith("photo")
+        style = {"aesthetics": _first(sd, ("aesthetics",)), "lighting": _first(sd, ("lighting",))}
+        if is_photo:
+            style["photo"] = photo
+            style["medium"] = "photograph"
+        else:
+            style["medium"] = medium or "illustration"
+            style["art_style"] = art or photo
+        palette = _palette(sd.get("color_palette", sd.get("palette")), 16)
+        if palette:
+            style["color_palette"] = palette
+        out["style_description"] = style
+    background = _first(cd, ("background", "bg", "setting")) or _first(value, ("background", "background_setting"))
+    raw = cd.get("elements")
+    if not isinstance(raw, list):
+        raw = next((value[k] for k in ("elements", "objects") if isinstance(value.get(k), list)), [])
+    elements = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        kind = "text" if str(item.get("type", "")).lower() == "text" or (
+            "text" in item and str(item.get("type", "")).lower() != "obj") else "obj"
+        element = {"type": kind}
+        box = _bbox(item.get("bbox", item.get("box")))
+        if box:
+            element["bbox"] = box
+        if kind == "text":
+            words = item.get("text")
+            if not isinstance(words, str) or not words.strip():
+                continue
+            element["text"] = words
+        element["desc"] = _first(item, ("desc", "description", "appearance_details"))
+        if box:
+            element["bbox"] = _oriented(box, element, aspect)
+        palette = _palette(item.get("color_palette", item.get("palette")), 5)
+        if palette:
+            element["color_palette"] = palette
+        elements.append(element)
+    if not summary and not elements:
+        raise ValueError("the writer's Ideogram caption has no description and no elements")
+    out["compositional_deconstruction"] = {"background": background, "elements": elements}
+    for words in missing_words(source, out):
+        elements.append({"type": "text", "text": words, "desc": f"The words '{words}' written clearly and legibly, "
+                                                                "in the style of the picture."})
+    return out
+
+
+EDIT_LISTS = ("content_change_instructions", "content_that_stay_the_same", "style_change_instructions",
+              "style_that_stay_the_same")
+
+
+def ideogram_instruction(value):
+    """Ideogram's image-to-image instruction caption: {"instruction_caption": {high_level_instruction, then the four
+    lists of {type, desc}}}, in the verifier's order (target_canvas and other keys left out)."""
+    inner = value.get("instruction_caption") if isinstance(value.get("instruction_caption"), dict) else value
+    out = {"high_level_instruction": _first(inner, ("high_level_instruction", "instruction", "summary"))}
+    for key in EDIT_LISTS:
+        entries = []
+        for item in inner.get(key) or []:
+            if isinstance(item, dict) and _first(item, ("desc",)):
+                entries.append({"type": _first(item, ("type",)) or "general_edits", "desc": _first(item, ("desc",))})
+            elif isinstance(item, str) and item.strip():
+                entries.append({"type": "general_edits", "desc": item.strip()})
+        out[key] = entries
+    if not out["high_level_instruction"] and not out["content_change_instructions"] \
+            and not out["style_change_instructions"]:
+        raise ValueError("the writer's Ideogram instruction has no change in it")
+    return {"instruction_caption": out}
+
+
+def layout(value, depth=0):
+    """JSON laid out for a prompt box: nested objects open over lines, every element of a list of objects on one
+    line of its own, short objects and lists of words or numbers on one line."""
+    import json
+    flat = lambda v: json.dumps(v, ensure_ascii=False, separators=(", ", ": "))
+    inner, outer = " " * (depth + 1), " " * depth
+    holds = lambda v: isinstance(v, dict) or (isinstance(v, list) and any(isinstance(x, dict) for x in v))
+    if isinstance(value, dict) and any(holds(v) for v in value.values()):
+        rows = [f"{inner}{json.dumps(k, ensure_ascii=False)}: {layout(v, depth + 1)}" for k, v in value.items()]
+        return "{\n" + ",\n".join(rows) + "\n" + outer + "}"
+    if isinstance(value, list) and any(isinstance(x, dict) for x in value):
+        return "[\n" + ",\n".join(inner + flat(x) for x in value) + "\n" + outer + "]"
+    return flat(value)
+
+
+def tidy_ideogram(text, edit=False, aspect="", source=""):
+    """The writer's Ideogram caption, put in order and laid out to be read and edited in the prompt box (the
+    extension sends it minified)."""
+    value = load_json_object(text)
+    return layout(ideogram_instruction(value) if edit else ideogram_caption(value, aspect, source))
 
 
 CHARACTER_KEYS = ("name", "summary", "appearance", "style", "avoid")
@@ -368,23 +806,21 @@ def tidy_character(text):
     """The character as JSON with its five keys, laid out to be read and edited; ValueError when the answer has
     no usable character (no appearance)."""
     import json
-    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end < start:
-        raise ValueError(f"the writer gave no character: {text[:120]!r}")
-    value = json.loads(text[start:end + 1])
-    if not isinstance(value, dict) or not str(value.get("appearance") or "").strip():
+    value = load_json_object(text)
+    if not str(value.get("appearance") or "").strip():
         raise ValueError("the writer's character has no appearance")
     tidy_value = {k: str(value.get(k) or "").strip() for k in CHARACTER_KEYS}
     return json.dumps(tidy_value, ensure_ascii=False, indent=1)
 
 
-def tidy(text, target, tags=()):
+def tidy(text, target, tags=(), aspect="", source=""):
     """The prompt part of the model's answer, clean: no quotes, labels or line breaks, the user's LoRA tags at the
     end."""
     text = parse(text)[1]
     if target == "fibo":
         return tidy_json(text)
+    if target in ("ideogram", "ideogram_edit"):
+        return tidy_ideogram(text, target == "ideogram_edit", aspect, source)
     if target == "character":
         return tidy_character(text)
     if len(text) > 1 and text[0] == text[-1] and text[0] in "\"'`":

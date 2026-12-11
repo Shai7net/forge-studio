@@ -58,12 +58,14 @@ def family_for(shared):
     title = str(getattr(opts, 'sd_model_checkpoint', None) or getattr(opts, 'data', {}).get('sd_model_checkpoint', ''))
     registry = sys.modules.get('modules.sd_models')
     info = getattr(registry, 'checkpoint_aliases', {}).get(title)
-    for module, check, family in [('fibo2.glue', 'is_fibo_info', 'fibo'), ('flux3.glue', 'is_flux3_info', 'flux')]:
+    for module, check, family in [('forge_ideogram46.glue', 'is_ideogram_info', 'ideogram'),
+                                  ('fibo2.glue', 'is_fibo_info', 'fibo'),
+                                  ('flux3.glue', 'is_flux3_info', 'flux')]:
         loaded = sys.modules.get(module)
         if info is not None and loaded and getattr(loaded, check)(info):
             return family
     title = title.casefold()
-    return 'fibo' if 'fibo' in title else 'flux' if 'flux' in title else 'sd'
+    return 'ideogram' if 'ideogram' in title else 'fibo' if 'fibo' in title else 'flux' if 'flux' in title else 'sd'
 
 
 def hidden(path):

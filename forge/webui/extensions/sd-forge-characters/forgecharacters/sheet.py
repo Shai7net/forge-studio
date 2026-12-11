@@ -147,6 +147,82 @@ def flux3_glue():
         return None
 
 
+# ---------------------------------------------------------------------- Ideogram 4.6
+
+FROM_PICTURES = ("the character in the reference images, with exactly that face, hair, skin tone, body, clothes and "
+                 "accessories")
+
+
+def _look(character, pictures):
+    look = (character.get("appearance") or "").strip().rstrip(".")
+    if not look or look == FROM_REFERENCE["appearance"].rstrip("."):
+        look = FROM_PICTURES
+    return look
+
+
+def _style(character):
+    """Ideogram's style_description for the character's style (photo or not: its verifier's two key orders)."""
+    style = (character.get("style") or DEFAULT_STYLE).strip().rstrip(".")
+    if style == FROM_REFERENCE["style"]:
+        style = "The same look and rendering style as the reference images"
+    lower = style.lower()
+    if re.search(r"\bphoto|photograph|realistic|realism|cinematic still|dslr", lower) and "3d" not in lower:
+        return {"aesthetics": "clean, consistent, professional character reference sheet",
+                "lighting": "soft, even studio lighting", "photo": style, "medium": "photograph"}
+    medium = "3d_render" if re.search(r"\b3d\b|render|cgi|pixar|clay", lower) else (
+        "painting" if re.search(r"paint|watercolou?r|oil|gouache", lower) else "illustration")
+    return {"aesthetics": "clean, consistent, professional character model sheet",
+            "lighting": "soft, even studio lighting", "medium": medium, "art_style": style}
+
+
+def ideogram_caption(character, views, pictures=0):
+    """Ideogram's own caption for a sheet on the built-in layout: every view an element in its box, with its pose
+    (Ideogram turns each head to its angle this way; with the pose sheet as a picture most heads faced the front,
+    2026-12-11). `pictures`: reference pictures of the character (images 1 ...)."""
+    look = _look(character, pictures)
+    who = (f"the character from image 1{'' if pictures < 2 else f' (images 2 to {pictures} show the same face closer)'}"
+           if pictures else "the same character")
+    elements = []
+    for view in views:
+        elements.append({"type": "obj", "bbox": list(view["box"]),
+                         "desc": f"{view.get('pose') or view.get('label')}: {who}, {look}. The same face, outfit, "
+                                 "proportions and colors as in every other view."})
+    return {
+        "high_level_description": f"A professional character reference sheet of {look}: three full-body views on "
+                                  "top (front, side, back), three rows of five head turns at the lower left and a "
+                                  "large close-up at the lower right, the same character in every view.",
+        "style_description": _style(character),
+        "compositional_deconstruction": {
+            "background": "A clean, plain light gray studio background, the same over the whole sheet, no frames, "
+                          "no lines between the views, no text, no labels.",
+            "elements": elements}}
+
+
+def ideogram_instruction(character, pictures=0):
+    """For a pose template of the user's: an edit of the template (image 1) into the sheet, the character from
+    images 2 ... when there are pictures of it."""
+    look = _look(character, pictures)
+    if pictures:
+        look += f" (the character from image 2{'' if pictures < 2 else f'; images 3 to {pictures + 1} show the same face closer'})"
+    style = _style(character)
+    return {"instruction_caption": {
+        "high_level_instruction": f"Turn the OpenPose pose sheet in image 1 into a professional character reference "
+                                  f"sheet of {look}: every skeleton becomes this same character in exactly that pose, "
+                                  "on a clean light gray studio background",
+        "content_change_instructions": [
+            {"type": "character_reference:character_modify",
+             "desc": f"Each skeleton of image 1 becomes {look}, the same face, outfit and proportions in every view, "
+                     "each head at the angle of its skeleton."},
+            {"type": "background_change", "desc": "A clean light gray studio background with soft lighting instead "
+                                                  "of black, no text and no labels."}],
+        "content_that_stay_the_same": [
+            {"type": "layout_reference", "desc": "The layout of image 1: where each figure stands, its pose and size, "
+                                                 "and the angle of every head."}],
+        "style_change_instructions": [
+            {"type": "style_change", "desc": (style.get("art_style") or style.get("photo") or DEFAULT_STYLE) + "."}],
+        "style_that_stay_the_same": []}}
+
+
 def draw(prompt, template, reference, seed, steps=16):
     """One sheet (a PIL picture) by FLUX 3 Klein: the template, and the picture(s) of the character when there are
     any (a path, or a list of paths), are its references; the size follows the template's shape."""

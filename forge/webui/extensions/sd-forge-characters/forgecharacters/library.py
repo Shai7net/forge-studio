@@ -4,6 +4,7 @@
                                        sheet.png        the character sheet
                                        template.png     the pose template it was drawn on
                                        reference.png    the reference picture, when one was used
+                                       views/           the HD views (parts.py): the sheet larger, each view
     output/characters/_templates/                        templates the user chose as default
     output/characters/_trash/                            deleted characters (moved, never erased)
 
@@ -92,9 +93,9 @@ def _free_folder(base, name):
     return folder
 
 
-def save(root, project, name, sheet, data, template=None, reference=None, references=None):
+def save(root, project, name, sheet, data, template=None, reference=None, references=None, views=None):
     """A new character; returns its id. `sheet`, `template` and `reference` are picture files to copy in;
-    `references`: more pictures of the character (kept as reference-2.png ...)."""
+    `references`: more pictures of the character (kept as reference-2.png ...); `views`: a folder of HD views."""
     project = clean_name(project, DEFAULT_PROJECT)
     base = os.path.join(root, project)
     os.makedirs(base, exist_ok=True)
@@ -106,6 +107,8 @@ def save(root, project, name, sheet, data, template=None, reference=None, refere
             _copy_png(path, os.path.join(folder, f"{key}.png"))
     for k, path in enumerate([p for p in (references or []) if p and os.path.isfile(p)][:8], 2):
         _copy_png(path, os.path.join(folder, f"reference-{k}.png"))
+    if views and os.path.isfile(os.path.join(views, "views.json")):
+        shutil.copytree(views, os.path.join(folder, "views"))
     now = time.time()
     record = dict(data or {}, name=str(name or "").strip() or os.path.basename(folder), project=project,
                   created=now, updated=now)

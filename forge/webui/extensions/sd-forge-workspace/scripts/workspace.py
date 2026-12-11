@@ -63,6 +63,10 @@ def _lora_page():
 
 
 def _model_version():
+    # Ideogram 4.6 keeps a native checkpoint loaded as a stand-in: the gallery must not offer that one's LoRAs
+    ideogram = sys.modules.get("forge_ideogram46.glue")
+    if ideogram is not None and ideogram.selected_info() is not None:
+        return "Ideogram 4.6"
     m = shared.sd_model
     if m is None:
         return "Unknown"

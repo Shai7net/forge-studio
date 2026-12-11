@@ -66,12 +66,14 @@ _arch_cache = {}
 
 
 def architecture():
-    """("sd15" | "sdxl" | "flux" | "fibo", checkpoint title) of the selected checkpoint, read from its weight names
-    (FIBO 2.0 checkpoints are the ones sd-forge-fibo2 registers)."""
+    """("sd15" | "sdxl" | "flux" | "fibo" | "ideogram", checkpoint title) of the selected checkpoint, read from its
+    weight names (FIBO 2.0 and Ideogram 4.6 are the virtual checkpoints sd-forge-fibo2 / sd-forge-ideogram46 add)."""
     title = shared.opts.data.get("sd_model_checkpoint") or ""
     info = sd_models.get_closet_checkpoint_match(title) if title else None
     if getattr(info, "fibo2_variant", None):
         return "fibo", title
+    if getattr(info, "ideogram46", False):
+        return "ideogram", title
     path = getattr(info, "filename", "") or ""
     if path in _arch_cache:
         return _arch_cache[path], title
@@ -140,7 +142,7 @@ def _guard_queue():
         lock.__class__ = WriterAwareLock
 
 
-def _generate(name, system, turns, user, temperature, seed):
+def _generate(name, system, turns, user, temperature, seed, max_new=400):
     _local.writer = True
     try:
         lock = _take_queue()
@@ -151,7 +153,7 @@ def _generate(name, system, turns, user, temperature, seed):
             with GEMMA.lock:
                 if not GEMMA.running():
                     _free_card(4 << 30)
-                return GEMMA.write(system, user, turns, temperature, seed)
+                return GEMMA.write(system, user, turns, temperature, seed, max_new)
         glue = sys.modules.get("flux3.glue")
         eng = getattr(glue, "ENGINE", None)
         if eng is not None and getattr(eng, "te", None) is not None:
@@ -160,12 +162,12 @@ def _generate(name, system, turns, user, temperature, seed):
             with eng.lock:
                 eng.offload_all()
                 _free_card(pmodel.Writer.card_bytes(eng.te))
-                return pmodel.Writer.run(eng.te, devices.device, system, user, turns, temperature, seed)
+                return pmodel.Writer.run(eng.te, devices.device, system, user, turns, temperature, seed, max_new)
         with QWEN.lock:  # the idle watch must not let it go between loading and writing
             QWEN.load()
             QWEN.used_at = time.time()
             _free_card(pmodel.Writer.card_bytes(QWEN.te))
-            return QWEN.write(devices.device, system, user, turns, temperature, seed)
+            return QWEN.write(devices.device, system, user, turns, temperature, seed, max_new)
     finally:
         if lock is not None:
             lock.release()
@@ -212,7 +214,17 @@ def _nllb_translate(text):
 
 # ---------------------------------------------------------------------- writing
 
-def write(text, field="txt2img_prompt", video_mode="", again=False, seed=0):
+def max_tokens(target):
+    """How long the answer may be. A JSON caption with its meaning line runs to 400-900 tokens: 320 for every
+    target cut FIBO's caption in the middle (2026-12-11)."""
+    if target in styles.JSON_TARGETS:
+        return 1600
+    return 700 if target.startswith("ltx") else 400
+
+
+def write(text, field="txt2img_prompt", video_mode="", again=False, seed=0, strength=None, aspect=""):
+    """`strength`: the slider under 🌐, 0.1 (a literal translation, for edits) to 1 (the writer's own ideas);
+    None reads the default from the settings. `aspect`: "W:H" of the picture being made (Ideogram's boxes)."""
     arch, checkpoint = architecture()
     target = styles.target_for(field, arch, checkpoint, video_mode)
     t0 = time.time()
@@ -221,20 +233,29 @@ def write(text, field="txt2img_prompt", video_mode="", again=False, seed=0):
         prompt = _nllb_translate(text)
         return {"prompt": prompt, "meaning": "", "target": target, "target_label": "NLLB (translation only)",
                 "engine": "NLLB", "seconds": round(time.time() - t0, 1), "examples": 0, "counts": MEMORY.counts()}
-    creativity = shared.opts.data.get("prompt_writer_creativity", "Rich")
-    system, turns, user, tags = prompt_writer.compose(text, target, MEMORY, creativity)
-    # the first answer is the model's best (greedy); 🔄 and 👎 draw another one
-    answer = _generate(name, system, turns, user, 0.8 if again else 0.0, seed)
+    if strength is None or strength < 0:
+        strength = shared.opts.data.get("prompt_writer_strength",
+                                        styles.strength_value(shared.opts.data.get("prompt_writer_creativity", "Rich")))
+    strength = styles.strength_value(strength)
+    system, turns, user, tags = prompt_writer.compose(text, target, MEMORY, strength, aspect)
+    # the first answer is the model's best (greedy) up to 0.8; at full strength it may take a less likely idea;
+    # 🔄 and 👎 draw another one
+    temperature = 0.8 if again else (0.55 if strength >= 0.9 else 0.0)
+    answer = _generate(name, system, turns, user, temperature, seed, max_tokens(target))
     meaning, _ = styles.parse(answer)
-    prompt = styles.tidy(answer, target, tags)
+    try:
+        prompt = styles.tidy(answer, target, tags, aspect, user)
+    except ValueError:
+        log(f"{styles.TARGETS[target]}: the answer could not be used:\n{answer}")
+        raise
     if not prompt:
         raise RuntimeError(f"the model gave no prompt: {answer[:200]!r}")
     learned = sum(1 for turn in turns if turn != styles.example(target))
-    log(f"{styles.TARGETS[target]}{' (again)' if again else ''}, {learned} learned examples, {name.split(' (')[0]}, "
-        f"{time.time() - t0:.1f} s | {meaning} | {prompt}")
+    log(f"{styles.TARGETS[target]}{' (again)' if again else ''}, strength {strength:.1f}, {learned} learned examples, "
+        f"{name.split(' (')[0]}, {time.time() - t0:.1f} s | {meaning} | {prompt}")
     return {"prompt": prompt, "meaning": meaning, "target": target, "target_label": styles.TARGETS[target],
             "engine": name.split(" (")[0], "seconds": round(time.time() - t0, 1), "examples": learned,
-            "counts": MEMORY.counts()}
+            "strength": round(strength, 1), "counts": MEMORY.counts()}
 
 
 def write_in_job(text, field="txt2img_prompt", video_mode="", seed=0):
@@ -261,6 +282,8 @@ class WriteRequest(BaseModel):
     video_mode: str = ""
     again: bool = False
     seed: int = 0
+    strength: float = -1.0   # the slider under 🌐 (0.1 to 1); below 0: the default in the settings
+    aspect: str = ""         # "W:H" of the picture being made
 
 
 class RateRequest(BaseModel):
@@ -297,7 +320,7 @@ def mount(demo, app: FastAPI):
         if not req.text.strip():
             return _error("Write an idea first.")
         try:
-            return write(req.text.strip(), req.field, req.video_mode, req.again, req.seed)
+            return write(req.text.strip(), req.field, req.video_mode, req.again, req.seed, req.strength, req.aspect)
         except Busy:
             return _error("Forge is busy making a picture or a video. The writer needs the card: try again when "
                           "it ends.", 409)
@@ -343,10 +366,11 @@ def mount(demo, app: FastAPI):
 def on_ui_settings():
     import gradio as gr
     section = ("prompt_writer", "Prompt writer (🌐 Hebrew to English)")
-    shared.opts.add_option("prompt_writer_creativity", shared.OptionInfo(
-        "Rich", "How much the writer adds to your idea", gr.Radio, {"choices": list(styles.CREATIVITY)},
-        section=section).info("Faithful: only what you wrote. Rich: concrete looks, place, light and framing. "
-                              "Creative: a striking picture of your idea"))
+    shared.opts.add_option("prompt_writer_strength", shared.OptionInfo(
+        styles.strength_value(shared.opts.data.get("prompt_writer_creativity", "Rich")),
+        "Translation strength of a new 🌐 box", gr.Slider, {"minimum": 0.1, "maximum": 1.0, "step": 0.1},
+        section=section).info("each box has its own small slider under 🌐; this is where a box starts. 0.1: a literal "
+                              "translation (edits), 0.5: a rich prompt, 1: the writer's own ideas"))
     names = [name for name, eng in ENGINES.items() if eng is not None]
     if len(names) > 1:
         shared.opts.add_option("prompt_writer_engine", shared.OptionInfo(

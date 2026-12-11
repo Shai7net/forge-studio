@@ -4,7 +4,7 @@
     const TABS = ['txt2img', 'img2img'];
     const KEY = 'forge-workflow-compat-v1';
     const TAG = /<lora:([^:>]+)(?::([^>]+))?>/gi;
-    const native = f => f === 'flux' || f === 'fibo';
+    const native = f => f === 'flux' || f === 'fibo' || f === 'ideogram';
     let data = {loras: [], styles: {}}, family = null, title = null, busy = false, ready = false;
     const families = new Map(), lcmActive = {}, lcmBefore = {};
     let saved = {};

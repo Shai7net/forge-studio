@@ -12,7 +12,7 @@ import urllib.parse
 from fastapi import Body, FastAPI, File, Form, UploadFile
 from fastapi.responses import JSONResponse
 
-from . import LIBRARY_DIR, WEBUI_DIR, board, library, sheet, writer
+from . import LIBRARY_DIR, WEBUI_DIR, board, library, parts, sheet, writer
 
 BOARD_DIR = os.path.join(WEBUI_DIR, "output", "storyboard")
 WORK_DIR = os.path.join(LIBRARY_DIR, "_work")
@@ -40,6 +40,16 @@ def _err(message, status=400):
     return JSONResponse({"error": str(message)}, status_code=status)
 
 
+def views_json(folder):
+    """The HD views of a sheet for the page: {mode, sheet (the large one), views: [{name, label, url}]}, or None."""
+    data = parts.read(folder) if folder and os.path.isdir(folder) else None
+    if not data or not data.get("views"):
+        return None
+    return {"mode": data.get("mode"), "sheet": url_of(os.path.join(folder, data["sheet"])),
+            "views": [{"name": v["name"], "label": v["label"], "url": url_of(os.path.join(folder, v["file"]))}
+                      for v in data["views"]]}
+
+
 def _character_json(c):
     ch = c.get("character", {})
     return {"id": c["id"], "name": c.get("name", ""), "project": c["id"].split("/")[0], "sheet": url_of(c["sheet"]),
@@ -47,7 +57,8 @@ def _character_json(c):
             "avoid": ch.get("avoid", ""), "idea": c.get("idea", ""), "seed": c.get("seed"),
             "created": c.get("created", 0), "updated": c.get("updated", 0),
             "reference": url_of(c["reference_path"]) if c.get("reference_path") else None,
-            "model3d": bool(c.get("model3d")), "character": ch}
+            "model3d": bool(c.get("model3d")), "character": ch, "model": c.get("model", ""),
+            "views": views_json(os.path.join(c["folder"], "views"))}
 
 
 def all_projects():
@@ -98,11 +109,12 @@ def mount(app: FastAPI):
         character = work.get("character") or {}
         name = (name or character.get("name") or "Character").strip()
         data = {"character": character, "idea": work.get("idea", ""), "sheet_prompt": work.get("prompt", ""),
-                "seed": work.get("seed"), "model": "FLUX 3 Klein (edit with reference)"}
+                "seed": work.get("seed"), "model": work.get("model") or "FLUX 3 Klein"}
         cid = library.save(LIBRARY_DIR, project or library.DEFAULT_PROJECT, name, path, data,
                            template=work.get("template"), reference=work.get("reference"),
                            references=[p for p in (work.get("references") or []) if isinstance(p, str)
-                                       and os.path.realpath(p).startswith(os.path.realpath(WORK_DIR))])
+                                       and os.path.realpath(p).startswith(os.path.realpath(WORK_DIR))],
+                           views=parts.folder_of(path))
         return {"id": cid, "character": _character_json(library.load(LIBRARY_DIR, cid))}
 
     @app.post("/characters/api/rename")

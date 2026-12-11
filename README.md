@@ -1,7 +1,7 @@
 # Forge Studio
 
 **An all-in-one AI image and video studio for Windows PCs with 8 GB graphics cards.**
-Built on Stable Diffusion WebUI Forge (A1111), with FLUX 3, FIBO 2.0, SDXL and SD 1.5, Wan 2.2, LTX 2.3 and MiniMax-H3 video,
+Built on Stable Diffusion WebUI Forge (A1111), with FLUX 3, FIBO 2.0, Ideogram 4.6, SDXL and SD 1.5, Wan 2.2, LTX 2.3 and MiniMax-H3 video,
 a video editor with its own image workspace, consistent characters, Deforum and AnimateDiff upgrades, world-building
 tabs and a prompt writer that takes any language, all under one roof.
 
@@ -25,9 +25,9 @@ the same window.
 
 | | |
 |---|---|
-| **Newest image models** | FLUX 3 Image Klein and FIBO 2.0, picked from the normal checkpoint list next to SDXL and SD 1.5; the sampler, steps and CFG follow the model you choose |
+| **Newest image models** | FLUX 3 Image Klein, FIBO 2.0 and Ideogram 4.6 Dev (text in any language drawn right), picked from the normal checkpoint list next to SDXL and SD 1.5; the sampler, steps and CFG follow the model you choose |
 | **Video generation** | **Video Studio** with three engines. **Wan 2.2 14B**: text/image/first-and-last-frame video, longer videos from up to six pictures, *Ingredients to Video* (your characters and objects together in one video) and *Replace a character* (Wan 2.2 Animate). **LTX 2.3**: fast video with its own sound, video from words alone, and *Image + Audio to Video* (a picture that speaks or moves to your sound, recordings of any length). **MiniMax-H3 FL2V** (W4A8, 8 GB): text, image and first-and-last-frame video |
-| **Characters + Storyboard** | Describe a character in any language, or give a reference picture, and FLUX 3 Klein draws a consistent character sheet over a pose template. One main view shows it; send it straight to Ingredients to Video, Image to Video, FIBO / FLUX 3 native controls, img2img or Inpaint, make a 3D model of it, or stand it in a Simulation 360 world. The **Storyboard** plans a film or a series as folders (episodes, scenes, shots): a shot's characters and location go out with your words in one press, written as a prompt for that place, and what you make there comes back into the shot; the chosen takes go to the editor's timeline in order |
+| **Characters + Storyboard** | Describe a character in any language, or give a reference picture, and FLUX 3 Klein or Ideogram 4.6 draws a consistent character sheet over a pose template, with every pose of it (front, side, back, each head, the close-up) in HD on its own. One main view shows it, ◀ ▶ through the poses; send it straight to Ingredients to Video, Image to Video, FIBO / FLUX 3 native controls, img2img or Inpaint, make a 3D model of it, or stand it in a Simulation 360 world. The **Storyboard** plans a film or a series as folders (episodes, scenes, shots): a shot's characters and location go out with your words in one press, written as a prompt for that place, and what you make there comes back into the shot; the chosen takes go to the editor's timeline in order |
 | **Dialogue** | A scene's talking shots as rows: a face (picture or video) and how it speaks - words in any language (a voice is made), your own recording, or your own face acting the line. One lip engine per row, chosen for the face (FaceFusion EdTalk for people, Wav2Lip for animals and cartoons, LivePortrait for acting); the words placed where they are said inside the video; cuts; **Generate all** makes the rows and joins them into one clip of the scene. 👄 on the other tabs sends a picture or a video to the next row |
 | **Video editor** | **Forge Studio Editor** tab: a timeline editor in the spirit of CapCut, where generating, extending and repainting shots is part of the edit; an image workspace with layers and AI tools inside it (edit a picture, then animate it, without leaving the edit); captions, narration, music and effects; 224 GLSL transitions and 28 effects; exports in high quality. Its timeline opens under the result of every tab, so a good result is dragged straight into the edit. Right-click a picture to turn it into a video with any of the video models |
 | **Picture tools** | In the image workspace: inpaint and outpaint with Forge's own options (soft inpainting included) and **HakuImg**'s colour, curves, blur, sketch, pixel art, glow and lens effects with a live preview. HakuImg's own tab, and a **3D OpenPose editor** whose poses go straight into ControlNet units |
@@ -37,7 +37,7 @@ the same window.
 | **World building** | **Simulation 360**: 360° worlds with portals, 3D objects, a recorded route and talking characters. **Time Strata**: turn a video into a sculpture of time |
 | **Upscaling** | Extras for video with a before/after viewer, Hires. fix in Extras, Real-ESRGAN, and NVIDIA RTX Video Super Resolution as an upscaler |
 | **Faces** | Face swap (ReActor, the author's SFW edition with its NSFW filter), LivePortrait, and face swap in Video Studio's character replacement |
-| **Prompt writer** | 🌐 in every prompt box: write your idea in any language and get an English prompt written for the model you are on; 👍 / 👎 teach it |
+| **Prompt writer** | 🌐 in every prompt box: write your idea in any language and get an English prompt written for the model you are on, from a literal translation to a rich, creative prompt (a slider under 🌐); 👍 / 👎 teach it |
 | **Sessions** | Tab Presets: save, load and reset a whole tab (ControlNet units and pictures, AnimateDiff, every option), with a list of recent ones |
 | **Your own interface** | **UI Skins**: hold the mouse on any button, tab or card title to give it colours, a picture or other words; save skins, switch them, share them as one file (Classic is always there). Extension cards start closed, drag into your order, and the ones you seldom use go into **More** |
 | **Interface language** | English, and a full Hebrew translation one click away. Any other language: give the translation kit to your AI (ChatGPT, Claude, Gemini...) and load what it returns |
@@ -191,6 +191,7 @@ Studio. To open the window again while it runs, start the shortcut again. The ad
 | **SDXL** (Juggernaut XL...) | txt2img, img2img, **Deforum**, ControlNet Union |
 | **FLUX 3 Image Klein** | txt2img, img2img (editing with the picture as a reference), FLUX 3 LoRAs |
 | **FIBO 2.0** (Dev, Edit Turbo) | txt2img and img2img: generation and editing by instruction with up to four references |
+| **Ideogram 4.6 Dev** | txt2img and img2img: pictures with text (posters, signs, covers) and edits by instruction with up to five references, Ideogram LoRAs; Characters |
 | **Wan 2.2** | Video Studio |
 | **LTX 2.3** | Video Studio (Models: *Download and set up this model*) |
 | **MiniMax-H3 FL2V · W4A8** | Video Studio (Models: *Download and set up this model*) |
@@ -212,8 +213,10 @@ an ordinary checkpoint, your own values return (they are kept even across a page
 ### 🌐 Prompt writer (any language → English, per model)
 A 🌐 button in each prompt box (txt2img, img2img, negative prompts, Video Studio, Characters). Write the idea in any
 language (it was tuned on Hebrew); it writes the prompt the way the model behind that box reads best: comma phrases with quality words for
-SD 1.5, a sentence plus details for SDXL, flowing prose for FLUX, FIBO's structured JSON caption, or one continuous
-shot with motion and camera for Wan video. Under the box it shows what it understood, and:
+SD 1.5, a sentence plus details for SDXL, flowing prose for FLUX, FIBO's and Ideogram's structured JSON captions, or
+one continuous shot with motion and camera for Wan video. The small **translation strength** slider under 🌐 sets how
+much it adds: 0.1 is a literal translation (the best for edits such as "make the man in the light shirt wear a red
+cap"), 0.5 a rich prompt, 1 its own creative ideas. Under the box it shows what it understood, and:
 - **👍** keeps the prompt (with your corrections) as an example to write like;
 - **👎** writes another version and asks what was wrong; a note like `erizo = hedgehog` teaches it a word for good.
 
@@ -252,6 +255,16 @@ Bria's model for generating and, above all, editing pictures by instruction: in 
 reference pictures in the FIBO panel), an optional exact mask, and JSON captions for fine control. It runs in its own
 environment (installed by the installer or the panel's button), so Forge's own packages stay untouched.
 
+### Ideogram 4.6 Dev
+Ideogram's open model as a normal checkpoint (INT8, in FIBO's separate environment): the strongest here at drawing
+text - posters, signs, covers, in Hebrew and other languages too - and at following a layout. Write in the normal
+prompt box in any language and press 🌐: the writer turns it into Ideogram's own JSON caption (txt2img: description,
+style and a box for every subject and line of text; img2img: an edit instruction - what changes, what stays). The
+panel under the settings takes up to five reference pictures and the edit options (an optional mask, Snapback that
+keeps the unchanged pixels exact); LoRAs come from the normal LoRA gallery. The picture is always the size set in
+Width / Height. The model is gated: accept the Ideogram 4.6 license on Hugging Face once, then the panel's buttons
+install the runtime (FIBO's environment first) and download the model (~18 GB, resumable).
+
 ### Video Studio (Wan 2.2, LTX 2.3 and MiniMax-H3)
 - **A friendlier tab**: the models as picture buttons, Quality as a list, a *Shape* card (9:16, 16:9, 1:1, 4:5,
   3:4) above the prompt, a progress frog with the percent and the time left, Generate that turns into Stop, and one
@@ -282,15 +295,20 @@ environment (installed by the installer or the panel's button), so Forge's own p
   that sends the picture to Video Studio.
 - *Ingredients to Video*: up to four pictures (people, animals, objects, or a character sheet from the Characters
   tab) in one video, with what they do written by the 🌐 writer. The default way draws the first frame from them with
-  FLUX 3 Klein and animates it with Wan 2.2, so **FLUX 3 Klein must be the selected checkpoint**. The other way,
+  FLUX 3 Klein and animates it with Wan 2.2 (an installed FLUX 3 Klein is enough: it does not need to be the selected checkpoint). The other way,
   Phantom-Wan 14B, puts them straight into the video; its model (7.2 GB) is downloaded with the button in the tab.
 - Sound for the video: AI sound effects and speech (optional tools, see below).
 - **Text to Video needs only words**: the opening picture is written from your prompt by the 🌐 writer and drawn
   by FLUX 3 Klein behind the scenes; Advanced chooses who draws it.
 
 ### Characters and the Storyboard
-Describe a character in any language, or upload a reference picture, and FLUX 3 Klein (selected at the top) draws a
-consistent character sheet over a pose template: front, side, back, faces and a close-up. The template is an
+Describe a character in any language, or upload a reference picture, and the model you choose in the tab - **FLUX 3
+Klein** (it keeps a real face from photos) or **Ideogram 4.6** (every head turned to its own angle) - draws a
+consistent character sheet over a pose template: front, side, back, faces and a close-up, whatever checkpoint is
+selected at the top. **HD views** cut every pose out of the sheet and enlarge it (R-ESRGAN, about a minute a sheet),
+or also draw new detail into each one with FLUX 3 Klein (about seven minutes a sheet); ◀ ▶, the arrow keys or the
+strip under the picture go through them, full size and download included. While it works a frog spins over the
+view with the percent and the time left, and Stop ends it. The template is an
 OpenPose sheet that comes with the tab; use your own and make it the default if you like. The sheets just drawn and
 the character you click in *My characters* show in the same main view. Characters are kept in projects (show all,
 search, rename, move, delete to a bin), and each one can go:

@@ -1,7 +1,8 @@
 # Characters
 
 A character manager and a storyboard for Forge: describe a character in any language (or give a reference picture),
-get a consistent **character sheet** drawn by FLUX 3 Klein over a pose template, keep your characters in
+get a consistent **character sheet** drawn by FLUX 3 Klein or Ideogram 4.6 over a pose template, with every view of
+it (front, side, back, each head, the close-up) in HD on its own, keep your characters in
 **projects**, and send them anywhere: Video Studio's **Ingredients to Video** and **Image to Video**, **FIBO /
 FLUX 3 native controls**, **img2img**, **Inpaint**. The **🎬 Storyboard** sub-tab plans a film or a series as folders
 (episodes, scenes, shots) whose pictures and words go out in one press, and whose results come back into the shot.
@@ -11,7 +12,9 @@ FLUX 3 native controls**, **img2img**, **Inpaint**. The **🎬 Storyboard** sub-
 The tab has one place that shows things: the **main view** on the right. The sheets you just drew show there, and so
 does the character you click in **My characters** under it.
 
-1. Select **FLUX 3 Klein** at the top of the page (it draws the sheets).
+1. **Drawn by**: **FLUX 3 Klein** or **Ideogram 4.6**, whatever checkpoint is selected at the top of the page (only
+   the installed ones can be chosen; the choice is remembered). Klein follows the template's skeletons closely and
+   keeps a real person's face from photos; Ideogram turns every head to its own angle and draws clean, even sheets.
 2. In **The character** (left), write who you want - Hebrew, English, any language: *"סבא חביב בן 70 עם זקן לבן
    ארוך, משקפיים עגולים, כובע קסקט חום, סוודר ירוק סרוג"*. Press **✨ Create the character sheet**. The prompt writer
    (the 🌐 of the hebrew-translator extension) first turns the words into the character - a JSON with `name`,
@@ -19,17 +22,25 @@ does the character you click in **My characters** under it.
 3. Optional: a **Reference picture** - the character is made from it (with or without words).
 4. **Pose template**: the layout of the sheet. The built-in one is an OpenPose sheet (front, side and back with arms
    out, three rows of heads turning, a big close-up). **Make this template the default** keeps your own.
-5. **Sheets to draw**: 1-4 versions with consecutive seeds. They show in the main view; click the one to keep, name
-   it, choose or type a **Project** and press **💾 Save to my characters**.
-6. **My characters** (under the main view): all projects or one, search. Click one to see it in the main view: rename
+5. **Sheets to draw**: 1-4 versions with consecutive seeds. **HD views of every sheet**: *Off*, *HD* (the sheet twice
+   as large and every view cut out and enlarged by R-ESRGAN 4x+, about a minute a sheet) or *HD + new detail* (FLUX 3
+   Klein then draws each view again over its enlarged self at a low strength, for real detail in the face and the
+   clothes, about seven minutes a sheet). While it works the frog spins over the main view with the share done and the time
+   left; **⏹ Stop** ends it after the current step (the sheets already drawn stay). The sheets show in the main view;
+   click the one to keep, name it, choose or type a **Project** and press **💾 Save to my characters** (its HD views
+   are saved with it).
+6. **The views**: ◀ ▶ on the picture, the arrow keys, a swipe or the strip under it go from the whole sheet to each
+   view; **⤢ Full size** opens it large (◀ ▶ there too), **⬇ Download** saves it. Dragging or sending sends the view
+   shown. A sheet without views gets them with **🔍 Make HD views**, and HD views get **✨ Add new detail** later.
+7. **My characters** (under the main view): all projects or one, search. Click one to see it in the main view: rename
    it, move it to another project, **✏️ Draw new versions** (it goes back into the create column) or **🗑 Delete**
    (it moves to `output/characters/_trash`, nothing is erased).
-7. **Send to** (under the main view), for the sheet shown: **🎬 Ingredients to Video**, **🖼 Image to Video**,
+8. **Send to** (under the main view), for the sheet shown: **🎬 Ingredients to Video**, **🖼 Image to Video**,
    **🧩 FIBO / FLUX 3 native**, **🖌 img2img**, **🩹 Inpaint**, or **🗂 Add to a shot…** of the storyboard. For a
    video, write what it does (any language, optional): it is written as a Wan (or LTX) prompt that names the
    character as "the ... from picture 1"; without words a plain prompt is made of the character.
-8. Drag: a character (its tile or the big sheet) can be dragged onto any picture box of Forge, or onto a shot.
-9. **🧊 A 3D model of the chosen character** (left, under Create): Simulation 360's Hunyuan3D-2 builds a textured
+9. Drag: a character (its tile or the big sheet) can be dragged onto any picture box of Forge, or onto a shot.
+10. **🧊 A 3D model of the chosen character** (left, under Create): Simulation 360's Hunyuan3D-2 builds a textured
    model of the sheet's front view (about 3 minutes); **🌍** stands it in Simulation 360.
 
 ## 🎬 Storyboard
@@ -79,9 +90,21 @@ like.
 
 ## How it works
 
-- The sheet: FLUX 3 Klein img2img at strength 1, *edit with reference*: the template (and the reference picture)
-  are its references through `p.flux3_references` (sd-forge-flux3), each at its own shape; the sheet has the
-  template's shape at about 1024². About 60-70 s a sheet on an RTX 3070 Laptop (16 steps).
+- The sheet with **FLUX 3 Klein** (`forgecharacters/engines.py`): Klein's engine draws with the template (and the
+  pictures of the character) as its references, each at its own shape; the sheet has the template's shape at about
+  1024². When FLUX 3 is the selected checkpoint its loaded engine is used; otherwise Klein's own engine is loaded for
+  the job and let go after it (Video Studio's way), so the selected checkpoint stays. About 60-70 s a sheet on an
+  RTX 3070 Laptop (16 steps).
+- The sheet with **Ideogram 4.6** (sd-forge-ideogram46, its own worker process): on the built-in template the
+  caption places every view in its box (`templates/pose-sheet.json`) with its pose, which turned the heads better
+  than handing Ideogram the pose sheet as a picture; on a template of your own the template is image 1 and an edit
+  caption turns its skeletons into the character (pictures of the character are images 2-5). All the sheets of one
+  press are one worker job (the model loads once, about 80 s, then about 40 s a sheet).
+- The HD views (`forgecharacters/parts.py`): the view boxes come from `templates/pose-sheet.json` for the built-in
+  template, from a `<template>.json` next to a template of your own, or else each skeleton is found as a blob of its
+  own. Each view is cut a little wider than its box and enlarged to 1536 px on its long side by R-ESRGAN 4x+;
+  *new detail* is Klein img2img over it (about 1 MP, strength 0.35, 6 steps, the character's appearance and style
+  plus the view's pose), pasted back into the large sheet with a soft edge.
 - Why the video keeps the character: Phantom (Video Studio's other Ingredients way) kept the clothes of a stylized
   3D character but drew a different, real person. Klein drawing the first frame from the whole sheet keeps the face,
   the clothes and the style, and Wan's Image to Video keeps what the first frame shows.
@@ -105,11 +128,13 @@ output/characters/<project>/<name>/character.json   the character, the idea, the
                                    template.png     the template it was drawn on
                                    reference.png    the reference picture, when one was used
                                    reference-2.png …  more pictures of the character, when several were used
+                                   views/           the HD views: views.json, sheet-hd.png, 01-front.png …
                                    model.glb        the 3D model, when one was made
                                    model-picture.png  the cut-out front view it was made of
 output/characters/_templates/   templates made default
 output/characters/_trash/       deleted characters
-output/characters/_work/        the last sheets drawn and not saved (replaced at every Create)
+output/characters/_work/        the last sheets drawn and not saved, with their <sheet>.views/ (replaced at every
+                                Create)
 
 output/storyboard/<project>/node.json                 the project
 output/storyboard/<project>/<folder>/.../node.json    a folder: kind, what happens, camera, prompt, order of its

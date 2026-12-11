@@ -183,6 +183,111 @@ def test_characters_targets():
         assert styles.GUIDES[target] and styles.example(target) and styles.FAMILY[target]
 
 
+def test_strength():
+    """The slider under 🌐: 0.1 a literal translation (edits), 0.5 rich, 1 the writer's own ideas."""
+    assert [styles.level(v) for v in (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)] == [
+        "Literal", "Literal", "Faithful", "Faithful", "Rich", "Rich", "Richer", "Richer", "Creative", "Creative"]
+    assert styles.level("Faithful") == "Faithful" and styles.level("nonsense") == "Rich"
+    assert styles.strength_value(5) == 1.0 and styles.strength_value(0) == 0.1 and styles.strength_value(None) == 0.5
+    literal = styles.system_prompt("flux", 0.1)
+    assert styles.CREATIVITY["Literal"] in literal and styles.CREATIVITY["Rich"] not in literal
+    assert styles.CREATIVITY["Creative"] in styles.system_prompt("flux", 1.0)
+    # a negative prompt is translated as it is whatever the strength
+    assert styles.CREATIVITY["Creative"] not in styles.system_prompt("negative", 1.0)
+    system, turns, user, tags = prompt_writer.compose("ילד עם בלון", "ideogram", None, 0.1, "16:9")
+    assert "16:9" in system and styles.CREATIVITY["Literal"] in system and user == "ילד עם בלון"
+
+
+def test_json_cut_off_by_the_token_limit():
+    """FIBO's caption stopped at 320 tokens: "Expecting ',' delimiter" (2026-12-11). Whatever was written whole
+    is kept; a quote inside Hebrew words (צה"ל) and a line break inside a string are repaired."""
+    full = styles.EXAMPLES["fibo"][1]
+    for cut in (700, 701, 750, 900, len(full) - 3):
+        value = json.loads(styles.tidy("Meaning: m\nPrompt: " + full[:cut], "fibo"))
+        assert value["short_description"].startswith("A red-haired girl"), cut
+    # the bookstore poster (2026-12-11): the writer put \' around the shop's name inside a JSON string
+    value = styles.load_json_object(r'{"high_level_description": "A poster for a shop named \'דף חדש\', with a cat."}')
+    assert value["high_level_description"] == "A poster for a shop named 'דף חדש', with a cat."
+    # ... and a key with no value at the end of an element: "desc": "...", ""}
+    value = styles.load_json_object(r'{"a": [{"type": "obj", "desc": "A cat on books.", ""}, '
+                                    r'{"type": "text", "text": "דף חדש", "desc": "Title.",""}], "b": ["x", "y"]}')
+    assert value == {"a": [{"type": "obj", "desc": "A cat on books."}, {"type": "text", "text": "דף חדש",
+                                                                          "desc": "Title."}], "b": ["x", "y"]}
+    value = styles.load_json_object('chat first {"a": "צה"ל בסיס", "b": "line\nbreak", "c": [1, 2')
+    assert value["a"] == 'צה"ל בסיס' and value["b"] == "line\nbreak" and value["c"] == [1, 2]
+    try:
+        styles.load_json_object("no json here")
+        raise AssertionError("an answer without JSON must be refused")
+    except ValueError:
+        pass
+
+
+def test_ideogram():
+    """Ideogram 4.6: txt2img gets the official caption, img2img the instruction caption, in the verifier's key
+    order; the words to draw stay in their language."""
+    assert styles.target_for("txt2img_prompt", "ideogram") == "ideogram"
+    assert styles.target_for("img2img_prompt", "ideogram") == "ideogram_edit"
+    assert styles.target_for("img2img_neg_prompt", "ideogram") == "negative"
+    for target in ("ideogram", "ideogram_edit"):
+        assert target in styles.JSON_TARGETS and styles.GUIDES[target] and styles.FAMILY[target]
+        styles.tidy(styles.example(target)[1], target)  # the built-in example is valid
+    caption = json.loads(styles.tidy(
+        'Prompt: {"compositional_deconstruction": {"elements": [{"desc": "a cat", "type": "obj", '
+        '"bbox": [900, 800, 100, 100]}, {"type": "text", "text": "חתול", "desc": "red sign"}], "background": "room"}, '
+        '"style_description": {"photo": "35mm", "medium": "photograph", "lighting": "day", "aesthetics": "calm", '
+        '"art_style": "x", "color_palette": ["#abc", "ff0000"]}, "high_level_description": "A cat.", '
+        '"aspect_ratio": "1:1"}', "ideogram"))
+    assert list(caption) == ["high_level_description", "style_description", "compositional_deconstruction"]
+    assert list(caption["style_description"]) == ["aesthetics", "lighting", "photo", "medium", "color_palette"]
+    assert caption["style_description"]["color_palette"] == ["#AABBCC", "#FF0000"]
+    cat, sign = caption["compositional_deconstruction"]["elements"]
+    assert list(cat) == ["type", "bbox", "desc"] and cat["bbox"] == [100, 100, 900, 800]
+    assert list(sign) == ["type", "text", "desc"] and sign["text"] == "חתול"
+    art = json.loads(styles.tidy('{"high_level_description": "A logo", "style_description": {"medium": '
+                                 '"graphic_design", "art_style": "flat", "lighting": "even", "aesthetics": "clean"}, '
+                                 '"compositional_deconstruction": {"background": "white", "elements": []}}', "ideogram"))
+    assert list(art["style_description"]) == ["aesthetics", "lighting", "medium", "art_style"]
+    edit = json.loads(styles.tidy(
+        'Prompt: {"target_canvas": {"aspect_ratio": "1:1"}, "instruction_caption": {"style_that_stay_the_same": [], '
+        '"high_level_instruction": "The same man with dark skin", "content_change_instructions": [{"desc": '
+        '"Change the fair-skinned man from image 1 into a Black man.", "type": '
+        '"character_reference:character_modify"}]}}', "ideogram_edit"))
+    assert list(edit) == ["instruction_caption"]
+    assert list(edit["instruction_caption"]) == ["high_level_instruction"] + list(styles.EDIT_LISTS)
+    assert edit["instruction_caption"]["content_change_instructions"][0]["type"] == "character_reference:character_modify"
+    # the bookstore poster of 2026-12-11, as Gemma wrote it: the cat and the books glued into one object, and the
+    # shop's name only in the description
+    source = 'כרזה לחנות ספרים קטנה בשם "דף חדש", חתול ג׳ינג׳י ישן על ערימת ספרים, ולמטה כתוב "פתוח כל יום"'
+    books = json.loads(styles.tidy(
+        '{"high_level_description":"A poster for a small bookstore named \'דף חדש\', with a ginger cat.",'
+        '"compositional_deconstruction":{"background":"A street.","elements":[{"type":"obj","bbox":[200,200,800,800],'
+        '"desc":"A ginger cat on books.","type":"obj","bbox":[250,250,750,750],"desc":"A stack of books."},'
+        '{"type":"text","bbox":[880,350,950,650],"text":"פתוח כל יום","desc":"Small text at the bottom."}]}}',
+        "ideogram", aspect="1:1", source=source))
+    found = books["compositional_deconstruction"]["elements"]
+    assert [e["desc"] for e in found[:3]] == ["A ginger cat on books.", "A stack of books.", "Small text at the bottom."]
+    assert found[3]["type"] == "text" and found[3]["text"] == "דף חדש" and len(found) == 4
+    assert styles.quoted('שלט "צה"ל לנצח" ליד ב"דף חדש"') == ['צה"ל לנצח', "דף חדש"]
+    # a quoted style the writer translated is not a word to draw
+    assert styles.missing_words('בסגנון "ציור שמן"', {"high_level_description": "An oil painting.",
+                                                       "compositional_deconstruction": {"elements": []}}) == []
+    # the poster of 2026-12-11: the headline's box came as [x1, y1, x2, y2], a tall strip on the left
+    poster = json.loads(styles.tidy(
+        '{"high_level_description": "A jazz poster", "compositional_deconstruction": {"background": "sea", '
+        '"elements": [{"type": "text", "bbox": [250, 150, 750, 300], "text": "ג׳אז על הים", "desc": "Curved '
+        'script text in white across the upper middle section."}, {"type": "text", "bbox": [750, 250, 850, 750], '
+        '"text": "14-16 באוגוסט", "desc": "Small text centered near the bottom edge."}, {"type": "obj", "bbox": '
+        '[300, 300, 700, 700], "desc": "A golden trumpet in the center."}]}}', "ideogram", aspect="2:3"))
+    title, date, trumpet = (e["bbox"] for e in poster["compositional_deconstruction"]["elements"])
+    assert title == [150, 250, 300, 750] and date == [750, 250, 850, 750] and trumpet == [300, 300, 700, 700]
+    for broken, target in (('{"style_description": {}}', "ideogram"), ('{"instruction_caption": {}}', "ideogram_edit")):
+        try:
+            styles.tidy(broken, target)
+            raise AssertionError(f"an empty {target} caption must be refused")
+        except ValueError:
+            pass
+
+
 if __name__ == "__main__":  # Forge's venv has no pytest
     import inspect
     import pathlib

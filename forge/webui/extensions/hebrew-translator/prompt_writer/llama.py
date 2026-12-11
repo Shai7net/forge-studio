@@ -97,7 +97,7 @@ class LlamaWriter:
                 self.device = nvidia_device(self.exe) or ""
             self.port = _free_port()
             args = [self.exe, "-m", self.model_path, "--host", "127.0.0.1", "--port", str(self.port),
-                    "-c", "4096", "-np", "1", "--fit", "on", "--jinja", "--no-webui", "--reasoning-budget", "0"]
+                    "-c", "8192", "-np", "1", "--fit", "on", "--jinja", "--no-webui", "--reasoning-budget", "0"]
             if self.device:
                 args += ["-dev", self.device]
             log = subprocess.DEVNULL

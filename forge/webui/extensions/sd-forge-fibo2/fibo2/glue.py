@@ -116,8 +116,11 @@ def _placeholder():
     used last, else the smallest. The first in the list was a 6.5 GB SDXL here, loaded just to stand there."""
     from modules import sd_models
     flux3 = sys.modules.get("flux3.glue")
+    ideogram46 = sys.modules.get("forge_ideogram46.glue")
     usable = [x for x in sd_models.checkpoints_list.values()
-              if not is_fibo_info(x) and not (flux3 is not None and flux3.is_flux3_info(x))]
+              if not is_fibo_info(x)
+              and not (flux3 is not None and flux3.is_flux3_info(x))
+              and not (ideogram46 is not None and ideogram46.is_ideogram_info(x))]
     if _last_native is not None and _last_native in usable:
         return _last_native
 

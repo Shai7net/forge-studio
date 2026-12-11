@@ -1,4 +1,5 @@
 // Hebrew prompt writer: 🌐 in a prompt field writes an English prompt for the model behind it (scripts/translator.py),
+// the small slider under it sets how much the writer adds (0.1 a literal translation ... 1 its own ideas),
 // and the bar under the field rates it: 👍 keeps it as an example to write like, 👎 writes another version and takes a
 // note on what was wrong. The bar draws its own Hebrew (it sits in .hebrew-ui-skip): the Hebrew UI translates only
 // new elements, and these texts change in place.
@@ -48,6 +49,9 @@
             "לחיצה: המילים שלך חוזרות לתיבה (וגם מועתקות), כדי ש-🌐 יכתוב אותן בשביל מודל אחר"],
         sourceBack: ["Your words are back in the box and copied: pick another model and press 🌐.",
             "המילים שלך חזרו לתיבה והועתקו: בחר מודל אחר ולחץ 🌐."],
+        strength: ["Translation strength {v}: 0.1 = a dry, literal translation (best for edits: \"change the man to...\") · 0.5 = a rich prompt · 1 = the writer's own creative ideas",
+            "עוצמת התרגום {v}: 0.1 = תרגום יבש ומילולי (הכי טוב לעריכה: \"תשנה את הגבר ל...\") · 0.5 = פרומפט עשיר · 1 = רעיונות יצירתיים של הכותב"],
+        strengthShort: [" · strength {v}", " · עוצמה {v}"],
         meaningTip: ["What the writer understood from your words. A wrong word here? 👎 and say which word you meant.",
             "מה הכותב הבין מהמילים שלך. מילה לא נכונה? 👎 וכתוב לאיזו מילה התכוונת."],
     };
@@ -58,6 +62,7 @@
         character: "דמות לגיליון דמות (JSON)", wan_ingredients: "וידאו Wan מתמונות רכיבים",
         ltx_t2v: "וידאו LTX מטקסט (עם סאונד)", ltx_i2v: "וידאו LTX מתמונה (עם סאונד)",
         ltx_ingredients: "וידאו LTX מתמונות רכיבים (עם סאונד)", wan_replace: "החלפת דמות (Wan Animate)", first_frame: "הפריים הראשון של וידאו (FLUX)",
+        ideogram: "Ideogram 4.6 (JSON מובנה)", ideogram_edit: "עריכה ב-Ideogram 4.6 (הוראות JSON)",
     };
     // Material Icons "thumb_up" (Apache 2.0); thumb down is the same turned over
     const THUMB = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" ' +
@@ -168,6 +173,7 @@
         const s = state[field];
         if (!s) return "";
         let text = t("written", {target: `<b>${targetLabel(s.target, s.label)}</b>`, s: s.seconds});
+        if (s.strength !== undefined) text += t("strengthShort", {v: s.strength.toFixed(1)});
         if (s.examples > 0) text += t("fromLiked", {n: s.examples});
         return text;
     }
@@ -222,10 +228,11 @@
             }
             const d = await call("/translator/write", {
                 text: source, field: as, video_mode: video, again: !!again, seed: Math.floor(Math.random() * 1e9),
+                strength: strengthOf(field), aspect: aspectOf(as),
             });
             const keep = s && again ? s.dislikedId : null;
             state[field] = {source, written: d.prompt, meaning: d.meaning || "", target: d.target, label: d.target_label,
-                seconds: d.seconds, examples: d.examples, id: null, rated: 0, dislikedId: keep};
+                seconds: d.seconds, examples: d.examples, strength: d.strength, id: null, rated: 0, dislikedId: keep};
             ta.value = d.prompt;
             updateInput(ta);
             const meaning = bar(field).querySelector(".pw-meaning");
@@ -361,6 +368,57 @@
         }
     }
 
+    // ------------------------------------------------------------------ strength under 🌐
+
+    // per box, kept in the browser; a new box starts at the default of the settings (0.5)
+    const STRENGTH_KEY = "pw-strength:";
+
+    function strengthOf(field) {
+        const input = document.querySelector(`#pw_strength_${field} input`);
+        const value = Number(input ? input.value : localStorage.getItem(STRENGTH_KEY + field));
+        return Number.isFinite(value) && value > 0 ? value : -1;
+    }
+
+    function startStrength() {
+        const value = Number(window.opts && window.opts.prompt_writer_strength);
+        return Number.isFinite(value) && value > 0 ? value : 0.5;
+    }
+
+    function paintStrength(el) {
+        const value = Number(el.querySelector("input").value).toFixed(1);
+        el.querySelector(".pw-strength-value").textContent = value;
+        el.title = t("strength", {v: value});
+    }
+
+    function addStrength(field, holder) {
+        const el = make("div", {id: `pw_strength_${field}`, class: "pw-strength hebrew-ui-skip"});
+        el.innerHTML = '<span class="pw-strength-value"></span>' +
+            '<input type="range" min="0.1" max="1" step="0.1" aria-label="Translation strength">';
+        const input = el.querySelector("input");
+        const kept = Number(localStorage.getItem(STRENGTH_KEY + field));
+        input.value = String(Number.isFinite(kept) && kept > 0 ? kept : startStrength());
+        input.addEventListener("input", () => {
+            localStorage.setItem(STRENGTH_KEY + field, input.value);
+            paintStrength(el);
+        });
+        // a click on the slider must not reach Gradio's label (it focuses the textarea)
+        el.addEventListener("click", (e) => e.stopPropagation());
+        paintStrength(el);
+        holder.appendChild(el);
+    }
+
+    // "W:H" of the picture the tab makes (Ideogram places its boxes for it)
+    function aspectOf(field) {
+        const tab = field.startsWith("img2img") ? "img2img" : field.startsWith("txt2img") ? "txt2img" : "";
+        if (!tab) return "";
+        const read = (id) => Number((gradioApp().querySelector(`#${tab}_${id} input[type=number]`) || {}).value);
+        let w = Math.round(read("width")), h = Math.round(read("height"));
+        if (!(w > 0 && h > 0)) return "";
+        const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+        const g = gcd(w, h);
+        return `${w / g}:${h / g}`;
+    }
+
     // ------------------------------------------------------------------ the 🌐 buttons
 
     function addButton(field, box) {
@@ -377,6 +435,13 @@
         const holder = box.parentElement;
         holder.classList.add("pw-field");
         holder.appendChild(button);
+        // a negative prompt is always translated as it is: no strength
+        const as = EXTRA[field] ? EXTRA[field].as : field;
+        if (!/neg/.test(as)) {
+            holder.classList.add("pw-has-strength");
+            document.getElementById(`pw_strength_${field}`)?.remove();
+            addStrength(field, holder);
+        }
     }
 
     function attach() {
@@ -397,6 +462,7 @@
             opts = opts || {};
             document.getElementById(`pw_write_${field}`)?.remove();
             document.getElementById(`pw_bar_${field}`)?.remove();
+            document.getElementById(`pw_strength_${field}`)?.remove();
             EXTRA[field] = {box, as: opts.as || "vs_prompt", video: opts.video || ""};
             addButton(field, box);
         },
@@ -409,6 +475,7 @@
         // the language switch of forge-hebrew-ui: tooltips and the bar follow it
         new MutationObserver(() => {
             document.querySelectorAll(".pw-write").forEach((b) => (b.title = t("write")));
+            document.querySelectorAll(".pw-strength").forEach(paintStrength);
             document.querySelectorAll(".pw-bar").forEach((el) => {
                 paint(el);
                 const field = el.id.replace("pw_bar_", "");

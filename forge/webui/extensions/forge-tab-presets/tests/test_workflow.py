@@ -17,6 +17,22 @@ from PIL import Image
 
 
 class Workflow(unittest.TestCase):
+    def test_ideogram_checkpoint_and_lcm_lora_are_kept_separate(self):
+        self.assertEqual(workflow.title_family('Ideogram 4.6 Dev (INT8) [065b12b2cc]'), 'ideogram')
+        self.assertEqual(workflow.file_family('ideogram46-int8.virtual'), 'ideogram')
+        lcm = NS(prompt='<lora:LCM_SD15:1>', negative_prompt='')
+        art = NS(prompt='watercolor', negative_prompt='')
+        modules = ModuleType('modules')
+        modules.shared = NS(opts=NS(sd_model_checkpoint='Ideogram 4.6 Dev (INT8)'),
+                            prompt_styles=NS(styles={'LCM': lcm, 'Art': art}))
+        p = NS(prompt='A mug <lora:LCM_SD15:1>', negative_prompt='', styles=['LCM', 'Art'],
+               scripts=NS(alwayson_scripts=[]), script_args=[])
+        with patch.dict(sys.modules, {'modules': modules}), patch.object(workflow, 'checkpoint_family', return_value='ideogram'), \
+             patch.object(workflow, 'lora_rows', return_value=[dict(name='LCM_SD15', alias='LCM_SD15', family='sd1')]):
+            self.assertEqual(workflow.guard_processing(p), 'ideogram')
+        self.assertEqual(p.prompt.strip(), 'A mug')
+        self.assertEqual(p.styles, ['Art'])
+
     def test_architecture_from_tensor_shapes_and_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'renamed.safetensors'

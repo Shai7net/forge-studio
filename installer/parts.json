@@ -4,7 +4,7 @@
     "title": "txt2img, img2img (with AnimateDiff, ControlNet, styles and aspect ratios), Extras, PNG Info",
     "own": ["forge-gallery-generate", "forge-hebrew-ui", "forge-navigation-bookmarks", "forge-ui-skins",
             "forge-rtx-video-super-resolution", "forge-tab-presets", "hebrew-translator", "sd-forge-fibo2",
-            "sd-forge-flux3", "sd-forge-workspace"],
+            "sd-forge-flux3", "sd-forge-ideogram46", "sd-forge-workspace"],
     "third": ["--sd-webui-ar-plusplus", "StyleSelectorXL", "asymmetric-tiling-sd-webui", "sd-forge-animatediff",
               "sd-webui-ar", "sd-webui-aspect-ratio-helper", "sd-webui-cleaner", "sd-webui-controlnet-evaclip",
               "sd-webui-panorama-viewer", "sd_web_ui_preset_utils"],

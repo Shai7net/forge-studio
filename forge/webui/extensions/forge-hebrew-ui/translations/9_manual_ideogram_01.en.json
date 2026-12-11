@@ -1,0 +1,137 @@
+[
+ {
+  "i": 0,
+  "en": "Write in the prompt box above, in any language, and press 🌐: it writes Ideogram's own structured JSON caption for you. Plain English works too. LoRAs come from the 🧩 LoRA gallery like any other model. Euler, 12 steps, CFG 1 and the FLUX.2 VAE are set for you.",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 1,
+  "en": "Write in the prompt box above, in any language, and press 🌐: it writes Ideogram's own structured JSON caption for you (for img2img: the edit instruction). Plain English works too. LoRAs come from the 🧩 LoRA gallery like any other model. Euler, 12 steps, CFG 1 and the FLUX.2 VAE are set for you.",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 2,
+  "en": "The main picture is image 1. Add up to four more and name them in the prompt (\"the jacket from image 2\").",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 3,
+  "en": "Reference pictures are optional: up to five, named in the prompt as image 1 to 5.",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 4,
+  "en": "Image 1",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 5,
+  "en": "Image 2",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 6,
+  "en": "Image 3",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 7,
+  "en": "Image 4",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 8,
+  "en": "Image 5",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 9,
+  "en": "Edit options",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 10,
+  "en": "Size of an edit",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 11,
+  "en": "first reference",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 12,
+  "en": "width/height",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 13,
+  "en": "Prompt strength",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 14,
+  "en": "Reference strength",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 15,
+  "en": "Edit mask (optional): white is where it may change",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 16,
+  "en": "Snapback: keep unchanged pixels exactly",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 17,
+  "en": "Shade match",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 18,
+  "en": "Change threshold",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 19,
+  "en": "Detection blur",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 20,
+  "en": "Edge feather",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 21,
+  "en": "Install the runtime",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 22,
+  "en": "Download the model",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 23,
+  "en": "Ideogram 4.6 status",
+  "ctx": "[t] Ideogram 4.6 lower panel (sd-forge-ideogram46/scripts/ideogram46_forge.py)"
+ },
+ {
+  "i": 24,
+  "en": "Set Ideogram 4.6 Euler / 12 steps / CFG 1 / 1024 defaults automatically and restore native values after",
+  "ctx": "[t] Ideogram 4.6 settings"
+ },
+ {
+  "i": 25,
+  "en": "Translation strength of a new 🌐 box",
+  "ctx": "[t] Prompt writer settings (hebrew-translator/scripts/translator.py)"
+ },
+ {
+  "i": 26,
+  "en": "each box has its own small slider under 🌐; this is where a box starts. 0.1: a literal translation (edits), 0.5: a rich prompt, 1: the writer's own ideas",
+  "ctx": "[t] Prompt writer settings (hebrew-translator/scripts/translator.py)"
+ }
+]

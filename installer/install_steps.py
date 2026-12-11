@@ -205,6 +205,41 @@ def extensions(args):
 
 
 # --------------------------------------------------------------------------------------------------- settings
+def posix_paths(d, webui):
+    """Linux and macOS: the default settings of 0.1.0 to 0.1.13 named the output folders with Windows backslashes
+    (`outputs\\txt2img-images`). Python made one folder with a backslash in its name, and the browser, which reads
+    `\\` in a URL as `/`, could not load the pictures in it (issue #2). The settings get forward slashes and the
+    pictures move to the real nested folders; a picture already there is never overwritten (the old folder then
+    stays, with what is left in it). Returns (settings fixed, files moved, files left)."""
+    fixed = [k for k, v in d.items() if k.startswith("outdir_") and isinstance(v, str) and "\\" in v]
+    for k in fixed:
+        d[k] = d[k].replace("\\", "/")
+    moved = left = 0
+    for name in sorted(os.listdir(webui)):
+        old = os.path.join(webui, name)
+        parts = [x for x in name.split("\\") if x]
+        if ("\\" not in name or not parts or any(x in (".", "..") for x in parts)
+                or not os.path.isdir(old) or os.path.islink(old)):
+            continue
+        new = os.path.join(webui, *parts)
+        for root, _, files in os.walk(old):
+            rel = os.path.relpath(root, old)
+            target = new if rel == "." else os.path.join(new, rel)
+            os.makedirs(target, exist_ok=True)
+            for f in files:
+                if os.path.lexists(os.path.join(target, f)):
+                    left += 1
+                else:
+                    shutil.move(os.path.join(root, f), os.path.join(target, f))
+                    moved += 1
+        for root, _, _ in sorted(os.walk(old), key=lambda w: -len(w[0])):
+            try:
+                os.rmdir(root)
+            except OSError:
+                pass
+    return fixed, moved, left
+
+
 def settings(args):
     print("\n== Settings", flush=True)
     for name in ("config.json", "styles.csv", "forge-navigation-bookmarks.json"):
@@ -216,6 +251,11 @@ def settings(args):
             info(f"kept your {name}")
     p = os.path.join(WEBUI, "config.json")
     d = read_json(p)
+    if os.sep == "/":
+        fixed, moved, left = posix_paths(d, WEBUI)
+        if fixed or moved or left:
+            info(f"output folders with forward slashes: {len(fixed)} settings, {moved} files moved"
+                 + (f", {left} kept in the old folders (a file of that name was already there)" if left else ""))
     if args.ffmpeg:
         d["deforum_ffmpeg_location"] = args.ffmpeg
     # the parts not chosen are switched off in Forge (Extensions tab); the chosen ones on

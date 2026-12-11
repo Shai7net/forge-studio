@@ -1,0 +1,122 @@
+[
+ {
+  "i": 0,
+  "en": "Describe a character in any language, or give a picture of it: the model draws a consistent character sheet over the pose template. It shows on the right; save it, and send it anywhere from there.",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 1,
+  "en": "FLUX 3 Klein follows the pose template's skeletons closely and keeps a real person's face from photos. Ideogram 4.6 turns every head to its own angle and draws clean, even sheets. Either one works whatever checkpoint is selected at the top of the page.",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 2,
+  "en": "HD: the whole sheet twice as large, and every view in it (front, side, back, each head, the close-up) cut out and enlarged by R-ESRGAN, about a minute a sheet. HD + new detail: FLUX 3 Klein then draws each view again over its enlarged self, for real detail in the face and the clothes (about seven minutes a sheet).",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 3,
+  "en": "A few photos or frames of the same character (different angles help). The best are picked by the face: sharp, large, a calm mouth, spread over the ways the head turns, other people left out. All of them go to the model with the pose template.",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 4,
+  "en": "Advanced: the template and the sheet prompt",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 5,
+  "en": "⏹ Stop",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 6,
+  "en": "Drawn by",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 7,
+  "en": "Picture of the character (optional)",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 8,
+  "en": "HD views of every sheet",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 9,
+  "en": "FLUX 3 Klein's prompt around the character: {appearance}, {style}, {avoid}, {reference} are filled in (Ideogram writes its own caption)",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 10,
+  "en": "Seed (-1: random)",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 11,
+  "en": "Stopping…",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 12,
+  "en": "Nothing is running.",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 13,
+  "en": "The sheet prompt needs {appearance} where the character goes.",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 14,
+  "en": "Ideogram 4.6 is starting…",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 15,
+  "en": "Put a template picture in the box first.",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 16,
+  "en": "Loading FLUX 3 Klein…",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 17,
+  "en": "Loading FLUX 3 Klein for the new detail…",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 18,
+  "en": "The writer gave no usable character. Press Create again, or write it in English.",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 19,
+  "en": "This sheet is no longer there: draw it again.",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 20,
+  "en": "Ideogram 4.6 is loading its model…",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 21,
+  "en": "Making the HD views…",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 22,
+  "en": "FLUX 3 Klein draws new detail into each view…",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 23,
+  "en": "HD + new detail",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ }
+]

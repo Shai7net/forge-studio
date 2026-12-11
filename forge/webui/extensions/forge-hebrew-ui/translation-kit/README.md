@@ -1,7 +1,7 @@
 # Forge Studio translation kit
 
 Forge Studio comes in English and Hebrew. This kit lets any AI translate it into another language:
-20 files with 5896 interface texts and 64 help texts, in English.
+20 files with 5949 interface texts and 64 help texts, in English.
 
 1. Give your AI (ChatGPT, Claude, Gemini, ...) one or more of the `part-*.json` files at a time, with this request:
 

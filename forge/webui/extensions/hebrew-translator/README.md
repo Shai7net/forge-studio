@@ -15,6 +15,8 @@ the style.
 | txt2img / img2img prompt | the selected checkpoint: SD 1.5 (comma phrases + quality words), SDXL (a sentence + details), Pony / Illustrious (booru tags, by the checkpoint's name), FLUX and FLUX 3 (flowing sentences) |
 | txt2img with FIBO 2.0 Dev | FIBO's structured JSON caption (VGL: objects, background, lighting, camera, style; `text_render` keeps requested lettering in its own language) |
 | img2img with FIBO, or Edit Turbo | one direct edit instruction ("Change ... Keep ... unchanged") |
+| txt2img with Ideogram 4.6 | Ideogram's structured JSON caption, by the rules of Ideogram's own open-source magic prompt: a short description, the style (photo or art, light, palette), the background shell and one element per subject or text, placed by a box for the picture's width and height; words to draw stay in their own language |
+| img2img with Ideogram 4.6 | Ideogram's JSON edit instruction: what changes (naming "image 1", "image 2"...), what stays the same, style changes |
 | txt2img / img2img negative prompt | a plain list of things to avoid (nothing added) |
 | Video Studio prompt, Wan model chosen | Wan 2.2: one continuous shot with motion and camera; from a picture (Image to Video), mostly the motion; Ingredients names "the ... from picture N" |
 | Video Studio prompt, LTX model chosen | LTX-2.3: one long chronological paragraph (action, gestures, looks, place, camera, light, changes) ending with the sound - ambience, effects, music and spoken lines in quotes - since LTX makes the sound too; per sub-tab (`ltx_t2v`, `ltx_i2v` also for Image + Audio, `ltx_ingredients`) |
@@ -37,6 +39,24 @@ including English. The resulting English prompt is shown in the sound request st
 instructions instead of the image and video creativity settings.
 
 `<lora:...>` tags you wrote are kept as they are.
+
+## Translation strength
+
+A small slider sits under every 🌐 (not under the negative prompt): how much the writer adds to your words.
+
+| Strength | What it writes |
+|---|---|
+| 0.1 - 0.2 | a literal translation and nothing more: the best for edits ("תשנה את הגבר הבהיר לגבר שחור" → "Change the fair-skinned man into a Black man.") and for a JSON caption with only what you named |
+| 0.3 - 0.4 | faithful: only the words the model needs added |
+| 0.5 - 0.6 | rich (the default): how things look, the place, the light, the framing |
+| 0.7 - 0.8 | richer: materials, colors, composition and fitting details of the scene |
+| 0.9 - 1 | creative: the writer's own ideas for a striking picture (a little randomness too) |
+
+Each box keeps its own value in the browser. Settings → **Prompt writer** sets where a new box starts.
+
+A JSON caption (FIBO, Ideogram, Characters) may run to 1,600 tokens: at the old limit of 320 a FIBO caption was cut
+in the middle ("Expecting ',' delimiter"). A broken answer is repaired when it can be: a quote inside Hebrew words
+(צה"ל), a line break inside a string, an answer cut short.
 
 ## The bar under the box
 
@@ -89,13 +109,13 @@ llama.cpp installed with winget (`llama-server`, Vulkan). Chosen after a test of
   process, 4-5 s a prompt, weaker Hebrew), and without that to NLLB.
 - While Forge is drawing, 🌐 answers "busy": the writer needs the card.
 
-Settings → **Prompt writer**: how much it adds (Faithful / Rich / Creative), the model, how long it stays.
+Settings → **Prompt writer**: the starting strength of a new box, the model, how long it stays.
 
 ## API
 
 ```bash
 curl -X POST http://127.0.0.1:7860/translator/write -H "Content-Type: application/json" \
-     -d '{"text": "שועל בשלג", "field": "txt2img_prompt"}'
+     -d '{"text": "שועל בשלג", "field": "txt2img_prompt", "strength": 0.5, "aspect": "3:2"}'
 # {"prompt": "A vibrant red fox ...", "meaning": "A fox in the snow.", "target": "flux", "seconds": 1.4, ...}
 ```
 

@@ -1,0 +1,28 @@
+{
+ "about": "Where each view of the built-in pose sheet is: box = [top, left, bottom, right] on 0-1000 of the sheet. Ideogram draws each view in its box; every sheet is cut into these views for the HD views.",
+ "parts": [
+  {"name": "front", "label": "Front", "box": [20, 10, 465, 420],
+   "pose": "Full body, front view, standing straight with both arms held out to the sides"},
+  {"name": "side", "label": "Side", "box": [20, 440, 465, 610],
+   "pose": "Full body, side view in profile facing left, arms down"},
+  {"name": "back", "label": "Back", "box": [20, 620, 465, 1000],
+   "pose": "Full body, back view seen from behind, both arms held out to the sides"},
+  {"name": "head-01", "label": "Head 1 · left profile", "box": [510, 15, 655, 155], "pose": "Head and shoulders in profile facing left, looking slightly up"},
+  {"name": "head-02", "label": "Head 2 · ¾ left", "box": [510, 165, 655, 270], "pose": "Head and shoulders turned three-quarters to the left, looking slightly up"},
+  {"name": "head-03", "label": "Head 3 · front", "box": [510, 280, 655, 383], "pose": "Head and shoulders facing the front, looking slightly up"},
+  {"name": "head-04", "label": "Head 4 · ¾ right", "box": [510, 393, 655, 485], "pose": "Head and shoulders turned three-quarters to the right, looking slightly up"},
+  {"name": "head-05", "label": "Head 5 · right profile", "box": [510, 495, 655, 610], "pose": "Head and shoulders in profile facing right, looking slightly up"},
+  {"name": "head-06", "label": "Head 6 · left profile", "box": [665, 15, 820, 155], "pose": "Head and shoulders in profile facing left, looking straight ahead"},
+  {"name": "head-07", "label": "Head 7 · ¾ left", "box": [665, 165, 820, 270], "pose": "Head and shoulders turned three-quarters to the left, looking straight ahead"},
+  {"name": "head-08", "label": "Head 8 · front", "box": [665, 280, 820, 383], "pose": "Head and shoulders facing the front, looking straight ahead"},
+  {"name": "head-09", "label": "Head 9 · ¾ right", "box": [665, 393, 820, 485], "pose": "Head and shoulders turned three-quarters to the right, looking straight ahead"},
+  {"name": "head-10", "label": "Head 10 · right profile", "box": [665, 495, 820, 610], "pose": "Head and shoulders in profile facing right, looking straight ahead"},
+  {"name": "head-11", "label": "Head 11 · left profile", "box": [830, 15, 975, 155], "pose": "Head and shoulders in profile facing left, looking slightly down"},
+  {"name": "head-12", "label": "Head 12 · ¾ left", "box": [830, 165, 975, 270], "pose": "Head and shoulders turned three-quarters to the left, looking slightly down"},
+  {"name": "head-13", "label": "Head 13 · front", "box": [830, 280, 975, 383], "pose": "Head and shoulders facing the front, looking slightly down"},
+  {"name": "head-14", "label": "Head 14 · ¾ right", "box": [830, 393, 975, 485], "pose": "Head and shoulders turned three-quarters to the right, looking slightly down"},
+  {"name": "head-15", "label": "Head 15 · right profile", "box": [830, 495, 975, 610], "pose": "Head and shoulders in profile facing right, looking slightly down"},
+  {"name": "close-up", "label": "Close-up", "box": [495, 630, 1000, 1000],
+   "pose": "Large close-up from the waist up, facing the front, hands on the hips, the face in sharp detail"}
+ ]
+}

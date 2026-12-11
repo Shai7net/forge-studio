@@ -23,12 +23,19 @@ const catalog = {loras:[{name:'LCM_SD15',alias:'LCM_SD15',family:'sd1'}],styles:
 const ctx = {window, document:{getElementById:id=>notes[id]||null,querySelectorAll:()=>[]},
     localStorage:{getItem:()=>null,setItem:()=>{}},console,Map,Set,Date,JSON,Array,Number,String,
     setTimeout:()=>{},setInterval:()=>{},onUiLoaded:fn=>{loaded=fn;},onUiUpdate:()=>{},
-    fetch:async url=>({ok:true,json:async()=>url.includes('/family')?{family:url.endsWith('Flux')?'flux':url.endsWith('XL')?'sdxl':'sd1'}:catalog})};
+    fetch:async url=>({ok:true,json:async()=>url.includes('/family')?{family:url.endsWith('Ideogram')?'ideogram':url.endsWith('Flux')?'flux':url.endsWith('XL')?'sdxl':'sd1'}:catalog})};
 vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(__dirname,'../javascript/workflow-assists.js'),'utf8'),ctx);
 (async()=>{
     await loaded(); const api=window.forgeWorkflow;
     api.set('txt2img_styles',['LCM shortcut','Art']); await api.tick();
     assert.equal(api.get('txt2img_sampling'),'LCM'); assert.equal(api.get('txt2img_steps'),8); assert.equal(api.get('txt2img_cfg_scale'),1.5);
+    model.props.value='Ideogram'; await api.tick();
+    assert.deepEqual(Array.from(api.get('txt2img_styles')),['Art']);
+    assert.equal(api.state().family,'ideogram');
+    api.set('txt2img_sampling','Euler'); api.set('txt2img_steps',12); api.set('txt2img_cfg_scale',1);
+    await api.tick();
+    assert.equal(api.get('txt2img_sampling'),'Euler'); assert.equal(api.get('txt2img_steps'),12);
+    assert.equal(api.get('txt2img_cfg_scale'),1);
     model.props.value='Flux'; await api.tick();
     const writesBefore = noticeWrites;
     notes.tab_txt2img.querySelector()._text = 'Translated model status';
@@ -48,5 +55,5 @@ vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(__dirname,'../j
     catalog.loras.push({name:'LCM_XL',alias:'LCM_XL',family:'sdxl'}); catalog.styles['XL shortcut']={prompt:'<lora:LCM_XL:1>'};
     model.props.value='XL'; await api.tick(); api.set('txt2img_styles',['XL shortcut']); await api.tick();
     assert.equal(api.get('txt2img_cfg_scale'),2); assert.equal(api.get('txt2img_steps'),8);
-    console.log('workflow JS: LCM defaults, native pause, SD restore, prompt preservation, XL CFG passed');
+    console.log('workflow JS: LCM defaults, Ideogram isolation, native pause, SD restore, prompt preservation, XL CFG passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
