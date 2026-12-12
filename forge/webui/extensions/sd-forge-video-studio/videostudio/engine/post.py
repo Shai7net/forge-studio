@@ -5,7 +5,6 @@ film_net_fp16.pt, the one AnimateDiff calls) and the Real-ESRGAN weights in mode
 through Spandrel. Interpolation runs first, at the small size, where it is four times cheaper.
 """
 
-import cv2
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -47,6 +46,8 @@ def smooth_from_plain(big, small, threshold=2.0, grow=3):
     their edges it drew an outline: a dark line along a distant ridge against the sky, measured 3.2 levels deep
     (18 at worst) where the plain enlargement has 0.7. Textured areas keep Real-ESRGAN. big, small: uint8 [T, H, W, 3],
     changed in place."""
+    import cv2  # here, not at the top: the MiniMax-H3 and LTX engines run finish() without OpenCV
+
     th, tw = big.shape[1:3]
     k5 = np.ones((5, 5), np.uint8)
     kg = np.ones((2 * grow + 1,) * 2, np.uint8)
