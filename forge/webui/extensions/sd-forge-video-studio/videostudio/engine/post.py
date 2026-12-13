@@ -1,9 +1,14 @@
-"""Finishing passes on the decoded frames: FILM in-between frames (16 -> 32 fps) and Real-ESRGAN enlargement.
+"""Finishing passes on the decoded frames: FILM in-between frames (16 -> 32 fps) and enlargement, by NVIDIA's RTX Video
+Super Resolution or by Real-ESRGAN.
 
 Both reuse files Forge already has: Deforum's TorchScript FILM model (models/Deforum/film_interpolation/
 film_net_fp16.pt, the one AnimateDiff calls) and the Real-ESRGAN weights in models/RealESRGAN, loaded once
 through Spandrel. Interpolation runs first, at the small size, where it is four times cheaper.
 """
+
+import os
+import subprocess
+import threading
 
 import numpy as np
 import torch
@@ -64,8 +69,77 @@ def smooth_from_plain(big, small, threshold=2.0, grow=3):
     return big
 
 
+def rtx_parts(model):
+    """("the Python that has nvidia-vfx", "a Real-ESRGAN file for when it fails") of "rtx|python|file", else None."""
+    parts = str(model or "").split("|")
+    return (parts[1], parts[2] if len(parts) > 2 else "") if parts[0] == "rtx" and len(parts) > 1 else None
+
+
+def can_enlarge(model):
+    rtx = rtx_parts(model)
+    return os.path.isfile(rtx[0] if rtx else str(model or ""))
+
+
+def enlarge_rtx(frames, python, scale, report=None):
+    """RTX Video Super Resolution on every frame (rtx_enlarge.py, 12 ms a frame where Real-ESRGAN takes 500 on an RTX
+    3070 Laptop; it keeps the weave of a shirt that Real-ESRGAN smooths away). None when it cannot run here."""
+    t, h, w, _ = frames.shape
+    tw, th = int(round(w * scale / 2)) * 2, int(round(h * scale / 2)) * 2
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rtx_enlarge.py")
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
+    said = []
+    try:
+        proc = subprocess.Popen([python, script, str(w), str(h), str(tw), str(th)], stdin=subprocess.PIPE, env=env,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError as error:
+        print(f"RTX Video Super Resolution did not start: {error}", flush=True)
+        return None
+
+    def feed():
+        try:
+            for frame in frames:
+                proc.stdin.write(frame.tobytes())
+            proc.stdin.close()
+        except OSError:
+            pass    # it ended early; its exit code says so
+
+    for job in (feed, lambda: said.append(proc.stderr.read())):
+        threading.Thread(target=job, daemon=True).start()
+    out, size = np.empty((t, th, tw, 3), dtype=np.uint8), th * tw * 3
+    try:
+        for i in range(t):
+            data = proc.stdout.read(size)
+            if len(data) < size:
+                proc.wait(30)
+                why = (said[0] if said else b"").decode("utf-8", "replace").strip()[-400:]
+                print(f"RTX Video Super Resolution stopped at frame {i + 1} of {t}: {why}", flush=True)
+                return None
+            out[i] = np.frombuffer(data, np.uint8).reshape(th, tw, 3)
+            if report and i % 8 == 0:
+                report(i / t)
+        proc.wait(30)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+    return out
+
+
 def enlarge(frames, model_path, scale, device, report=None):
-    """Real-ESRGAN (or any Spandrel model) on every frame, then resized to exactly `scale` x the input."""
+    """RTX Video Super Resolution, Real-ESRGAN (or any Spandrel model) on every frame; exactly `scale` x the input."""
+    rtx = rtx_parts(model_path)
+    if rtx:
+        out = enlarge_rtx(frames, rtx[0], scale, report)
+        if out is not None:
+            return out
+        model_path = rtx[1]
+        if not os.path.isfile(model_path):
+            return frames
+    return enlarge_model(frames, model_path, scale, device, report)
+
+
+@torch.inference_mode()
+def enlarge_model(frames, model_path, scale, device, report=None):
     import spandrel
     desc = spandrel.ModelLoader(device="cpu").load_from_file(model_path)
     model = desc.model.to(device).half().eval()

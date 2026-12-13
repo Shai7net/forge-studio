@@ -428,6 +428,61 @@ def write_rgb(path, frames, fps):
     subprocess.run(cmd, input=frames.tobytes(), capture_output=True, check=True)
 
 
+def film_people(job, frames, starts, every, device, report):
+    """Everyone in the video with what they wear and carry: the soft matte [N, H, W] float 0..1, the feet per frame
+    read by DWPose, the hard-edged mattes of things held in a hand, and everyone's keypoints on the frames read."""
+    from . import animate_prep
+    n, held_a = len(frames), {}
+    pose = animate_prep.Pose(job["pose_detector"], job["pose_model"], gpu=device.type == "cuda")
+    kps = {}
+    hard = people_matte(frames, pose, job["sam_model"], device, report, every=every, found_kps=kps, cuts=starts)
+    del pose
+    free_memory()
+    rvm_path = job.get("rvm_model")
+    if rvm_path and os.path.isfile(rvm_path):
+        report("prepare", 0.62, note="RVM: what the people carry and wear")
+        rvm = comp.RVM(rvm_path, gpu=device.type == "cuda")
+        checked = sorted(kps)
+
+        def hands_at(i):  # the hands of the last frame DWPose read (every `every`-th frame)
+            k = checked[max(0, int(np.searchsorted(checked, i, side="right")) - 1)] if checked else None
+            return comp.hands(kps[k]) if k is not None else []
+
+        held, plain = {}, {}
+        for i in range(n):
+            if i in starts:
+                rvm.state = [np.zeros((1, 1, 1, 1), np.float32)] * 4  # a new shot: RVM's memory is the last one's
+            held[i] = []
+            soft_i = rvm(frames[i])
+            joined = comp.join_mattes(hard[i], soft_i, frame=frames[i], held=hands_at(i), found=held[i])
+            if held[i]:
+                plain[i] = comp.join_mattes(hard[i], soft_i)  # in case the held part does not last
+            hard[i] = joined
+            if i % 32 == 0:
+                report("prepare", 0.62 + 0.03 * i / n, note=f"RVM: frame {i + 1}/{n}")
+        del rvm
+        steady = comp.steady_held(held)
+        for i in plain:
+            if i not in steady:
+                hard[i], held[i] = plain[i], []
+        del plain
+        got = sum(1 for v in held.values() if v)
+        if got:
+            filled = comp.fill_held(hard, frames, held, hands_at, starts)
+            print(f"[Video Studio] held in a hand: {got} frames, {filled} more found again", flush=True)
+            # what hands hold keeps its own hard edge and colour in the comp
+            held_a = {i: comp.held_alpha(v, hard.shape[1:]) for i, v in held.items() if v}
+        del held
+    feet = {i: look.foot_points(k, hard[i]) for i, k in kps.items()}
+    alpha = np.empty(hard.shape, np.float32)
+    for i in range(n):
+        alpha[i] = comp.soft(hard[i], edge=float(job.get("matte_edge", 1.2)), grow=int(job.get("matte_grow", -1)))
+        if i in held_a:
+            np.maximum(alpha[i], held_a[i], out=alpha[i])
+    del hard
+    return alpha, feet, held_a, kps
+
+
 @torch.inference_mode()
 def generate_environment(job, emit):
     from . import animate_prep
@@ -467,53 +522,7 @@ def generate_environment(job, emit):
     # 2. the people
     alpha, feet, held_a = None, None, {}
     if job.get("keep_people", True):
-        pose = animate_prep.Pose(job["pose_detector"], job["pose_model"], gpu=device.type == "cuda")
-        kps = {}
-        hard = people_matte(frames, pose, job["sam_model"], device, report, every=every, found_kps=kps, cuts=starts)
-        del pose
-        free_memory()
-        rvm_path = job.get("rvm_model")
-        if rvm_path and os.path.isfile(rvm_path):
-            report("prepare", 0.62, note="RVM: what the people carry and wear")
-            rvm = comp.RVM(rvm_path, gpu=device.type == "cuda")
-            checked = sorted(kps)
-
-            def hands_at(i):  # the hands of the last frame DWPose read (every `every`-th frame)
-                k = checked[max(0, int(np.searchsorted(checked, i, side="right")) - 1)] if checked else None
-                return comp.hands(kps[k]) if k is not None else []
-
-            held, plain = {}, {}
-            for i in range(n):
-                if i in starts:
-                    rvm.state = [np.zeros((1, 1, 1, 1), np.float32)] * 4  # a new shot: RVM's memory is the last one's
-                held[i] = []
-                soft_i = rvm(frames[i])
-                joined = comp.join_mattes(hard[i], soft_i, frame=frames[i], held=hands_at(i), found=held[i])
-                if held[i]:
-                    plain[i] = comp.join_mattes(hard[i], soft_i)  # in case the held part does not last
-                hard[i] = joined
-                if i % 32 == 0:
-                    report("prepare", 0.62 + 0.03 * i / n, note=f"RVM: frame {i + 1}/{n}")
-            del rvm
-            steady = comp.steady_held(held)
-            for i in plain:
-                if i not in steady:
-                    hard[i], held[i] = plain[i], []
-            del plain
-            got = sum(1 for v in held.values() if v)
-            if got:
-                filled = comp.fill_held(hard, frames, held, hands_at, starts)
-                print(f"[Video Studio] held in a hand: {got} frames, {filled} more found again", flush=True)
-                # what hands hold keeps its own hard edge and colour in the comp
-                held_a = {i: comp.held_alpha(v, hard.shape[1:]) for i, v in held.items() if v}
-            del held
-        feet = {i: look.foot_points(k, hard[i]) for i, k in kps.items()}
-        alpha = np.empty(hard.shape, np.float32)
-        for i in range(n):
-            alpha[i] = comp.soft(hard[i], edge=float(job.get("matte_edge", 1.2)), grow=int(job.get("matte_grow", -1)))
-            if i in held_a:
-                np.maximum(alpha[i], held_a[i], out=alpha[i])
-        del hard
+        alpha, feet, held_a, _ = film_people(job, frames, starts, every, device, report)
         try:
             tint = frames.copy()
             m = alpha > 0.5
@@ -570,8 +579,9 @@ def generate_environment(job, emit):
 
     # 4. the comp, with the finishing passes around it
     options = job.get("finish", ["stones", "lava", "heat", "grade"])
+    from .post import can_enlarge
     up = job.get("upscale") or {}
-    enlarge = bool(up.get("model")) and os.path.isfile(up.get("model") or "") and float(up.get("scale", 1)) > 1
+    enlarge = can_enlarge(up.get("model")) and float(up.get("scale", 1)) > 1
     cams = look.full_rate(track, every, n)
     for s0 in starts:
         cams[s0] = np.eye(3)  # no camera motion across a cut

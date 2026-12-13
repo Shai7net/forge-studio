@@ -1,6 +1,8 @@
 """The Video Studio tab: Text to Video, Image to Video (one picture, a first and a last frame, or several pictures in a
 row for a longer video) and Replace a character, one Generate for all of them."""
 
+import glob
+import hashlib
 import html
 import json
 import math
@@ -16,7 +18,8 @@ import functools
 import gradio as gr
 from PIL import Image
 
-from . import CACHE_DIR, JOBS_DIR, OUTPUT_DIR, WEBUI_DIR, faceswap, h3, ltx, models, places, prompting, runner, sheets, sound
+from . import (CACHE_DIR, JOBS_DIR, OUTPUT_DIR, WEBUI_DIR, comp, faceswap, h3, ltx, models, places, prompting, replace,
+               runner, sheets, sound)
 
 _FRAME_ACTIVE = False
 _FRAME_STOP = threading.Event()
@@ -50,6 +53,7 @@ def frame_task(function):
 
 MODES = {"t2v": "Text to Video", "i2v": "Image to Video", "ingredients": "Ingredients to Video",
          "replace": "Replace a character", "environment": "Replace the environment",
+         "object": "Replace or add an object",
          "ltx_audio": "Image + Audio to Video"}
 MAX_INGREDIENTS = 4  # Phantom was trained on up to four
 # Measured on his character sheet (2026-11-09): Phantom kept the clothes but drew a different, real person; FLUX 3
@@ -238,6 +242,28 @@ def replace_models_markdown():
     size = sum(models.FILES[k]["size"] for k in gone) / 1e9
     return f"Models: {len(gone)} files missing ({size:.1f} GB): " + ", ".join(
         os.path.basename(models.file_path(k)) for k in gone)
+
+
+def character_views(value):
+    """{"front"|"side"|"back": path} from the JSON Characters sends (sheets.character_views)."""
+    return sheets.character_views(value, WEBUI_DIR)
+
+
+def character_views_html(value):
+    """The views shown under the picture in Replace a character (empty: nothing sent)."""
+    views = character_views(value)
+    if not views:
+        return ""
+    try:
+        name = json.loads(value).get("name") or ""
+    except ValueError:
+        name = ""
+    labels = {"front": "Front", "side": "Side", "back": "Back"}
+    tiles = "".join(f'<figure class="vs-rep-view"><img src="file={html.escape(p)}" alt=""><figcaption>{labels[k]}'
+                    f'</figcaption></figure>' for k, p in views.items())
+    title = (f"<b>{html.escape(name)}</b> · " if name else "") + "<span>The character's views</span>"
+    return (f'<div class="vs-rep-views"><div class="vs-rep-views-title">{title}</div>'
+            f'<div class="vs-rep-views-row">{tiles}</div></div>')
 
 
 def _copy_input(path, job_dir, name):
@@ -527,7 +553,7 @@ def generate(mode, count, *args, cancelled=None, on_job=None):
     (t2v_aspect, t2v_picture_prompt, t2v_steps, t2v_cfg, t2v_sampler, prompt, negative, quality, seconds, seed, preset,
      steps, shift, cfg, sampler, int8, attention, width, height, smooth, upscale, lora1, lora1_w, lora2, lora2_w,
      styles, auto_sound, sound_words) = rest[:28]
-    replace = rest[28:42]
+    replaced = rest[28:42]
     ingredients = rest[42:42 + MAX_INGREDIENTS]
     method = rest[42 + MAX_INGREDIENTS] if len(rest) > 42 + MAX_INGREDIENTS else ING_AUTO
     ltx_inputs = rest[43 + MAX_INGREDIENTS:]
@@ -535,10 +561,18 @@ def generate(mode, count, *args, cancelled=None, on_job=None):
     more = list(ltx_inputs[4:4 + 3 * MORE_CHARACTERS])
     extra_characters = list(zip(more[0::3], more[1::3], more[2::3]))
     environment = list(ltx_inputs[4 + 3 * MORE_CHARACTERS:4 + 3 * MORE_CHARACTERS + 11])
+    views_sent, match_views = (list(ltx_inputs[4 + 3 * MORE_CHARACTERS + 11:]) + ["", True])[:2]
+    video_edit = list(ltx_inputs[4 + 3 * MORE_CHARACTERS + 13:])  # Replace video: engine, quality, speed, people, object
     if native_audio is None:
         native_audio = True
     mode = mode if mode in MODES else "i2v"
     nothing = gr.update()
+    if mode == "object" or (mode in ("replace", "environment") and video_edit and video_edit[0] != replace.ENGINE_WAN):
+        yield from generate_replacement(mode, prompt, seed, smooth, upscale, lora1, lora1_w, lora2, lora2_w, styles,
+                                        auto_sound, sound_words, replaced, extra_characters,
+                                        views_sent if match_views else "", environment, *video_edit[1:4], video_edit[4:13],
+                                        **controls)
+        return
     if mode == "environment":
         yield from generate_environment(prompt, negative, seed, upscale, int8, attention, styles, auto_sound,
                                         sound_words, preset, *environment, **controls)
@@ -577,7 +611,7 @@ def generate(mode, count, *args, cancelled=None, on_job=None):
             yield out(status_html("error", error="Add at least one ingredient: a picture of who or what is in the video."))
             return
         if flux3_glue() is None:
-            yield out(status_html('error', error='A complete FLUX 3 Klein model is not installed. Choose Automatic or Phantom.'))
+            yield out(status_html('error', error='A complete FLUX 3 Klein model is not installed. Choose Automatic or Phantom, or get it with ⬇ Models, beside the checkpoint at the top of the page.'))
             return
     elif route == 'phantom':
         yield from generate_ingredients(prompt, negative, quality, seconds, seed, t2v_aspect, int8, attention, smooth,
@@ -586,7 +620,8 @@ def generate(mode, count, *args, cancelled=None, on_job=None):
         return
     if mode == "replace":
         yield from generate_replace(prompt, negative, seed, smooth, upscale, int8, attention, lora1, lora1_w, lora2,
-                                    lora2_w, styles, auto_sound, sound_words, *replace, extra=extra_characters)
+                                    lora2_w, styles, auto_sound, sound_words, *replaced, extra=extra_characters,
+                                    views=views_sent if match_views else "")
         return
 
     n = max(1, min(MAX_PICTURES, int(count or 1))) if mode == "i2v" else 0
@@ -711,29 +746,26 @@ def generate(mode, count, *args, cancelled=None, on_job=None):
 
 
 def video_loras(prompt, negative, styles, lora1, lora1_w, lora2, lora2_w, preset):
-    if h3.is_h3(preset):
-        styled, neg = prompting.apply_styles(prompt, negative or '', styles or [])
-        names = [m.group(1) for m in prompting.LORA_TAG.finditer(styled)]
-        for name in (lora1, lora2):
-            if name and name != NO_LORA:
-                names.append(name)
-        return styled, prompting.LORA_TAG.sub('', styled).strip(' ,'), prompting.LORA_TAG.sub('', neg).strip(' ,'), [], names
-    if not ltx.is_ltx(preset):
+    """(styled prompt, the video model's prompt, negative, its LoRAs, the names that are not its own)."""
+    is_h3 = h3.is_h3(preset)
+    if not is_h3 and not ltx.is_ltx(preset):
         return _wan_loras(prompt, negative, styles, lora1, lora1_w, lora2, lora2_w)
+    family, label, files = ('h3', 'MiniMax-H3', h3.loras()) if is_h3 else ('ltx', 'LTX', ltx.loras())
     styled, neg = prompting.apply_styles(prompt, negative or '', styles or [])
-    available = {prompting._norm(os.path.basename(p)): p for p in ltx.loras()}
+    available = {prompting._norm(os.path.basename(p)): p for p in files}
     requested = [(m.group(1), float(m.group(2) or 1)) for m in prompting.LORA_TAG.finditer(styled)]
     for name, strength in [(lora1, lora1_w), (lora2, lora2_w)]:
         if name and name != NO_LORA:
             if prompting._norm(name) not in available:
-                raise ValueError('This LoRA is not in the LTX folder. Clear the slot or choose an LTX LoRA: ' + name)
+                raise ValueError(f'This LoRA is not in the {label} folder. Clear the slot or choose a LoRA for {label}: '
+                                 + name)
             requested.append((name, float(strength)))
     adapters, image_only = [], []
     for name, strength in requested:
         path = available.get(prompting._norm(name))
         if path:
-            if not any(item['path'] == path for item in adapters):
-                adapters.append(dict(path=path, strength=strength, family='ltx'))
+            if strength and not any(item['path'] == path for item in adapters):
+                adapters.append(dict(path=path, strength=strength, family=family))
         else:
             image_only.append(name)
     clean = prompting.LORA_TAG.sub('', styled).strip(' ,')
@@ -971,11 +1003,12 @@ def ingredients_models_markdown(preset=None):
 
 def generate_replace(prompt, negative, seed, smooth, upscale, int8, attention, lora1, lora1_w, lora2, lora2_w, styles,
                      auto_sound, sound_words, video, character, person, start, seconds, rquality, fps, mask_shape,
-                     keep_sound, steps, relight, char_person="1", who=None, faces=False, extra=()):
+                     keep_sound, steps, relight, char_person="1", who=None, faces=False, extra=(), views=""):
     """Replace a character: the person in a video becomes the one in a picture (Wan 2.2 Animate). With 'Everyone in
     the picture', each person of the picture replaces one person of the video, a pass each, every pass working on
     the one before. `extra` holds (picture, person in the video[, description]) for More characters: one pass each
-    too, every pass on the original video, then put together (compose)."""
+    too, every pass on the original video, then put together (compose). `views`: the character's views sent from
+    Characters (character_views()): each part of the video then gets the one that matches the way the person faces."""
     nothing = gr.update()
 
     def out(status, preview=nothing, video=nothing, details=nothing, last=nothing):
@@ -1010,11 +1043,7 @@ def generate_replace(prompt, negative, seed, smooth, upscale, int8, attention, l
     # (picture, person in the picture, person in the video) per pass, 0-based; words: a pass's own prompt
     passes = [(character, max(0, int(char_person or 1) - 1), max(0, int(person or 1) - 1))]
     words = {}
-    chosen = []
-    for item in extra or ():
-        pic, v, text = (tuple(item) + ("",))[:3]
-        if pic and str(v or "").isdigit() and int(v) > 0:
-            chosen.append((pic, int(v) - 1, (text or "").strip()))
+    chosen = more_characters(extra, person)
     if chosen:
         if who in WHO[1:]:
             yield out(status_html("error", error="Use either 'Everyone in the picture' or More characters, not both."))
@@ -1048,6 +1077,8 @@ def generate_replace(prompt, negative, seed, smooth, upscale, int8, attention, l
             "mode": "replace", "prompt": wan_prompt.strip(), "negative": (negative or "").strip(),
             "driving_video": _copy_input(video, stage_dir, "video"),
             "character_image": _copy_input(character, stage_dir, "character"),
+            "character_views": {k: _copy_input(p, stage_dir, f"character-{k}")
+                                for k, p in character_views(views).items()} if who not in WHO[1:] else {},
             "person": passes[0][2], "character_person": passes[0][1], "start": start, "seconds": seconds,
             "width": width, "height": height, "fps": int(fps), "steps": int(steps), "shift": 5.0, "cfg": 1.0,
             "seed": seed, "int8": bool(int8), "attention": attention, "mask_shape": MASK_SHAPES.get(mask_shape, "box"),
@@ -1070,6 +1101,9 @@ def generate_replace(prompt, negative, seed, smooth, upscale, int8, attention, l
             details += "\nLoRA: " + ", ".join(f"{os.path.splitext(os.path.basename(l['path']))[0]} {l['strength']:g}" for l in loras)
         if not_wan:
             details += "\nNot Wan LoRAs (not used): " + ", ".join(not_wan)
+        if spec["character_views"]:
+            details += "\nThe character's views: " + ", ".join(spec["character_views"]) + " (each part: the one that " \
+                       "matches the way the person faces)"
         if len(passes) > 1:
             details += "\n" + ", ".join(f"picture {n + 1} -> person {v + 1}" if picture != character else
                                         f"picture person {c + 1} -> person {v + 1}" for n, (picture, c, v) in enumerate(passes))
@@ -1081,6 +1115,7 @@ def generate_replace(prompt, negative, seed, smooth, upscale, int8, attention, l
             step = dict(spec, person=vid, character_person=pic, basename=name)
             if picture != character:
                 step["character_image"] = _copy_input(picture, stage_dir, f"character{i + 1}")
+                step["character_views"] = {}  # the views are the first character's
             if words.get(i):
                 # the character's own words: with only the scene's prompt a wizard came out as another dancer
                 step["prompt"] = words[i]
@@ -1115,6 +1150,303 @@ def generate_replace(prompt, negative, seed, smooth, upscale, int8, attention, l
     if made and auto_sound and not (keep_sound and has_sound):
         words = (sound_words or "").strip() or wan_prompt or "ambient sound of the scene"
         yield from _sound_after(made, words, out, nothing, details)
+
+
+def missing_markdown(kind):
+    """The MiniMax-H3 files of Replace video: here, or which are missing and how big they are."""
+    gone = replace.missing(kind)
+    if not gone and h3.runtime_ready():
+        return "MiniMax-H3 files: all here."
+    size = sum(models.FILES[k]["size"] for k in gone) / 1e9
+    return (f"MiniMax-H3: {len(gone)} files missing ({size:.1f} GB)" if gone else "MiniMax-H3: its engine is not set up") + (
+        ". **Download the missing files** gets them and sets up the engine.")
+
+
+def default_engine():
+    """MiniMax-H3 where it is already set up. Otherwise Wan 2.2, which may be used everywhere (see replace.LICENSE)."""
+    return replace.ENGINE_WAN if replace.missing("swap") or not h3.runtime_ready() else replace.ENGINE_H3
+
+
+_PREPARED = {}  # the last preparation: {fingerprint: (its folder, the worker's answer)}; another seed starts from it
+
+
+def _prepared(job, inputs):
+    """(fingerprint, the answer kept from the last run or None) for a preparation of these `inputs` (files)."""
+    stamp = [(os.path.getsize(p), os.path.getmtime(p)) if p and os.path.isfile(p) else None for p in inputs]
+    same = {k: v for k, v in job.items() if k not in ("prepared_out", "output_dir", "driving_video", "marks", "swaps")}
+    key = json.dumps([same, inputs, stamp, [s["person"] for s in job.get("swaps", [])],
+                      [s["character_person"] for s in job.get("swaps", [])]], sort_keys=True)
+    folder, answer = _PREPARED.get(key, (None, None))
+    return key, answer if answer and os.path.isfile(answer["prepared"]) else None
+
+
+def forget_preparations(keep, hours=6):
+    """Drops the frames of earlier preparations (50 MB for every second at 480p): this run's, and those a Forge that
+    was closed left behind. `keep`: the folder of the one just made."""
+    ours = {os.path.abspath(folder) for folder, _ in _PREPARED.values()}
+    _PREPARED.clear()
+    for file in glob.glob(os.path.join(JOBS_DIR, "inputs", "*", "shot.npz")):
+        folder = os.path.abspath(os.path.dirname(file))
+        try:
+            if folder != os.path.abspath(keep) and (folder in ours or time.time() - os.path.getmtime(file) > hours * 3600):
+                os.remove(file)
+        except OSError:
+            pass    # another Forge is reading it
+
+
+def generate_h3(kind, prompt, styles, seed, smooth, upscale, loras, auto_sound, sound_words, video, start, seconds,
+                quality, speed, keep_sound, swaps=(), words=None, faces=False, place=None, far="", people=None,
+                marks=None, action="replace", take="auto", picture=None, old="", cancelled=None, on_job=None):
+    """Replace video with MiniMax-H3 (Ref2VA with the Turbo Fusion LoRA). `kind` "swap": `swaps` is [{person,
+    character_image, character_person, views, words}], all drawn in one run; "place": everything but the people;
+    "object": the thing painted over in `marks`. The video is prepared first (who and what is where, engine/animate.py
+    prepare_edit), then drawn (engine/h3_edit.py)."""
+    nothing = gr.update()
+
+    def out(status, preview=nothing, video=nothing, details=nothing, last=nothing):
+        return status, preview, video, details, last
+
+    gone = replace.missing(kind)
+    if gone or not h3.runtime_ready():
+        yield out(status_html("error", error="MiniMax-H3 is not ready for this (press Download the missing files in "
+                                             "this tab): " + (", ".join(os.path.basename(models.file_path(k)) for k in gone)
+                                                              or "its engine is not set up")))
+        return
+    if kind == "place":
+        error = env_fetch_helpers()
+        if error:
+            yield out(status_html("error", error=error))
+            return
+    if runner.busy():
+        yield out(status_html("error", error="A video is already being made (it keeps going even if this page was "
+                                             "reloaded). Wait for it, press Stop, or press Show the last video."))
+        return
+    seed = int(seed) if seed is not None and int(seed) >= 0 else random.randint(0, 2 ** 31 - 1)
+    w, h, total, has_sound = video_info(video)
+    start = max(0.0, min(float(start or 0), max(0.0, total - 1 / replace.FPS)))
+    seconds = max(5 / replace.FPS, min(float(seconds or total), total - start if total else 30, 30))
+    area = replace.QUALITY.get(quality, next(iter(replace.QUALITY.values())))
+    width, height = fit_size(w, h, min(w * h, area), 32)
+    steps = replace.SPEED.get(speed, 4)
+
+    from modules.call_queue import queue_lock
+    yield out(status_html("start", 0, note="waiting for Forge to be free"))
+    with runner.generation_queue(queue_lock, cancelled):
+        stage_dir = os.path.join(JOBS_DIR, "inputs", time.strftime("%Y%m%d-%H%M%S"))
+        out_dir = os.path.join(OUTPUT_DIR, time.strftime("%Y-%m-%d"))
+        os.makedirs(out_dir, exist_ok=True)
+        extra, files = {}, [video]
+        if kind == "swap":
+            extra["swaps"] = []
+            for i, swap in enumerate(swaps):
+                files += [swap["character_image"]] + list((swap.get("views") or {}).values())
+                extra["swaps"].append(dict(
+                    person=swap["person"], character_person=swap.get("character_person") or 0,
+                    character_image=_copy_input(swap["character_image"], stage_dir, f"character{i + 1}"),
+                    views={k: _copy_input(p, stage_dir, f"character{i + 1}-{k}") for k, p in (swap.get("views") or {}).items()}))
+        elif kind == "place":
+            extra.update(rvm_model=comp.rvm_file(WEBUI_DIR), keep_people=people != "drawn")
+        else:
+            os.makedirs(stage_dir, exist_ok=True)
+            marked = os.path.join(stage_dir, "marks.png")
+            marks.save(marked)
+            extra.update(marks=marked, action=action, take=take)
+            files.append(hashlib.sha256(marks.tobytes()).hexdigest())
+        film = _copy_input(video, stage_dir, "video")
+        job = replace.prepare_job(kind, film, width, height, start, seconds, stage_dir, **extra)
+        name = {"swap": "replace", "place": "environment", "object": "object"}[kind]
+        count = h3_frames(seconds)
+        details = (f"{MODES[name]} | MiniMax-H3, {steps} steps | {width}x{height} | {count} frames at {replace.FPS} fps "
+                   f"({seconds:.1f} s from {start:.1f} s) | seed {seed}")
+        if loras:
+            details += "\nLoRA: " + ", ".join(f"{os.path.splitext(os.path.basename(l['path']))[0]} {l['strength']:g}" for l in loras)
+        began = time.time()
+        key, ready = _prepared(job, files)
+        if not ready:
+            ready = yield from _run_job(job, details, out, nothing, cancelled=cancelled, on_job=on_job, share=(0, 0.2, began))
+            if not ready:
+                return
+            forget_preparations(stage_dir)
+            _PREPARED[key] = (stage_dir, ready)
+        pictures = []
+        if kind == "swap":
+            shown = ready["characters"]
+            pictures = [p for c in shown for p in c["pictures"]]
+            text = replace.swap_prompt([dict(person=s["person"], views=c["views"], words=s.get("words", ""))
+                                        for s, c in zip(swaps, shown)], ready["people"])
+            details += "\n" + ", ".join(f"character {i + 1} -> person {s['person'] + 1}" + (
+                " (also from the " + " and the ".join(c["views"]) + ")" if c["views"] else "") for i, (s, c) in enumerate(zip(swaps, shown)))
+            if ready.get("lost"):
+                details += f"\nOn {ready['lost']} frames the person was not found (the last pose was held there)"
+        elif kind == "place":
+            pictures = [_copy_input(place, stage_dir, "place")] if place else []
+            text = replace.place_prompt(words, far, bool(pictures))
+        else:
+            pictures = [_copy_input(picture, stage_dir, "object")] if picture and action != "remove" else []
+            text = replace.object_prompt(action, words, bool(pictures), old)
+        ups = models.upscaler_models()
+        spec = replace.edit_job(
+            kind, ready["prepared"], text, pictures, steps, seed, loras, people=people or "lit", driving_video=film,
+            start=start, seconds=seconds, width=width, height=height, keep_sound=bool(keep_sound), cache_dir=CACHE_DIR,
+            output_dir=out_dir, basename=f"{time.strftime('%H%M%S')}-{name}-{seed}", interpolate=bool(smooth),
+            film_model=models.film_model(),
+            upscale={"model": ups.get(upscale.split(" ", 1)[-1]), "scale": float(upscale.split(" ", 1)[0][1:])}
+            if upscale != UPSCALE_OFF else None)
+        made = yield from _run_job(spec, details + "\nPrompt: " + text, out, nothing, cancelled=cancelled, on_job=on_job,
+                                   share=(0.2, 1, began))
+        if made and kind == "swap" and faces and faceswap.available():
+            made = yield from _match_faces(made, [(c["pictures"][0], s["person"]) for s, c in zip(swaps, ready["characters"])],
+                                           out, details)
+    if made and auto_sound and not (keep_sound and has_sound):
+        yield from _sound_after(made, (sound_words or "").strip() or prompt or "ambient sound of the scene", out, nothing,
+                                details)
+
+
+def more_characters(extra, person):
+    """[(picture, person from the left counting from 0, words)] of More characters. A picture whose person was not chosen
+    takes the next one from the left: left out, its character was missing from the video without a word."""
+    items = [(tuple(item) + ("", ""))[:3] for item in extra or ()]
+    items = [(pic, int(v) if str(v or "").isdigit() else 0, (text or "").strip()) for pic, v, text in items if pic]
+    taken = {int(person or 1)} | {v for _, v, _ in items if v}
+    chosen = []
+    for pic, v, text in items:
+        if not v:
+            v = next(n for n in range(1, 99) if n not in taken)
+            taken.add(v)
+        chosen.append((pic, v - 1, text))
+    return chosen
+
+
+def h3_frames(seconds):
+    return max(5, int(seconds * replace.FPS))
+
+
+def own_loras(prompt, styles, lora1, lora1_w, lora2, lora2_w):
+    """(the words, MiniMax LoRAs) of the prompt, the styles and the two slots. The slots list the LoRAs of the model
+    chosen on the right, which Replace video does not use: one of another model is left out."""
+    ours = {prompting._norm(os.path.basename(p)) for p in h3.loras()}
+    slots = [(n, s) if n and prompting._norm(n) in ours else (NO_LORA, 0) for n, s in ((lora1, lora1_w), (lora2, lora2_w))]
+    _, words, _, loras, _ = video_loras(prompt or "", "", styles, *slots[0], *slots[1], h3.DEFAULT_PRESET)
+    return words.strip(), [l for l in loras if l["path"] not in (h3.path("h3_fusion"), h3.path("h3_swap"), h3.path("h3_turbo"))]
+
+
+def generate_replacement(mode, prompt, seed, smooth, upscale, lora1, lora1_w, lora2, lora2_w, styles, auto_sound,
+                         sound_words, replaced, extra, views, environment, quality, speed, people, thing,
+                         cancelled=None, on_job=None):
+    """Replace video with MiniMax-H3, from the tab's inputs: a character, the environment or an object."""
+    nothing = gr.update()
+
+    def wrong(text):
+        return status_html("error", error=text), nothing, nothing, nothing, nothing
+
+    words, loras = own_loras(prompt, styles, lora1, lora1_w, lora2, lora2_w)
+    common = dict(prompt=words, styles=styles, seed=seed, smooth=smooth, upscale=upscale, loras=loras,
+                  auto_sound=auto_sound, sound_words=sound_words, quality=quality, speed=speed, cancelled=cancelled,
+                  on_job=on_job)
+    if mode == "replace":
+        (video, character, person, start, seconds, _, _, _, keep_sound, _, _, char_person, who, faces) = replaced
+        if not video or not character:
+            yield wrong("Replace a character needs the video." if not video else
+                        "Replace a character needs a picture of the new character.")
+            return
+        chosen = more_characters(extra, person)
+        swaps = [dict(person=max(0, int(person or 1) - 1), character_image=character, words=words,
+                      character_person=max(0, int(char_person or 1) - 1), views=character_views(views))]
+        if who in WHO[1:]:
+            if chosen:
+                yield wrong("Use either 'Everyone in the picture' or More characters, not both.")
+                return
+            m = _count_picture_people(character)
+            if m < 2:
+                yield wrong("'Everyone in the picture' needs a picture with two or more people (press Find the people "
+                            "to see who is found).")
+                return
+            order = list(range(m)) if who == WHO[1] else list(range(m))[::-1]
+            swaps = [dict(person=v, character_image=character, character_person=c) for v, c in enumerate(order)]
+        swaps += [dict(person=v, character_image=pic, words=text) for pic, v, text in chosen]
+        if len({s["person"] for s in swaps}) < len(swaps):
+            yield wrong("Each character needs a different person in the video (press Find the people to see their "
+                        "numbers).")
+            return
+        yield from generate_h3("swap", video=video, start=start, seconds=seconds, keep_sound=keep_sound, swaps=swaps,
+                               faces=faces, **common)
+    elif mode == "environment":
+        video, place, start, seconds, _, _, _, _, keep_sound, far = environment[:10]
+        if not video or not (words or place):
+            yield wrong("Replace the environment needs the video." if not video else
+                        "Describe the new place in the prompt (for example: a sunny beach with palm trees), or add a "
+                        "picture of it.")
+            return
+        yield from generate_h3("place", video=video, start=start, seconds=seconds, keep_sound=keep_sound, words=words,
+                               place=place, far=far, people=replace.PEOPLE.get(people, "lit"), **common)
+    else:
+        video, frame, start, seconds, action, picture, old, keep_sound, take = (list(thing) + ["Automatic"])[:9]
+        action = replace.ACTIONS.get(action, "replace")
+        marks = frame.get("mask") if isinstance(frame, dict) else None
+        if not video or marks is None or not marks.convert("L").getbbox():
+            yield wrong("Add the video first." if not video else
+                        "Paint over the object on the frame (or over the place for a new one).")
+            return
+        if action != "remove" and not (words or picture):
+            yield wrong("Say what comes there in the prompt (for example: a red umbrella), or add a picture of it.")
+            return
+        yield from generate_h3("object", video=video, start=start, seconds=seconds, keep_sound=keep_sound, words=words,
+                               marks=marks.convert("L"), action=action, take=replace.TAKE.get(take, "auto"),
+                               picture=picture, old=old, **common)
+
+
+def frame_to_mark(video, start=0):
+    """The frame at `start`, for painting over the object."""
+    import cv2
+    if not video:
+        return None
+    cap = cv2.VideoCapture(video)
+    cap.set(cv2.CAP_PROP_POS_MSEC, max(0.0, float(start or 0)) * 1000)
+    ok, frame = cap.read()
+    cap.release()
+    if not ok:
+        return None
+    side = max(frame.shape[:2])
+    if side > 1024:
+        frame = cv2.resize(frame, None, fx=1024 / side, fy=1024 / side, interpolation=cv2.INTER_AREA)
+    return Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+
+
+def find_object(video, start, frame, action):
+    """What is under the paint: the frame once per choice, numbered, and the choices of 'Take'."""
+    marks = frame.get("mask") if isinstance(frame, dict) else None
+    if not video or marks is None or not marks.convert("L").getbbox():
+        return gr.update(), gr.update(), status_html("error", error="Add the video and paint over the object first.")
+    if replace.ACTIONS.get(action) == "add":
+        return gr.update(), gr.update(), status_html("idle", note="something new covers exactly what you painted")
+    if replace.missing("object"):
+        return gr.update(), gr.update(), status_html("error", error="Press Download the missing files first.")
+    w, h, _, _ = video_info(video)
+    w, h = fit_size(w, h, min(w * h, 480 * 864), 32)
+    folder = os.path.join(JOBS_DIR, "people")
+    os.makedirs(folder, exist_ok=True)
+    marked, out = os.path.join(folder, "marks.png"), os.path.join(folder, time.strftime("%Y%m%d-%H%M%S") + "-object.png")
+    marks.convert("L").save(marked)
+    r = subprocess.run([runner.engine_python(), os.path.join(os.path.dirname(runner.WORKER), "find_object.py"), video,
+                        str(float(start or 0)), str(w), str(h), marked, out, os.path.dirname(models.file_path("sam2"))],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0 or not os.path.isfile(out):
+        return gr.update(), gr.update(), status_html("error", error="Finding the object failed: " + (r.stderr or r.stdout)[-600:])
+    found = json.loads(r.stdout.strip().splitlines()[-1])
+    n = found["found"]
+    choices = ["Automatic"] + [str(i + 1) for i in range(n)] + ["Only what I painted"]
+    note = (f"{n} possible things under the paint: Automatic takes number {found['auto']}" if n > 1 else
+            "found (the tinted area)" if n else "nothing clear under the paint: the painted area itself is used")
+    return gr.update(value=out, visible=True), gr.update(choices=choices, value="Automatic"), status_html("idle", note=note)
+
+
+def object_length(video, start=0):
+    """Any length up to 30 s (a longer film is drawn in windows that hand over to each other)."""
+    if not video:
+        return gr.update(value=5, minimum=.5, maximum=30, step=.001)
+    _, _, total, _ = video_info(video)
+    remaining = max(.5, total - max(0, float(start or 0)))
+    return gr.update(value=min(5, remaining), minimum=.5, maximum=max(.5, min(total, 30)), step=.001)
 
 
 ENV_QUALITY = {"480p - fast (10-15 min per 5 s, tested on 8 GB)": 480 * 832,
@@ -1600,7 +1932,8 @@ def generate_environment(prompt, negative, seed, upscale, int8, attention, style
         return
     if flux3_glue() is None:
         yield out(status_html("error", error="Replace the environment needs FLUX 3 Klein: it draws the new place on "
-                                             "the keyframes."))
+                                             "the keyframes. Get it with ⬇ Models, beside the checkpoint at the top "
+                                             "of the page."))
         return
     gone = env_missing(preset)
     if gone:
@@ -1846,20 +2179,29 @@ def _sound_after(video, words, out, nothing, details, cancelled=None, on_job=Non
         yield out(status_html(stage, ev.get("progress"), note="adding AI sound", elapsed=time.time() - t0, absolute=True))
 
 
-def _run_job(spec, details, out, nothing, cancelled=None, on_job=None):
-    """Runs a prepared job in the worker and yields UI updates until it ends. The caller holds Forge's queue."""
+def _run_job(spec, details, out, nothing, cancelled=None, on_job=None, share=None):
+    """Runs a prepared job in the worker and yields UI updates until it ends. The caller holds Forge's queue.
+    Returns the video, or for a preparation the worker's last event. `share`: (from, to, when the whole began), the part
+    of the progress bar this job fills when several make one video."""
     runner.free_forge_memory()
+    runner.make_room()
     if cancelled and cancelled():
         raise RuntimeError("cancelled")
     job = runner.start(spec)
     if on_job:
         on_job(job)
     yield out(status_html("start", 0, note=details), details=details)
-    t0 = time.time()
+    t0 = share[2] if share else time.time()
     last_preview = None
     try:
         for ev in job.run():
             stage = ev.get("stage", "")
+            if stage == "done" and ev.get("prepared"):
+                with job.cond:
+                    while not job.ended:
+                        job.cond.wait(1.0)
+                runner.finish(job)
+                return ev
             if stage == "done":
                 video = ev.get("video")
                 last = os.path.splitext(video)[0] + ".last.png"
@@ -1883,6 +2225,8 @@ def _run_job(spec, details, out, nothing, cancelled=None, on_job=None):
                 return
             p = ev.get("progress")
             frac = ev.get('overall_progress', overall(stage, p))
+            if share:
+                frac = share[0] + (share[1] - share[0]) * (float(p or 0) if stage == "prepare" else frac)
             elapsed = time.time() - t0
             eta = elapsed * (1 - frac) / frac if frac > 0.08 else None
             note = ev.get("note", "")
@@ -1897,8 +2241,8 @@ def _run_job(spec, details, out, nothing, cancelled=None, on_job=None):
                         last_preview = snap
                     except OSError:
                         pass
-            yield out(status_html(stage, frac if 'overall_progress' in ev else p, note=note,
-                                  elapsed=elapsed, eta=eta, absolute='overall_progress' in ev),
+            whole = bool(share) or 'overall_progress' in ev
+            yield out(status_html(stage, frac if whole else p, note=note, elapsed=elapsed, eta=eta, absolute=whole),
                       preview=last_preview if preview else nothing)
     finally:
         # The page may be gone; the job keeps running in its own thread and saves its video either way. Keep Forge's
@@ -2120,9 +2464,7 @@ def open_folder():
 
 
 def lora_choices(preset=None):
-    if h3.is_h3(preset):
-        return [NO_LORA]
-    paths = ltx.loras() if ltx.is_ltx(preset) else models.loras()
+    paths = ltx.loras() if ltx.is_ltx(preset) else h3.loras() if h3.is_h3(preset) else models.loras()
     return [NO_LORA] + [os.path.basename(p) for p in paths]
 
 
@@ -2140,7 +2482,7 @@ def _preset_defaults(name):
             gr.update(value='euler_ancestral' if is_ltx else 'euler', interactive=not fixed),
             gr.update(visible=is_ltx), gr.update(visible=True),
             gr.update(choices=lora_choices(name), value=NO_LORA), gr.update(choices=lora_choices(name), value=NO_LORA),
-            gr.update(label='Smooth motion: 48 fps (FILM)' if is_ltx else 'Smooth motion: 32 fps (FILM)'),
+            gr.update(label='Smooth motion: double the frame rate (FILM)'),
             gr.update(visible=not fixed), gr.update(visible=not fixed),
             gr.update(choices=ingredient_methods(is_ltx, is_h3), value=ING_AUTO, interactive=True),
             gr.update(visible=True, value=ingredients_models_markdown(name)), gr.update(visible=True),
@@ -2185,7 +2527,7 @@ def build():
     initial_settings = models.PRESETS[default_preset]
     # x1.5 turns 720x1280 into 1080x1920; the model enlarges x2 (or x4) and the frame is then scaled down.
     ups = [UPSCALE_OFF] + [f"x{s} {n}" for s in ("1.5", "2") for n in models.upscaler_models()]
-    default_up = next((u for u in ups if u.startswith("x2 ") and "x2plus" in u), UPSCALE_OFF)
+    default_up = next((u for u in ups if u.startswith("x2 ") and (models.RTX_UPSCALER in u or "x2plus" in u)), UPSCALE_OFF)
     samplers = sampler_names()
 
     with gr.Blocks(analytics_enabled=False) as tab:
@@ -2201,7 +2543,7 @@ def build():
                     t2v_aspect = gr.Radio(list(ASPECTS), value="9:16 portrait", label="Shape", elem_id="vs_shape")
                     seconds = gr.Slider(1, 7.5, value=5, step=0.25, label="Length (seconds)", elem_id="vs_seconds")
                     with gr.Row(elem_id="vs_toggles"):
-                        smooth = gr.Checkbox(value=True, label='Smooth motion: 48 fps (FILM)' if initial_ltx else 'Smooth motion: 32 fps (FILM)',
+                        smooth = gr.Checkbox(value=True, label='Smooth motion: double the frame rate (FILM)',
                                              elem_id="vs_smooth")
                         auto_sound = gr.Checkbox(value=True, label="Add AI sound automatically (MMAudio, about 1.5 min)",
                                                  elem_id="vs_auto_sound")
@@ -2248,111 +2590,177 @@ def build():
                             for k in range(MAX_INGREDIENTS):
                                 ingredients.append(gr.Image(label=f"Ingredient {k + 1}", type="filepath", height=240,
                                                             elem_id=f"vs_ingredient{k + 1}"))
+                        gr.HTML('<div class="fm-card" data-group="flux3" data-why="It draws the first frame from your '
+                                'ingredients, the best way to keep them exact."></div>')  # filled by sd-forge-models
                         with gr.Row():
                             ing_models = gr.Markdown(ingredients_models_markdown(default_preset))
                             ing_download = gr.Button('Download missing Ingredients models', size="sm")
-                    with gr.Tab(MODES["replace"], id="replace", elem_id="vs_tab_replace") as replace_tab:
-                        gr.Markdown(elem_classes=["vs-hint"], value="The person in your video becomes the character in your picture: the motion, the "
-                                    "face's expressions, the camera and the background stay (Wan 2.2 Animate). A picture "
-                                    "of several people: choose one, or 'Everyone in the picture' (one pass per person). "
-                                    "Describe the character in the prompt (clothes, hair) for the best likeness, and "
-                                    "never a dance style or an occasion (waltz, wedding): the model dresses the "
-                                    "character for it.")
-                        with gr.Row():
-                            rep_video = gr.Video(label="Video", elem_id="vs_rep_video", height=360)
-                            rep_char = gr.Image(label="The new character (best: whole body, plain background)",
-                                                type="filepath", elem_id="vs_rep_char", height=360)
-                        with gr.Row():
-                            rep_start = gr.Number(value=0, label="Start at (seconds)", precision=3, elem_id='vs_rep_start')
-                            rep_seconds = gr.Slider(.001, 30, value=5, step=.001, label="Length to replace (seconds)", elem_id='vs_rep_seconds')
-                            rep_people = gr.Button("Find the people", size="sm")
-                        with gr.Row():
-                            rep_marked = gr.Image(label="People found (numbered from the left): the video, then the picture",
-                                                  interactive=False,
-                                                  height=260)
-                            with gr.Column():
-                                rep_person = gr.Dropdown(["1"], value="1", label="Person to replace")
-                                rep_char_person = gr.Dropdown(["1"], value="1", label="Person in the picture")
-                                rep_quality = gr.Dropdown(list(REPLACE_QUALITY), value=next(iter(REPLACE_QUALITY)),
-                                                          label="Quality of the replacement")
-                                rep_fps = gr.Dropdown(["16", "24"], value="16", label="Frames per second")
-                        rep_who = gr.Radio(WHO, value=WHO[0], label="Who becomes whom")
-                        # More characters (2026-11-16): a picture each, for another person of the video; one pass each,
-                        # every pass working on the one before, like 'Everyone in the picture'.
-                        rep_more = []
-                        with gr.Accordion("More characters: replace several people of the video", open=False,
-                                          elem_id="vs_rep_more"):
-                            gr.Markdown("The picture above replaces *Person to replace*, described by the main prompt. "
-                                        "Add a picture for each other person (press **Find the people** for their "
-                                        "numbers) and **describe how it looks**: hair, face, clothes, colours. Without "
-                                        "words the model may copy another person of the video instead. Each character "
-                                        "takes one more pass of the same length.")
-                            with gr.Row():
-                                for k in range(MORE_CHARACTERS):
-                                    with gr.Column(min_width=160):
-                                        rep_more.append(gr.Image(label=f"Character {k + 2}", type="filepath", height=220,
-                                                                 elem_id=f"vs_rep_char{k + 2}"))
-                                        rep_more.append(gr.Dropdown(["-"] + [str(i) for i in range(1, 9)], value="-",
-                                                                    label=f"Character {k + 2} becomes person",
-                                                                    elem_id=f"vs_rep_char{k + 2}_person"))
-                                        rep_more.append(gr.Textbox(label=f"Describe character {k + 2}", lines=3,
-                                                                   elem_id=f"vs_rep_char{k + 2}_words",
-                                                                   placeholder="e.g. a green furry wizard with a long "
-                                                                               "beard, a purple pointed hat and a brown robe"))
-                        with gr.Row():
-                            rep_mask = gr.Radio(list(MASK_SHAPES), value=next(iter(MASK_SHAPES)), label="Area redrawn")
-                        with gr.Row():
-                            rep_keep = gr.Checkbox(value=True, label="Keep the video's own sound")
-                            rep_relight = gr.Checkbox(value=True, label="Light the character like the scene (relight LoRA)")
-                            rep_steps = gr.Slider(4, 10, value=6, step=1, label="Steps of the replacement")
-                        rep_faces = gr.Checkbox(value=False, interactive=faceswap.available(),
-                                                label="Make the faces like the picture (FaceFusion face swap, about "
-                                                      "1 min per person)", info='Optional for photographic faces; leave off for drawn or 3D characters.')
-                        rep_models = gr.Markdown(replace_models_markdown())
-                        rep_download = gr.Button("Download the missing files", size="sm")
-                    with gr.Tab(MODES["environment"], id="environment", elem_id="vs_tab_environment") as environment_tab:
-                        gr.Markdown(elem_classes=["vs-hint"], value=(
-                            "The people in your video stay exactly as filmed; the place around them becomes a new "
-                            "one. **Describe the new place in the prompt**: what the ground, the water and the sky "
-                            "become (*a volcano landscape at dusk, the stream is a river of glowing lava*). FLUX 3 "
-                            "Klein draws the new place, empty, on the first frame and carries it with the camera to a "
-                            "few more keyframes, Wan 2.2 brings it to life between them, and the filmed people are cut "
-                            "out (SAM 2.1 and RVM) and put back on top with the new place's light on them. **Far away** "
-                            "draws what shows in the distance (a volcano) into the haze at the top, and **Finishing** "
-                            "puts stones under the feet, a moving crust on the lava, a dark smoky sky, heat and embers, and one grade over "
-                            "the whole picture. **Preview a frame** shows the look before the whole video."))
-                        with gr.Row():
-                            env_video = gr.Video(label="Video", elem_id="vs_env_video", height=360)
-                            env_look = gr.Image(label="The new place on the first frame", interactive=False,
-                                                elem_id="vs_env_look", height=360)
-                        with gr.Row(elem_id="vs_env_timing"):
-                            env_start = gr.Number(value=0, label="From (seconds)", precision=3, elem_id="vs_env_start")
-                            env_seconds = gr.Slider(1, ENV_MAX_SECONDS, value=10, step=.001,
-                                                    label="Seconds of the video to change", elem_id="vs_env_seconds")
-                            env_preview = gr.Button("Preview a frame", size="sm", elem_id="vs_env_preview")
-                        with gr.Row(elem_id="vs_env_options"):
-                            env_place = gr.Image(label="A picture of the new place (optional)", type="filepath",
-                                                 elem_id="vs_env_place", height=220)
-                            with gr.Column():
-                                env_strength = gr.Radio(list(places.STRENGTHS), value=places.DEFAULT_STRENGTH,
-                                                        label="How much of the place changes", elem_id="vs_env_strength")
-                                env_quality = gr.Dropdown(list(ENV_QUALITY), value=next(iter(ENV_QUALITY)),
-                                                          label="Quality of the new place", elem_id="vs_env_quality")
-                                env_relight = gr.Slider(0, 2, value=1, step=.1,
-                                                        label="The new place's light on the people",
-                                                        elem_id="vs_env_relight")
-                        env_far = gr.Textbox(label="Far away (optional): what shows in the distance", lines=1,
-                                             elem_id="vs_env_far",
-                                             placeholder="a huge volcano erupting, glowing lava falls down its "
-                                                         "dark slopes")
-                        env_finish = gr.CheckboxGroup(list(ENV_FINISH), value=list(ENV_FINISH),
-                                                      label="Finishing (on a glowing place: lava, fire)",
-                                                      elem_id="vs_env_finish")
-                        with gr.Row():
-                            env_keep_people = gr.Checkbox(value=True, elem_id="vs_env_keep_people",
-                                                          label="Keep the filmed people (cut out and put back on top)")
-                            env_keep_sound = gr.Checkbox(value=True, label="Keep the filmed sound",
-                                                         elem_id="vs_env_keep_sound")
+                    # everything that changes a filmed video, under one tab (2026-12-12)
+                    with gr.Tab("Replace video", id="replace_video", elem_id="vs_tab_replace_video"):
+                        with gr.Group(elem_id="vs_rv_setup"):
+                            rv_engine = gr.Radio(list(replace.ENGINES), value=default_engine(), label="Made with",
+                                                 elem_id="vs_rv_engine")
+                            # ui-config.json would keep the first start's choice for good: it follows what is installed
+                            rv_engine.do_not_save_to_config = True
+                            gr.Markdown(replace.LICENSE, elem_id="vs_rv_license")
+                            with gr.Row(elem_id="vs_rv_h3"):
+                                rv_quality = gr.Radio(list(replace.QUALITY), value=next(iter(replace.QUALITY)),
+                                                      label="Quality of the new video", elem_id="vs_rv_quality")
+                                rv_speed = gr.Radio(list(replace.SPEED), value=next(iter(replace.SPEED)),
+                                                    label="Speed (Turbo Fusion LoRA)", elem_id="vs_rv_speed")
+                            with gr.Row(elem_id="vs_rv_files"):
+                                rv_models = gr.Markdown(missing_markdown("swap"))
+                                rv_download = gr.Button("Download the missing files", size="sm", elem_id="vs_rv_download",
+                                                        visible=bool(replace.missing("swap")) or not h3.runtime_ready())
+                        with gr.Tabs(elem_id="vs_replace_tabs"):
+                            with gr.Tab(MODES["replace"], id="replace", elem_id="vs_tab_replace") as replace_tab:
+                                gr.Markdown(elem_classes=["vs-hint"], value="The person in your video becomes the character in your picture: the motion, the "
+                                            "face's expressions, the camera and the background stay. A picture "
+                                            "of several people: choose one, or 'Everyone in the picture'. The prompt is optional: "
+                                            "how the character looks (clothes, hair) helps; never a dance style or an "
+                                            "occasion (waltz, wedding): the model dresses the character for it.")
+                                with gr.Row():
+                                    rep_video = gr.Video(label="Video", elem_id="vs_rep_video", height=360)
+                                    rep_char = gr.Image(label="The new character (best: whole body, plain background)",
+                                                        type="filepath", elem_id="vs_rep_char", height=360)
+                                # the character's views, sent from Characters (its drawn views): front, side and back
+                                rep_views = gr.Textbox(elem_id="vs_rep_views", elem_classes=["vs-hidden"], show_label=False)
+                                with gr.Column(visible=False, elem_id="vs_rep_views_box") as rep_views_box:
+                                    rep_views_html = gr.HTML(elem_id="vs_rep_views_html")
+                                    with gr.Row():
+                                        rep_match = gr.Checkbox(value=True, elem_id="vs_rep_match",
+                                                                label="Each part of the video gets the view that matches the "
+                                                                      "way the person faces (front, side, back)")
+                                        rep_views_clear = gr.Button("✕ Don't use the views", size="sm", elem_id="vs_rep_views_clear")
+                                with gr.Row():
+                                    rep_start = gr.Number(value=0, label="Start at (seconds)", precision=3, elem_id='vs_rep_start')
+                                    rep_seconds = gr.Slider(.001, 30, value=5, step=.001, label="Length to replace (seconds)", elem_id='vs_rep_seconds')
+                                    rep_people = gr.Button("Find the people", size="sm")
+                                with gr.Row():
+                                    rep_marked = gr.Image(label="People found (numbered from the left): the video, then the picture",
+                                                          interactive=False,
+                                                          height=260)
+                                    with gr.Column():
+                                        rep_person = gr.Dropdown(["1"], value="1", label="Person to replace")
+                                        rep_char_person = gr.Dropdown(["1"], value="1", label="Person in the picture")
+                                        rep_quality = gr.Dropdown(list(REPLACE_QUALITY), value=next(iter(REPLACE_QUALITY)),
+                                                                  label="Quality of the replacement",
+                                                                  elem_id="vs_rep_quality")
+                                        rep_fps = gr.Dropdown(["16", "24"], value="16", label="Frames per second",
+                                                              elem_id="vs_rep_fps")
+                                rep_who = gr.Radio(WHO, value=WHO[0], label="Who becomes whom")
+                                # More characters (2026-11-16): a picture each, for another person of the video; one pass each,
+                                # every pass working on the one before, like 'Everyone in the picture'.
+                                rep_more = []
+                                with gr.Accordion("More characters: replace several people of the video", open=False,
+                                                  elem_id="vs_rep_more"):
+                                    gr.Markdown("The picture above replaces *Person to replace*, described by the main prompt. "
+                                                "Add a picture for each other person (press **Find the people** for their "
+                                                "numbers) and **describe how it looks**: hair, face, clothes, colours. MiniMax-H3 "
+                                                "draws them all in one run; Wan 2.2 takes one more pass for each.")
+                                    with gr.Row():
+                                        for k in range(MORE_CHARACTERS):
+                                            with gr.Column(min_width=160):
+                                                rep_more.append(gr.Image(label=f"Character {k + 2}", type="filepath", height=220,
+                                                                         elem_id=f"vs_rep_char{k + 2}"))
+                                                rep_more.append(gr.Dropdown(["-"] + [str(i) for i in range(1, 9)], value="-",
+                                                                            label=f"Character {k + 2} becomes person",
+                                                                            elem_id=f"vs_rep_char{k + 2}_person"))
+                                                rep_more.append(gr.Textbox(label=f"Describe character {k + 2}", lines=3,
+                                                                           elem_id=f"vs_rep_char{k + 2}_words",
+                                                                           placeholder="e.g. a green furry wizard with a long "
+                                                                                       "beard, a purple pointed hat and a brown robe"))
+                                with gr.Row():
+                                    rep_mask = gr.Radio(list(MASK_SHAPES), value=next(iter(MASK_SHAPES)), label="Area redrawn",
+                                                    elem_id="vs_rep_mask")
+                                with gr.Row():
+                                    rep_keep = gr.Checkbox(value=True, label="Keep the video's own sound")
+                                    rep_relight = gr.Checkbox(value=True, label="Light the character like the scene (relight LoRA)",
+                                                          elem_id="vs_rep_relight")
+                                    rep_steps = gr.Slider(4, 10, value=6, step=1, label="Steps of the replacement",
+                                                      elem_id="vs_rep_steps")
+                                rep_faces = gr.Checkbox(value=False, interactive=faceswap.available(), elem_id="vs_rep_faces",
+                                                        label="Also swap in the face of the picture (FaceFusion, several minutes)",
+                                                        info="Only for photographs whose face did not come out close enough. "
+                                                             "Leave off for drawn or 3D characters.")
+                                with gr.Row(elem_id="vs_rep_wan_files"):
+                                    rep_models = gr.Markdown(replace_models_markdown())
+                                    rep_download = gr.Button("Download the missing files", size="sm")
+                            with gr.Tab(MODES["environment"], id="environment", elem_id="vs_tab_environment") as environment_tab:
+                                gr.Markdown(elem_classes=["vs-hint"], value=(
+                                    "The people in your video stay as filmed; the place around them becomes a new one. **Describe the "
+                                    "new place in the prompt**: the ground, what is behind and the sky (*a sunny tropical beach, "
+                                    "white sand, turquoise sea and palm trees behind*), or add a picture of it. MiniMax-H3 draws "
+                                    "the place around the people and puts its light and shadows on them. **Wan 2.2** is the long "
+                                    "way, for a glowing place such as lava: FLUX 3 Klein keyframes, finishing passes (stones under "
+                                    "the feet, heat, embers) and **Preview a frame**."))
+                                gr.HTML('<div class="fm-card" data-group="flux3" data-why="Only the Wan 2.2 way needs it: it draws '
+                                        'the new place."></div>')  # filled by sd-forge-models
+                                with gr.Row():
+                                    env_video = gr.Video(label="Video", elem_id="vs_env_video", height=360)
+                                    env_look = gr.Image(label="The new place on the first frame", interactive=False,
+                                                        elem_id="vs_env_look", height=360)
+                                with gr.Row(elem_id="vs_env_timing"):
+                                    env_start = gr.Number(value=0, label="From (seconds)", precision=3, elem_id="vs_env_start")
+                                    env_seconds = gr.Slider(1, ENV_MAX_SECONDS, value=10, step=.001,
+                                                            label="Seconds of the video to change", elem_id="vs_env_seconds")
+                                    env_preview = gr.Button("Preview a frame", size="sm", elem_id="vs_env_preview")
+                                with gr.Row(elem_id="vs_env_options"):
+                                    env_place = gr.Image(label="A picture of the new place (optional)", type="filepath",
+                                                         elem_id="vs_env_place", height=220)
+                                    with gr.Column():
+                                        env_strength = gr.Radio(list(places.STRENGTHS), value=places.DEFAULT_STRENGTH,
+                                                                label="How much of the place changes", elem_id="vs_env_strength")
+                                        env_quality = gr.Dropdown(list(ENV_QUALITY), value=next(iter(ENV_QUALITY)),
+                                                                  label="Quality of the new place", elem_id="vs_env_quality")
+                                        env_relight = gr.Slider(0, 2, value=1, step=.1,
+                                                                label="The new place's light on the people",
+                                                                elem_id="vs_env_relight")
+                                env_people = gr.Radio(list(replace.PEOPLE), value=next(iter(replace.PEOPLE)),
+                                                      label="The people", elem_id="vs_env_people")
+                                env_far = gr.Textbox(label="Far away (optional): what shows in the distance", lines=1,
+                                                     elem_id="vs_env_far",
+                                                     placeholder="a huge volcano erupting, glowing lava falls down its "
+                                                                 "dark slopes")
+                                env_finish = gr.CheckboxGroup(list(ENV_FINISH), value=list(ENV_FINISH),
+                                                              label="Finishing (on a glowing place: lava, fire)",
+                                                              elem_id="vs_env_finish")
+                                with gr.Row():
+                                    env_keep_people = gr.Checkbox(value=True, elem_id="vs_env_keep_people",
+                                                                  label="Keep the filmed people (cut out and put back on top)")
+                                    env_keep_sound = gr.Checkbox(value=True, label="Keep the filmed sound",
+                                                                 elem_id="vs_env_keep_sound")
+                            with gr.Tab(MODES["object"], id="object", elem_id="vs_tab_object") as object_tab:
+                                gr.Markdown(elem_classes=["vs-hint"], value=(
+                                    "Change one thing in your video: **replace** it (a coat, a cup, a car), **add** "
+                                    "something new (a hat, a bicycle by the wall) or **remove** it. Add the video, paint "
+                                    "over the thing on the frame, and describe the new one in the prompt or add its "
+                                    "picture. The thing is followed through the video (SAM 2.1), and everything outside "
+                                    "it stays as filmed."))
+                                with gr.Row():
+                                    obj_video = gr.Video(label="Video", elem_id="vs_obj_video", height=360)
+                                    obj_frame = gr.Image(label="Paint over the object, or over the place for a new one",
+                                                         tool="sketch", type="pil", source="upload", image_mode="RGB",
+                                                         brush_radius=24, brush_color="#ff2d78", elem_id="vs_obj_frame", height=360)
+                                obj_action = gr.Radio(list(replace.ACTIONS), value=next(iter(replace.ACTIONS)),
+                                                      label="What to do", elem_id="vs_obj_action")
+                                with gr.Row(elem_id="vs_obj_find_row"):
+                                    obj_take = gr.Radio(["Automatic", "Only what I painted"], value="Automatic", label="Take",
+                                                        elem_id="vs_obj_take")
+                                    obj_find = gr.Button("Show what is found", size="sm", elem_id="vs_obj_find")
+                                obj_found = gr.Image(label="Found under the paint (numbered: choose one in Take)", visible=False,
+                                                     interactive=False, height=300, elem_id="vs_obj_found")
+                                with gr.Row():
+                                    obj_start = gr.Number(value=0, label="Start at (seconds)", precision=3, elem_id="vs_obj_start")
+                                    obj_seconds = gr.Slider(.5, 30, value=5, step=.001, label="Length to change (seconds)",
+                                                            elem_id="vs_obj_seconds")
+                                with gr.Row():
+                                    obj_picture = gr.Image(label="A picture of the new object (optional)", type="filepath",
+                                                           elem_id="vs_obj_picture", height=220)
+                                    with gr.Column():
+                                        obj_old = gr.Textbox(label="What is painted over now (optional, helps)", lines=1,
+                                                             elem_id="vs_obj_old", placeholder="the woman's brown coat")
+                                        obj_keep = gr.Checkbox(value=True, label="Keep the video's own sound", elem_id="vs_obj_keep")
                     with gr.Tab(MODES['ltx_audio'], id='ltx_audio', elem_id='vs_tab_ltx_audio') as audio_tab:
                         gr.Markdown(elem_classes=['vs-hint'], value='LTX: animate a picture to your audio. Speech and singing drive the video. '
                                     'An LTX model is selected automatically. Add the picture and recording, then describe the scene. '
@@ -2376,7 +2784,7 @@ def build():
                         t2v_sampler = gr.Dropdown(samplers, value=samplers[0] if samplers else None,
                                                   label="Sampler for the picture", elem_id="vs_picture_sampler")
                     with gr.Row():
-                        upscale = gr.Dropdown(ups, value=default_up, label="Enlarge the finished video", elem_id="vs_upscale")
+                        upscale = gr.Dropdown(ups, value=default_up, label="Enlarge the video", elem_id="vs_upscale")
                         sound_words = gr.Textbox(label="Sound: what is heard (plain English; empty: the prompt and the picture)",
                                                  lines=1, scale=2, placeholder="explosions, fire roaring, debris falling")
                     native_audio = gr.Checkbox(value=True, visible=initial_ltx, label='LTX synchronized sound',
@@ -2413,7 +2821,7 @@ def build():
                                     "(both halves of a high/low pair); the trigger words stay in the prompt.")
                 with gr.Accordion("Models", open=not installed):
                     gr.Markdown('Choose Wan, LTX, or MiniMax-H3. Model selection loads efficient defaults automatically. '
-                                'Character replacement and Phantom use their dedicated Wan models. '
+                                'Replace video chooses between MiniMax-H3 and Wan 2.2 in its own tab, and Phantom uses its dedicated Wan model. '
                                 'Ingredients draws one first frame of all the pictures with an installed FLUX 3 Klein (the image checkpoint '
                                 'stays as chosen), then the chosen video model animates it; without FLUX 3 it uses Phantom.')
                     models_md = gr.Markdown(models_markdown())
@@ -2504,7 +2912,18 @@ def build():
                   rep_video, rep_char, rep_person, rep_start, rep_seconds, rep_quality, rep_fps, rep_mask, rep_keep,
                   rep_steps, rep_relight, rep_char_person, rep_who, rep_faces] + ingredients + [ing_method, ltx_picture, ltx_recording, native_audio, frame_by] + rep_more + [
                   env_video, env_place, env_start, env_seconds, env_quality, env_strength, env_keep_people, env_relight,
-                  env_keep_sound, env_far, env_finish]
+                  env_keep_sound, env_far, env_finish, rep_views, rep_match,
+                  rv_engine, rv_quality, rv_speed, env_people, obj_video, obj_frame, obj_start, obj_seconds, obj_action,
+                  obj_picture, obj_old, obj_keep, obj_take]
+
+        def show_views(value):
+            shown = character_views_html(value)
+            return gr.update(visible=bool(shown)), shown
+
+        rep_views.change(show_views, inputs=[rep_views], outputs=[rep_views_box, rep_views_html], queue=False)
+        rep_views_clear.click(lambda: "", outputs=[rep_views], queue=False)
+        rep_char.upload(lambda: "", outputs=[rep_views], queue=False)  # a new picture: the views were another's
+
         def start_ingredients_download(name):
             models.DOWNLOADS.start(models.ingredients_missing())
             error = models.DOWNLOADS.status().get('error')
@@ -2578,6 +2997,16 @@ def build():
         ui_event(ltx_recording.change, source_length, inputs=length_in, outputs=[seconds],
                  script='videoStudioMediaInputs', queue=False)
         # Uploading a different driving video starts at its beginning and covers its full duration.
+        def next_person(k, first, *chosen):
+            """The person a newly added character replaces, when none was chosen: the next one from the left."""
+            if str(chosen[k]).isdigit():
+                return gr.update()
+            taken = {str(first), *map(str, chosen)}
+            return next(str(n) for n in range(1, 9) if str(n) not in taken)
+
+        for k in range(MORE_CHARACTERS):
+            rep_more[3 * k].upload(functools.partial(next_person, k), inputs=[rep_person] + rep_more[1::3],
+                                   outputs=[rep_more[3 * k + 1]], queue=False)
         rep_video.change(lambda video: (0, replacement_length(video)), inputs=[rep_video],
                          outputs=[rep_start, rep_seconds], queue=False)
         rep_start.change(replacement_length, inputs=[rep_video, rep_start], outputs=[rep_seconds], queue=False)
@@ -2589,7 +3018,7 @@ def build():
                                   env_relight, env_far],
                           outputs=[env_look, status])
         audio_tab.select(audio_preset, inputs=[preset], outputs=[preset], queue=False)
-        for source_tab in [text_tab, image_tab, ingredients_tab, replace_tab, environment_tab, audio_tab]:
+        for source_tab in [text_tab, image_tab, ingredients_tab, replace_tab, environment_tab, object_tab, audio_tab]:
             event = ui_event(source_tab.select, source_length, inputs=length_in, outputs=[seconds],
                              script='videoStudioMediaInputs', queue=False)
             ui_event(event.then, source_dimensions, inputs=dimensions_in, outputs=[width, height],
@@ -2612,6 +3041,26 @@ def build():
             return replace_models_markdown()
 
         rep_download.click(start_replace_download, outputs=[rep_models], queue=False)
+
+        def start_h3_download():
+            # one click: MiniMax's files and, beside them, its engine
+            models.DOWNLOADS.start(replace.missing("swap"))
+            runner.start_setup(h3.DEFAULT_PRESET)
+            error = models.DOWNLOADS.status().get("error")
+            return missing_markdown("swap") + (" " + error if error else " Downloading…")
+
+        rv_download.click(start_h3_download, outputs=[rv_models], queue=False)
+        refresh.click(lambda: missing_markdown("swap"), outputs=[rv_models], queue=False)
+        def new_frame(video, start):
+            # another frame: what was found on the last one is not on it
+            return frame_to_mark(video, start), gr.update(value=None, visible=False), gr.update(
+                choices=["Automatic", "Only what I painted"], value="Automatic")
+
+        for event in (obj_video.change, obj_start.change):
+            event(new_frame, inputs=[obj_video, obj_start], outputs=[obj_frame, obj_found, obj_take], queue=False)
+        obj_find.click(find_object, inputs=[obj_video, obj_start, obj_frame, obj_action], outputs=[obj_found, obj_take, status])
+        obj_video.change(lambda video: (0, object_length(video)), inputs=[obj_video], outputs=[obj_start, obj_seconds], queue=False)
+        ui_event(rv_engine.change, fn=None, script="videoStudioEngine", inputs=[rv_engine], outputs=[])
         refresh.click(replace_models_markdown, outputs=[rep_models], queue=False)
         engine.click(lambda: models_markdown() + "\n\n" + runner.setup_engine(), outputs=[models_md])
         def setup_ltx_click():

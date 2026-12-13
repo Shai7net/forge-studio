@@ -16,6 +16,7 @@
         'Send to': 'שליחה אל', '🎬 Ingredients to Video': '🎬 Ingredients to Video', '🖼 Image to Video': '🖼 Image to Video',
         '🧩 FIBO / FLUX 3 native': '🧩 FIBO / FLUX 3 native', '🖌 img2img': '🖌 img2img', '🩹 Inpaint': '🩹 Inpaint',
         '🗂 Add to a shot…': '🗂 הוספה לשוט…', '👄 Dialogue': '👄 דיאלוג',
+        '🔁 Replace a character': '🔁 Replace a character', '{0} views': '{0} תצוגות',
         'What it does in the video (optional, any language)': 'מה הדמות עושה בווידאו (לא חובה, בכל שפה)',
         'My characters': 'הדמויות שלי', 'All projects': 'כל הפרויקטים', 'Search': 'חיפוש',
         'Look again': 'רענון', 'No characters yet: create one on the left.': 'עוד אין דמויות: צור אחת משמאל.',
@@ -34,6 +35,8 @@
         'Whole sheet': 'הגיליון כולו', 'Previous view': 'התצוגה הקודמת', 'Next view': 'התצוגה הבאה',
         '⤢ Full size': '⤢ גודל מלא', '⬇ Download': '⬇ הורדה', '🔍 Make HD views': '🔍 יצירת תצוגות HD',
         '✨ Add new detail': '✨ הוספת פרטים חדשים', 'HD views': 'תצוגות HD', 'HD + new detail': 'HD + פרטים חדשים',
+        'Drawn views': 'תצוגות מצוירות', '🎨 Draw the views': '🎨 ציור התצוגות', '🎨 Draw them again': '🎨 ציור מחדש',
+        'Each view drawn on its own, full size': 'כל תצוגה מצוירת בפני עצמה, בגודל מלא',
         'Every view of the character, large: ◀ ▶, the arrow keys or a swipe': 'כל תצוגה של הדמות, בגדול: ◀ ▶, החצים במקלדת או החלקה',
         'Making the HD views…': 'יוצר תצוגות HD…', 'Drawn by {0}': 'צויר ב-{0}',
         'Describe the character on the left (any language) or give a picture of it.': 'תאר את הדמות משמאל (בכל שפה) או תן תמונה שלה.',
@@ -105,7 +108,9 @@
     /* "3 / 20" stays in that order inside a right-to-left line */
     const count = (i, n) => `\u2066${i} / ${n}\u2069`;
     /* a view's name (templates/pose-sheet.json) in the page's language */
-    const VIEWS_HE = [[/^Front$/, 'מלפנים'], [/^Side$/, 'מהצד'], [/^Back$/, 'מאחור'], [/^Close-up$/, 'תקריב'],
+    const VIEWS_HE = [[/^Face close-up$/, 'תקריב פנים'], [/^Face ¾$/, 'פנים ¾'], [/^Face profile$/, 'פנים בפרופיל'],
+        [/^Body · front$/, 'גוף · מלפנים'], [/^Body · side$/, 'גוף · מהצד'], [/^Body · back$/, 'גוף · מאחור'],
+        [/^From above$/, 'מלמעלה'], [/^From below$/, 'מלמטה'], [/^Front$/, 'מלפנים'], [/^Side$/, 'מהצד'], [/^Back$/, 'מאחור'], [/^Close-up$/, 'תקריב'],
         [/^View (\d+)$/, 'תצוגה $1'], [/^Head (\d+)/, 'ראש $1'], [/left profile$/, 'פרופיל שמאל'], [/right profile$/, 'פרופיל ימין'],
         [/¾ left$/, '¾ שמאל'], [/¾ right$/, '¾ ימין'], [/· front$/, '· מלפנים']];
     function viewLabel(label) {
@@ -136,8 +141,10 @@
         native: {label: '🧩 FIBO / FLUX 3 native', prompt: 'txt2img_prompt', many: 4},
         img2img: {label: '🖌 img2img', prompt: 'img2img_prompt', many: 1},
         inpaint: {label: '🩹 Inpaint', prompt: 'img2img_prompt', many: 1},
+        replace: {label: '🔁 Replace a character', prompt: 'vs_prompt', many: 1},
     };
     function available(target) {
+        if (target === 'replace') return !!(comp('vs_rep_char') && comp('vs_rep_views'));
         const share = window.forgeFrameShare;
         const d = share && share.destinations.find((x) => x.id === target);
         return !!(d && d.fields.every((id) => comp(id)));
@@ -174,6 +181,25 @@
         }
         return list.length;
     }
+    function openTab(id, value) {
+        const c = comps().find((x) => x.type === 'tabs' && x.props && x.props.elem_id === id);
+        setComp(c, {selected: value});
+    }
+    /* Video Studio's Replace a character: the whole-body front view as the picture, and every view of the character
+       with it, so that each part of the video gets the one that matches the way the person faces */
+    async function sendReplace(cur, prompt) {
+        if (!available('replace')) throw new Error(t('Not installed here'));
+        const views = (cur.views && cur.views.views) || [];
+        const front = views.find((v) => v.name === 'body-front') || views.find((v) => v.name === 'front');
+        setComp(comp('vs_rep_char'), {value: await asPng(front ? front.url : cur.sheet || cur.url), value_is_output: true});
+        const body = views.filter((v) => /^(body-)?(front|side|back)$/.test(v.name));
+        setComp(comp('vs_rep_views'), {value: body.length ? JSON.stringify({name: cur.name || '', views: body.map((v) => ({name: v.name, url: v.url}))}) : ''});
+        setPrompt('vs_prompt', prompt || (cur.character && cur.character.appearance) || '');
+        openTab('tabs', 'video_studio');
+        if (typeof videoStudioOpenMode === 'function') videoStudioOpenMode('replace'); else openTab('vs_mode_tabs', 'replace');
+        if (typeof window.videoStudioSyncControls === 'function') window.videoStudioSyncControls();
+        return body.length;
+    }
     function videoModel() {
         if (typeof videoStudioModel === 'function') return videoStudioModel() || '';
         const m = app().querySelector('#vs_model input');
@@ -181,7 +207,7 @@
     }
     const isLtx = () => /\bLTX\b/.test(videoModel());
 
-    window.CH = {t, he, h, api, q, toast, lightbox, send, available, TARGETS, videoModel, isLtx, HE};
+    window.CH = {t, he, h, api, q, toast, lightbox, send, sendReplace, available, TARGETS, videoModel, isLtx, HE};
 
     // ------------------------------------------------------------------ the main view and the library
 
@@ -310,11 +336,13 @@
             swipe(img, stepView);
         }
         const tools = h('div', {class: 'ch-view-tools'},
-            cur.model ? h('span', {class: 'ch-chip'}, t('Drawn by {0}', cur.model)) : null,
-            cur.views ? h('span', {class: 'ch-chip hd'}, t(cur.views.mode === 'HD + new detail' ? 'HD + new detail' : 'HD views')) : null,
+            (S.vi > 0 && cur.views && cur.views.model) || cur.model ? h('span', {class: 'ch-chip'}, t('Drawn by {0}', S.vi > 0 && cur.views && cur.views.model ? cur.views.model : cur.model)) : null,
+            cur.views ? h('span', {class: 'ch-chip hd'}, t(cur.views.mode === 'HD + new detail' ? 'HD + new detail' : cur.views.mode === 'Drawn views' ? 'Drawn views' : 'HD views')) : null,
             h('span', {class: 'ch-grow'}),
-            !cur.views ? h('button', {type: 'button', class: 'ch-btn small', onclick: () => askViews(cur, '')}, t('🔍 Make HD views')) : null,
-            cur.views && cur.views.mode !== 'HD + new detail' ? h('button', {type: 'button', class: 'ch-btn small', onclick: () => askViews(cur, 'HD + new detail')}, t('✨ Add new detail')) : null,
+            h('button', {type: 'button', class: 'ch-btn small', title: t('Each view drawn on its own, full size'), onclick: () => askViews(cur, 'Drawn views')},
+                t(cur.views && cur.views.mode === 'Drawn views' ? '🎨 Draw them again' : '🎨 Draw the views')),
+            !cur.views ? h('button', {type: 'button', class: 'ch-btn small', onclick: () => askViews(cur, 'HD')}, t('🔍 Make HD views')) : null,
+            cur.views && cur.views.mode === 'HD' ? h('button', {type: 'button', class: 'ch-btn small', onclick: () => askViews(cur, 'HD + new detail')}, t('✨ Add new detail')) : null,
             h('button', {type: 'button', class: 'ch-btn small', onclick: () => lightbox(item.big, 'image', list.map((x) => ({url: x.big, label: x.label})), S.vi)}, t('⤢ Full size')),
             h('a', {class: 'ch-btn small', href: item.big.split('?')[0], download: (cur.name || 'character') + (item.name === 'sheet' ? '' : ' ' + item.name) + '.png'}, t('⬇ Download')));
         const parts = [stage, tools];
@@ -367,7 +395,8 @@
         const box = app().querySelector('#ch_views_target textarea, #ch_views_target input');
         const go = app().querySelector('#ch_views_go');
         if (!box || !go) return;
-        const target = cur.id ? {id: cur.id} : {work: cur.work.path, template: cur.work.template, character: cur.work.character};
+        const target = cur.id ? {id: cur.id} : {work: cur.work.path, template: cur.work.template, character: cur.work.character,
+            reference: cur.work.reference, references: cur.work.references};
         if (mode) target.mode = mode;
         box.value = JSON.stringify(target);
         if (typeof updateInput === 'function') updateInput(box);
@@ -381,7 +410,7 @@
         let d;
         try { d = JSON.parse(box.value); } catch (e) { return; }
         if (!d.views || !d.target) return;
-        const views = {mode: d.mode, sheet: d.sheet, views: d.views};
+        const views = {mode: d.mode, model: d.model, sheet: d.sheet, views: d.views};
         if (d.target.id) {
             for (const c of S.chars) if (c.id === d.target.id) c.views = views;
             if (S.view && S.view.c && S.view.c.id === d.target.id) S.view.c.views = views;
@@ -396,6 +425,10 @@
         [/^New detail: view (\d+) of (\d+)$/, 'פרטים חדשים: תצוגה $1 מתוך $2'],
         [/^HD views: (\d+) of (\d+)$/, 'תצוגות HD: ‏$1 מתוך $2'],
         [/^(FLUX 3 Klein|Ideogram 4\.6) draws sheet (\d+) of (\d+)$/, '$1 מצייר גיליון $2 מתוך $3'],
+        [/^Ideogram 4\.6 draws view (\d+) of (\d+)$/, 'Ideogram 4.6 מצייר תצוגה $1 מתוך $2'],
+        [/^Drawing view (\d+) of (\d+)$/, 'מצייר תצוגה $1 מתוך $2'],
+        [/^Drawing (\d+) views of the character…$/, 'מצייר $1 תצוגות של הדמות…'],
+        [/^Drawing 1 view of the character…$/, 'מצייר תצוגה אחת של הדמות…'],
     ];
     function stageHe(label) {
         const dict = window.hebrewUiDictionary && window.hebrewUiDictionary.texts;
@@ -441,8 +474,13 @@
                     if (words.value.trim()) toast(t('Writing the video prompt…'));
                     prompt = (await api('write_video', {id: cur.id, idea: words.value, ltx: isLtx()})).prompt;
                 } else if (words.value.trim()) prompt = words.value.trim();
-                await send(target, [{url: cur.url, name: cur.name}], prompt);
-                toast(t('Sent') + ' → ' + t(TARGETS[target].label), 'ok');
+                if (target === 'replace') {
+                    const n = await sendReplace(cur, prompt);
+                    toast(t('Sent') + ' → ' + t(TARGETS[target].label) + (n > 1 ? ' · ' + t('{0} views', n) : ''), 'ok');
+                } else {
+                    await send(target, [{url: cur.url, name: cur.name}], prompt);
+                    toast(t('Sent') + ' → ' + t(TARGETS[target].label), 'ok');
+                }
             } catch (err) { toast(t('Could not send: ') + err.message, 'error'); }
             btn.disabled = false;
         };

@@ -10,7 +10,10 @@
 #vs_main[data-vs-mode="environment"] #vs_quality,
 #vs_main[data-vs-mode="environment"] #vs_seconds,
 #vs_main[data-vs-mode="environment"] #vs_shape,
-#vs_main[data-vs-mode="environment"] #vs_smooth,
+#vs_main[data-vs-mode="object"] #vs_quality,
+#vs_main[data-vs-mode="object"] #vs_seconds,
+#vs_main[data-vs-mode="object"] #vs_shape,
+#vs_main[data-vs-mode="environment"][data-vs-engine="wan"] #vs_smooth,
 #vs_main[data-vs-mode="i2v"] #vs_shape,
 #vs_main[data-vs-mode="ltx_audio"] #vs_shape { display: none !important; }
 /* Open dropdown lists drew see-through over the prompt box in this Forge theme. */
@@ -37,7 +40,7 @@
 
 /* styles with its two small buttons on one line */
 #vs_styles_row { align-items: flex-end; gap: 8px; }
-#vs_styles_row > button { align-self: flex-end; height: 38px; margin-bottom: 2px; white-space: nowrap; }
+#vs_styles_row > button { align-self: flex-end; height: 38px; margin-bottom: 2px; white-space: nowrap; flex: 0 0 auto !important; padding: 4px 12px; }
 
 /* the Shape card: shape tiles, Length, two switches */
 #vs_create { padding: 12px 14px 8px !important; border-radius: 14px !important; gap: 12px !important;
@@ -66,7 +69,7 @@
 #vs_models_box > div, #vs_models_box .form { background: none !important; border: none !important; box-shadow: none !important; }
 #vs_model > span, #vs_model fieldset > span { display: block; text-align: center; font-weight: 800 !important; letter-spacing: .12em;
     text-transform: uppercase; font-size: 12.5px !important; margin-bottom: 8px; color: var(--body-text-color) !important; }
-#vs_model .wrap { display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+#vs_model .wrap { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 #vs_model .wrap > label { position: relative; display: flex !important; flex-direction: column; gap: 5px; min-width: 0; margin: 0 !important;
     padding: 0 !important; border: none !important; background: none !important; cursor: pointer; }
 #vs_model .wrap > label > span:not(.vs-model-pic):not(.vs-model-cap) { display: none !important; }   /* the long name: its tooltip */
@@ -114,3 +117,34 @@
 #vs_status .vs-bar { display: none !important; }
 #vs_status:has(.vs-status[data-stage="idle"]), #vs_main.vs-running #vs_status { display: none !important; }
 #vs_status .vs-status { padding: 2px 4px; }
+
+/* Replace a character: the character's views sent from Characters */
+.vs-hidden { display: none !important; }
+.vs-rep-views-title { font-size: 13px; opacity: .85; margin: 2px 0 6px; }
+.vs-rep-views-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.vs-rep-view { margin: 0; width: 92px; text-align: center; }
+.vs-rep-view img { width: 92px; height: 130px; object-fit: contain; border-radius: 8px;
+    background: var(--background-fill-secondary); border: 1px solid var(--border-color-primary); }
+.vs-rep-view figcaption { font-size: 12px; opacity: .8; margin-top: 2px; }
+#vs_rep_views_box .row, #vs_rep_views_box > div > .form { align-items: center; }
+#vs_rep_views_clear { flex: 0 0 auto !important; min-width: 0 !important; width: auto !important; align-self: center; }
+#vs_rep_match { flex: 1 1 auto !important; }
+
+/* Replace video: what belongs to one engine only */
+#vs_main[data-vs-engine="h3"] :is(#vs_rep_quality, #vs_rep_fps, #vs_rep_mask, #vs_rep_relight, #vs_rep_steps, #vs_rep_wan_files,
+    #vs_env_strength, #vs_env_quality, #vs_env_relight, #vs_env_finish, #vs_env_keep_people, #vs_env_preview, #vs_env_look),
+#vs_main[data-vs-engine="wan"] :is(#vs_rv_h3, #vs_rv_files, #vs_rv_license, #vs_env_people),
+#vs_main[data-vs-mode="object"] #vs_rv_engine { display: none !important; }
+/* the model buttons do not choose the engine here (Wan's environment draws with the chosen Wan model) */
+#vs_main[data-vs-mode="replace"] #vs_models_box,
+#vs_main[data-vs-mode="object"] #vs_models_box,
+#vs_main[data-vs-mode="environment"][data-vs-engine="h3"] #vs_models_box { display: none !important; }
+#vs_rv_setup { padding: 10px 12px !important; border-radius: 12px !important; margin-bottom: 8px; }
+#vs_rv_files, #vs_rep_wan_files { align-items: center; }
+#vs_rv_license { font-size: 13px; opacity: .85; }
+#vs_rv_download { flex: 0 0 auto !important; width: auto !important; }
+#vs_replace_tabs > .tab-nav { flex-wrap: wrap; row-gap: 4px; }
+#vs_replace_tabs > .tab-nav > button { font-weight: 600; }
+/* Replace or add an object: the button sits beside the choices, at its own size */
+#vs_obj_find_row { align-items: flex-end; }
+#vs_obj_find { flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; align-self: flex-end; margin-bottom: 10px; }

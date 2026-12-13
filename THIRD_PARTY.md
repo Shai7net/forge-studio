@@ -10,7 +10,7 @@ Forge Studio is a distribution of other people's work plus its own extensions. T
 | [Stable Diffusion WebUI](https://github.com/AUTOMATIC1111/stable-diffusion-webui) | AUTOMATIC1111 and contributors | AGPL-3.0 | Forge's base |
 | [Deforum for Forge](https://github.com/deforum-art/sd-forge-deforum) | Deforum LLC and contributors | AGPL-3.0 | `extensions/sd-forge-deforum`, extended: Audio Keyframes, Map Key, DeforumationQT switch, live control |
 | [Time Strata](https://github.com/Shai7net/sd-forge-time-strata) | Shai Tiri | MIT | `extensions/sd-forge-time-strata` |
-| Forge Studio's extensions: Video Studio, Characters, Forge Studio editor, Simulation 360, FLUX 3, FIBO 2.0, prompt writer (hebrew-translator), Tab Presets, interface languages (forge-hebrew-ui), Navigation Bookmarks, Gallery Generate, RTX Video Super Resolution | Shai Tiri, written with AI coding assistants | AGPL-3.0 | `extensions/` |
+| Forge Studio's extensions: Video Studio, Characters, Forge Studio editor, Simulation 360, FLUX 3, FIBO 2.0, prompt writer (hebrew-translator), Models, Tab Presets, interface languages (forge-hebrew-ui), Navigation Bookmarks, Gallery Generate, RTX Video Super Resolution | Shai Tiri, written with AI coding assistants | AGPL-3.0 | `extensions/` |
 
 Some of Forge Studio's extensions carry small copies of other projects' code (for example DWPose in Video Studio,
 from Forge's ControlNet preprocessors, Apache-2.0); each keeps its origin noted in the file.
@@ -72,8 +72,10 @@ Every model is downloaded from its authors' own page; its license is listed in `
   [its page](https://huggingface.co/QuantStack/Phantom_Wan_14B_FusionX-GGUF) for the license.
 - **MiniMax-H3** (downloaded by the button in Video Studio, not by the installer): MiniMax H3 Community License. It
   does not cover the European Union, the United Kingdom, South Korea and the United States, neither for using the model
-  nor for showing what it makes, and a commercial product has to display "MiniMax H3".
-- **LTX 2.3** (the same button): Lightricks, LTX-2 Community License. **Ideogram 4.6 Dev** (the button in its panel):
+  nor for showing what it makes, and a commercial product has to display "MiniMax H3". The same license covers the LoRAs
+  that come with it: [Turbo Fusion](https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion) (lightx2v) and, in Replace
+  video, [Character Swap](https://huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA) (akatz-ai).
+- **LTX 2.3** (the same button): Lightricks, LTX-2 Community License. **Ideogram 4.6 Dev** (⬇ Models):
   Ideogram 4.6 Non-Commercial license.
 - **Stable Diffusion 1.5 / SDXL checkpoints, LoRAs and ControlNets**: CreativeML OpenRAIL-M / OpenRAIL++ and similar.
 

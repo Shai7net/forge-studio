@@ -89,16 +89,24 @@ def run(job_path):
 
         progress("encoding")
         image_inputs = {f"image_{i + 1}": pil_tensor(torch, image) for i, image in enumerate(references)}
-        encoded = conditioning_node.execute(
-            clip=clip, prompt=request.prompt, width=request.width, height=request.height,
-            size_from=request.size_from, batch_size=1, vae=vae,
-            prompt_strength=request.prompt_strength, reference_strength=request.reference_strength,
-            **image_inputs).result
-        positive, latent, width, height = encoded
+
+        def encode(prompt, width, height, size_from):
+            return conditioning_node.execute(
+                clip=clip, prompt=prompt, width=width, height=height,
+                size_from=size_from, batch_size=1, vae=vae,
+                prompt_strength=request.prompt_strength, reference_strength=request.reference_strength,
+                **image_inputs).result
+
+        # several pictures with their own prompts and sizes, the model loaded once (Characters' drawn views)
+        items = job.get("items") or []
+        count = len(items) or request.count
+        positive, latent, width, height = encode(
+            items[0]["prompt"] if items else request.prompt, int(items[0]["width"]) if items else request.width,
+            int(items[0]["height"]) if items else request.height, "width/height" if items else request.size_from)
 
         # Optional classic img2img strength: the official reference-edit path uses 1.0
         # and an empty latent. Lower values start from the first reference's VAE latent.
-        if references and request.denoise < 1.0:
+        if references and request.denoise < 1.0 and not items:
             # cropped to the picture's shape, not stretched (a square photo into 16:9)
             source = ImageOps.fit(references[0], (width, height), Image.Resampling.LANCZOS)
             latent = {"samples": vae.encode(pil_tensor(torch, source))}
@@ -106,14 +114,22 @@ def run(job_path):
         sigmas = sigma_fn(request.steps, width, height, 1.25, 2.25, 0.25, False, request.denoise)
         sampler = comfy.samplers.sampler_object("euler")
         results = []
-        for index in range(request.count):
+        prompt = request.prompt
+        for index in range(count):
             seed = (job["seed"] + index) % 2**32
+            if items and index:
+                progress("encoding", image=index + 1, count=count)
+                positive, latent, width, height = encode(items[index]["prompt"], int(items[index]["width"]),
+                                                         int(items[index]["height"]), "width/height")
+                sigmas = sigma_fn(request.steps, width, height, 1.25, 2.25, 0.25, False, request.denoise)
+            if items:
+                prompt = items[index]["prompt"]
             noise = comfy.sample.prepare_noise(latent["samples"], seed)
 
             def callback(step, x0, x, total):
-                progress("sampling", image=index + 1, count=request.count, step=step + 1, steps=total)
+                progress("sampling", image=index + 1, count=count, step=step + 1, steps=total)
 
-            progress("sampling", image=index + 1, count=request.count, step=0, steps=request.steps)
+            progress("sampling", image=index + 1, count=count, step=0, steps=request.steps)
             samples = comfy.sample.sample_custom(
                 model, noise, 1.0, sampler, sigmas, positive, positive, latent["samples"],
                 callback=callback, seed=seed)
@@ -140,7 +156,8 @@ def run(job_path):
                 decoded, edited_area = snapped
             arr = decoded[0].float().clamp(0, 1).mul(255).round().byte().cpu().numpy()
             image = Image.fromarray(arr)
-            metadata = {**asdict(request), "seed": seed, "width": image.width, "height": image.height,
+            metadata = {**asdict(request), "prompt": prompt, "count": count, "seed": seed,
+                        "width": image.width, "height": image.height,
                         "cfg": 1.0, "sampler": "euler", "scheduler": "V4_6_TURBO_12",
                         "mu": 1.25, "std": 2.25, "alpha": 0.25,
                         "references": len(references), "masked": mask is not None,

@@ -502,8 +502,8 @@ def _make_wan(name, record):
             record["prompt"], d("Negative prompt (used only when CFG is above 1)", ""), quality,
             min(7.5, max(1.0, record["seconds"])), record["seed"], preset,
             d("Steps", 4), d("Shift", 5.0), d("CFG", 1.0), d("Sampler", "euler"), d("Fast int8 math (about 1.5x faster)", True),
-            d("Attention", "auto"), width, height, False if record.get("fast") else d("Smooth motion: 32 fps (FILM)", True),
-            vs.UPSCALE_OFF if record.get("fast") else d("Enlarge the finished video", vs.UPSCALE_OFF), d("LoRA 1", vs.NO_LORA), d("Strength 1", 1.0),
+            d("Attention", "auto"), width, height, False if record.get("fast") else d("Smooth motion: double the frame rate (FILM)", d("Smooth motion: 32 fps (FILM)", True)),
+            vs.UPSCALE_OFF if record.get("fast") else d("Enlarge the video", vs.UPSCALE_OFF), d("LoRA 1", vs.NO_LORA), d("Strength 1", 1.0),
             d("LoRA 2", vs.NO_LORA), d("Strength 2", 1.0), d("Styles", []), record["sound"],
             d("Sound: what is heard (plain English; empty: the prompt and the picture)", "")]
     args = pictures + [""] * (vs.MAX_PICTURES - 1) + rest

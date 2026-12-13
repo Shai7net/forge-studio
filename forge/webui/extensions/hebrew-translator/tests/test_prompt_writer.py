@@ -175,11 +175,14 @@ def test_characters_targets():
     assert styles.target_for("vs_part2", "flux", "", "ltx:i2v") == "ltx_i2v"
     assert styles.target_for("ch_video", "flux", "", "ltx:ingredients") == "ltx_ingredients"
     assert styles.target_for("vs_part2", "flux", "", "i2v") == "wan_i2v"
-    # Replace a character is Wan Animate whatever video model is chosen
+    # Replace video has its own engines whatever video model is chosen
+    assert styles.target_for("vs_prompt", "flux", "", "environment") == "video_place"
+    assert styles.target_for("vs_prompt", "flux", "", "ltx:object") == "video_object"
     assert styles.target_for("vs_prompt", "flux", "", "replace") == "wan_replace"
     assert styles.target_for("vs_prompt", "flux", "", "ltx:replace") == "wan_replace"
     assert "no skirt" in styles.GUIDES["wan_replace"] and "waltz" in styles.GUIDES["wan_replace"]
-    for target in ("character", "wan_ingredients", "ltx_t2v", "ltx_i2v", "ltx_ingredients", "wan_replace"):
+    for target in ("character", "wan_ingredients", "ltx_t2v", "ltx_i2v", "ltx_ingredients", "wan_replace",
+                   "video_place", "video_object"):
         assert styles.GUIDES[target] and styles.example(target) and styles.FAMILY[target]
 
 
@@ -279,7 +282,103 @@ def test_ideogram():
         '"text": "14-16 באוגוסט", "desc": "Small text centered near the bottom edge."}, {"type": "obj", "bbox": '
         '[300, 300, 700, 700], "desc": "A golden trumpet in the center."}]}}', "ideogram", aspect="2:3"))
     title, date, trumpet = (e["bbox"] for e in poster["compositional_deconstruction"]["elements"])
-    assert title == [150, 250, 300, 750] and date == [750, 250, 850, 750] and trumpet == [300, 300, 700, 700]
+    # the date is "Small text": its 10%-tall box shrinks to a small line (_text_box), still centered at the bottom;
+    # the trumpet, touching the title, moves 15 down to leave a gap (_clear_of_text)
+    assert title == [150, 250, 300, 750] and date == [783, 250, 817, 750] and trumpet == [315, 300, 715, 700]
+    # the lighthouse edit of 2026-12-11 at strength 0.1: no person in the user's words, yet "the woman from image 1"
+    snow = json.loads(styles.tidy(
+        '{"instruction_caption":{"high_level_instruction":"Change the rain in image 1 to snow","content_change_'
+        'instructions":[{"type":"background_variation","desc":"Change the rain in image 1 to falling snow."}],'
+        '"content_that_stay_the_same":[{"type":"character_reference:character_same","desc":"The woman from image 1: '
+        'her face, hair, pose and place in the frame."},{"type":"background_reference","desc":"The cliff of image 1."}],'
+        '"style_change_instructions":[],"style_that_stay_the_same":[]}}', "ideogram_edit",
+        source="Make it snow instead of rain. Keep everything else the same."))["instruction_caption"]
+    assert [e["type"] for e in snow["content_that_stay_the_same"]] == ["background_reference", "layout_reference"]
+    # a person the user did name stays
+    coat = json.loads(styles.tidy(
+        '{"instruction_caption":{"high_level_instruction":"The old man from image 1 in a red raincoat",'
+        '"content_change_instructions":[{"type":"object_reference:object_modify","desc":"Change the raincoat of the '
+        'old man in image 1 to red."}],"content_that_stay_the_same":[{"type":"character_reference:character_same",'
+        '"desc":"The old man from image 1."}]}}', "ideogram_edit", source="תצבע את המעיל של הזקן באדום"))
+    assert coat["instruction_caption"]["content_that_stay_the_same"] == [
+        {"type": "character_reference:character_same", "desc": "The old man from image 1."}]
+    # the film poster of 2026-12-11 (16:9): "a big title at the top" came 5% tall and 10% wide, "a small line at the
+    # bottom" a narrow strip in the left corner
+    film = {"high_level_description": "A film poster", "compositional_deconstruction": {"background": "sea", "elements": [
+        {"type": "obj", "bbox": [100, 100, 400, 400], "desc": "A tall lighthouse."},
+        {"type": "text", "bbox": [50, 50, 100, 150], "text": "THE LAST KEEPER",
+         "desc": "A big, elegant serif title positioned at the top of the poster."},
+        {"type": "text", "bbox": [800, 50, 900, 100], "text": "IN CINEMAS THIS WINTER",
+         "desc": "A small line of text positioned at the bottom of the poster."},
+        {"type": "text", "bbox": [100, 700, 160, 950], "text": "12.24", "desc": "Small date in the bottom right corner."}]}}
+    for aspect in ("16:9", "21:9", "1:1", "2:3"):
+        lighthouse, title, line, date = json.loads(styles.tidy(json.dumps(film), "ideogram", aspect=aspect))[
+            "compositional_deconstruction"]["elements"]
+        ratio = styles._ratio(aspect)
+        # the lighthouse stands tall below the title, on the left where the writer put it
+        y1, x1, y2, x2 = lighthouse["bbox"]
+        assert y1 >= title["bbox"][2] and x2 <= 500, aspect
+        assert (x2 - x1) / ((y2 - y1) * ratio) < 0.5, aspect  # narrower than half its height, in pixels
+        held = lambda e: (e["bbox"][3] - e["bbox"][1]) >= 0.8 * len(e["text"]) * styles.GLYPH * (
+            e["bbox"][2] - e["bbox"][0]) * ratio  # wide enough for its letters
+        assert all(held(e) for e in (title, line, date)), aspect
+        assert title["bbox"][2] <= 260 and abs(title["bbox"][1] + title["bbox"][3] - 1000) <= 2, aspect  # top, centered
+        assert line["bbox"][0] >= 780 and line["bbox"][2] - line["bbox"][0] < title["bbox"][2] - title["bbox"][0]
+        assert date["bbox"][0] >= 780 and date["bbox"][3] >= 900, aspect  # moved down, kept on the right
+    # a thing goes to the side its desc names, its size kept; "in his right hand" is not a place
+    things = json.loads(styles.tidy(json.dumps({"high_level_description": "A banner", "compositional_deconstruction": {
+        "background": "a table", "elements": [
+            {"type": "obj", "bbox": [650, 250, 950, 750], "desc": "A cup of coffee on the right side of the table."},
+            {"type": "obj", "bbox": [200, 300, 900, 600], "desc": "An old man holding a lantern in his right hand."},
+            {"type": "obj", "bbox": [100, 100, 300, 300], "desc": "A small seagull in the bottom right corner."}]}}),
+        "ideogram", aspect="21:9"))["compositional_deconstruction"]["elements"]
+    # (the cup's box fits "right side" better with its axes swapped, so _oriented already turned it)
+    cup, man, gull = (e["bbox"] for e in things)
+    assert cup == [250, 650, 750, 950] and gull == [760, 760, 960, 960]
+    assert man[1] + man[3] == 900 and man[2] == 900  # made a standing person's shape, but not moved right
+    # the keeper stood on the bottom line of the film poster: he moves up off it; a picture behind a title stays
+    keeper, line, sky, title = json.loads(styles.tidy(json.dumps({"high_level_description": "A poster",
+        "compositional_deconstruction": {"background": "sea", "elements": [
+            {"type": "obj", "bbox": [700, 500, 900, 600], "desc": "A small figure of an old keeper."},
+            {"type": "text", "bbox": [875, 308, 925, 692], "text": "IN CINEMAS THIS WINTER", "desc": "A small line at the bottom."},
+            {"type": "obj", "bbox": [50, 100, 450, 900], "desc": "A wide stormy sky."},
+            {"type": "text", "bbox": [100, 100, 250, 900], "text": "THE LAST KEEPER", "desc": "A big title at the top."}]}}),
+        "ideogram", aspect="16:9"))["compositional_deconstruction"]["elements"]
+    y1, x1, y2, x2 = keeper["bbox"]
+    assert y2 <= line["bbox"][0] and (x2 - x1) / ((y2 - y1) * styles._ratio("16:9")) < 0.5  # off the line, standing
+    assert sky["bbox"] == [50, 100, 450, 900]
+    # things in their own shape and size on a wide picture (2026-12-11): the writer's boxes are square in its numbers
+    def pixels(box, aspect):
+        y1, x1, y2, x2 = box
+        return (x2 - x1) / ((y2 - y1) * styles._ratio(aspect)), (x2 - x1) * (y2 - y1) / 1e6
+    scene = {"high_level_description": "A rainy street at night with a woman and a red car", "compositional_deconstruction": {
+        "background": "a street", "elements": [
+            {"type": "obj", "bbox": [300, 400, 700, 600], "desc": "A woman standing under an umbrella, in a long coat."},
+            {"type": "obj", "bbox": [500, 50, 900, 250], "desc": "A red vintage car parked by the curb."},
+            {"type": "obj", "bbox": [100, 700, 300, 900], "desc": "A huge full moon over the roofs."},
+            {"type": "obj", "bbox": [200, 50, 800, 550], "desc": "A distant bird flying."},
+            {"type": "obj", "bbox": [100, 100, 300, 900], "desc": "A wide band of storm clouds."},
+            {"type": "obj", "bbox": [600, 600, 700, 700], "desc": "A man sitting on a bench, reading."}]}}
+    woman, car, moon, bird, clouds, sitting = (e["bbox"] for e in json.loads(styles.tidy(json.dumps(scene), "ideogram",
+                                               aspect="16:9"))["compositional_deconstruction"]["elements"])
+    assert 0.3 < pixels(woman, "16:9")[0] < 0.5 and abs(woman[2] - 700) <= 10  # tall, her feet where they were
+    assert pixels(woman, "16:9")[1] >= 0.099  # the main subject: at least a tenth of the picture
+    assert 1.8 < pixels(car, "16:9")[0] < 2.6  # long and low
+    assert pixels(moon, "16:9")[1] >= 0.149 and 0.8 < pixels(moon, "16:9")[0] < 1.25  # "huge": 15%, round
+    assert pixels(bird, "16:9")[1] <= 0.026  # "distant": small
+    assert clouds == [100, 100, 300, 900]  # a thing without a known shape keeps the writer's box
+    assert 0.6 < pixels(sitting, "16:9")[0] < 0.95  # sitting: wider than standing
+    # a box already in the thing's shape is left alone, and the first word of the desc names the thing
+    assert json.loads(styles.tidy(json.dumps({"high_level_description": "A cup", "compositional_deconstruction": {
+        "background": "a table", "elements": [{"type": "obj", "bbox": [350, 350, 650, 700],
+                                               "desc": "A cup of coffee on a wooden table."}]}}), "ideogram",
+        aspect="1:1"))["compositional_deconstruction"]["elements"][0]["bbox"] == [350, 350, 650, 700]
+    assert styles._shape_of("A small figure of an old lighthouse keeper")[1] == "figure"
+    assert styles._shape_of("A cup of coffee on a wooden table")[1] == "cup"
+    assert styles._shape_of("A manhole cover")[0] is None
+    tall_title = (lambda b: b[2] - b[0])(json.loads(styles.tidy(json.dumps(film), "ideogram", aspect="16:9"))[
+        "compositional_deconstruction"]["elements"][1]["bbox"])
+    assert 120 <= tall_title <= 200  # 12-20% of a wide picture's height
     for broken, target in (('{"style_description": {}}', "ideogram"), ('{"instruction_caption": {}}', "ideogram_edit")):
         try:
             styles.tidy(broken, target)

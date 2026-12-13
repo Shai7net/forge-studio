@@ -323,6 +323,9 @@ def generate(job, emit):
     if job.get("mode") == "replace":
         from .animate import generate_replace
         return generate_replace(job, emit)
+    if job.get("mode") == "prepare":
+        from .animate import prepare_edit
+        return prepare_edit(job, emit)
     if job.get("mode") == "compose":
         from .animate import compose
         return compose(job, emit)
@@ -520,7 +523,7 @@ def generate(job, emit):
 
 
 def finish(job, frames, device, report):
-    """Optional FILM in-between frames (doubles the frame rate) and Real-ESRGAN enlargement, in that order."""
+    """Optional FILM in-between frames (doubles the frame rate) and enlargement, in that order."""
     from . import post
     if job.get("interpolate") and job.get("film_model") and os.path.isfile(job["film_model"]):
         report("interpolate", 0.0)
@@ -528,7 +531,7 @@ def finish(job, frames, device, report):
         job["fps"] = int(job.get("fps", 16)) * 2
         free_memory()
     up = job.get("upscale") or {}
-    if up.get("model") and os.path.isfile(up["model"]) and float(up.get("scale", 1)) > 1:
+    if post.can_enlarge(up.get("model")) and float(up.get("scale", 1)) > 1:
         report("upscale", 0.0)
         frames = post.enlarge(frames, up["model"], float(up["scale"]), device, lambda p: report("upscale", p))
         free_memory()
@@ -543,6 +546,19 @@ def ffmpeg_exe():
         return "ffmpeg"
 
 
+def mux_sound(video, source, start, seconds, target):
+    """The driving video's own sound under the new picture (nothing is done when it has none)."""
+    cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-i", video]
+    if start:
+        cmd += ["-ss", f"{float(start):.3f}"]
+    cmd += ["-i", source, "-map", "0:v:0", "-map", "1:a:0?", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k"]
+    if seconds:
+        cmd += ["-t", f"{float(seconds):.3f}"]
+    cmd += ["-movflags", "+faststart", target]
+    r = subprocess.run(cmd, capture_output=True)
+    return r.returncode == 0 and os.path.isfile(target)
+
+
 def write_outputs(job, frames, report):
     out_dir = job["output_dir"]
     base = job.get("basename") or time.strftime("%Y%m%d-%H%M%S")
@@ -553,7 +569,7 @@ def write_outputs(job, frames, report):
                                 "model_label", "start_image", "end_image", "init_video", "denoise_start_step", "loras", "references",
                                 "driving_video", "character_image", "person", "start", "seconds", "parts") if k in job}
     cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps),
-           "-i", "-", "-c:v", "libx264", "-preset", "slow", "-crf", "15", "-pix_fmt", "yuv420p",
+           "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "15", "-pix_fmt", "yuv420p",
            "-movflags", "+faststart", "-metadata", "comment=" + json.dumps(meta, ensure_ascii=False), path]
     report("writing", 0.5)
     # a few frames at a time: a long joined video is gigabytes, and tobytes() would copy all of it at once

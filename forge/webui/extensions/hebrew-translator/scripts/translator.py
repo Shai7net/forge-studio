@@ -36,11 +36,25 @@ from prompt_writer import llama as pllama, memory as pmem, model as pmodel, styl
 
 MEMORY = pmem.Memory(os.path.join(EXT_DIR, "data", "learned.json"))
 
-_server, _gguf = pllama.find_server(), pllama.find_model(paths.models_path)
-GEMMA = pllama.LlamaWriter(_server, _gguf, os.path.join(EXT_DIR, "data", "llama-server.log")) if _server and _gguf else None
-_qwen_files = pmodel.find_files(paths.models_path)
-QWEN = pmodel.Writer(*_qwen_files) if _qwen_files else None
-ENGINES = {"Gemma 4 E4B (llama.cpp)": GEMMA, "Qwen3-VL-4B (FLUX 3's text encoder)": QWEN}
+GEMMA = QWEN = None
+ENGINES = {}
+
+
+def look_for_engines():
+    """The writers whose files are here; asked again while one is missing, because ⬇ Models can bring it any time."""
+    global GEMMA, QWEN
+    if GEMMA is None:
+        server, gguf = pllama.find_server(), pllama.find_model(paths.models_path)
+        if server and gguf:
+            GEMMA = pllama.LlamaWriter(server, gguf, os.path.join(EXT_DIR, "data", "llama-server.log"))
+    if QWEN is None:
+        files = pmodel.find_files(paths.models_path)
+        if files:
+            QWEN = pmodel.Writer(*files)
+    ENGINES.update({"Gemma 4 E4B (llama.cpp)": GEMMA, "Qwen3-VL-4B (FLUX 3's text encoder)": QWEN})
+
+
+look_for_engines()
 
 _local = threading.local()  # .writer is set in the thread that writes, so the queue hook leaves its server alone
 
@@ -54,6 +68,8 @@ class Busy(Exception):
 
 
 def engine_name():
+    if GEMMA is None or QWEN is None:
+        look_for_engines()
     wanted = shared.opts.data.get("prompt_writer_engine", "")
     if ENGINES.get(wanted) is not None:
         return wanted

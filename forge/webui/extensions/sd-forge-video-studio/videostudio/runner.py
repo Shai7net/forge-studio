@@ -89,6 +89,56 @@ def free_forge_memory():
         pass
 
 
+ROOM = 36      # GB a video engine needs: MiniMax-H3 took 26 for 5 s of video and 29 for 10 s, and Windows wants a spare
+
+
+def memory_left():
+    """Gigabytes programs can still be given. On Windows that is what it will still promise (RAM and page file), which
+    runs out before the RAM does: a card's driver and page-locked weights are promised in full."""
+    import psutil
+    free = psutil.virtual_memory().available
+    if os.name == "nt":
+        import ctypes
+        from ctypes import c_ulong, c_ulonglong
+
+        class Status(ctypes.Structure):
+            _fields_ = [("length", c_ulong), ("load", c_ulong)] + [(n, c_ulonglong) for n in (
+                "total", "free", "promised", "promise_free", "space", "space_free", "more")]
+
+        status = Status(length=ctypes.sizeof(Status))
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            free = min(free, status.promise_free) if status.promise_free else free
+    return free / 2 ** 30
+
+
+def make_room(needed=ROOM):
+    """Lets go of the FLUX 3 checkpoint Forge holds in RAM (10 GB, page-locked) when the video engine would not fit
+    beside it: a 10-second video then ran with 0.2 GB left, slower, and other programs could not start (2026-12-12).
+    The next picture loads it again, in about 20 s. True when it was let go."""
+    glue = sys.modules.get("flux3.glue")
+    if glue is None or getattr(glue, "ENGINE", None) is None or memory_left() >= needed:
+        return False
+
+    def let_go():
+        from modules import sd_models
+        if isinstance(sd_models.model_data.sd_model, glue.Flux3SdModel):
+            sd_models.model_data.sd_model = None
+            sd_models.model_data.loaded_sd_models = []
+        glue._free_engine()
+
+    try:
+        try:
+            from modules_forge import main_thread
+            main_thread.run_and_wait_result(let_go)    # freed from another thread, the memory stays with the process
+        except ImportError:
+            let_go()
+    except Exception as e:
+        print(f"[Video Studio] FLUX 3 stays in memory: {type(e).__name__}: {e}")
+        return False
+    print(f"[Video Studio] FLUX 3 left the memory to make room for the video engine: {memory_left():.0f} GB free")
+    return True
+
+
 class Job:
     """One worker process. Its output is read by a thread of its own, not by the page: a page that reloads,
     closes or is throttled in the background (a hidden tab dropped its connection mid-render, 2026-10-24) used to

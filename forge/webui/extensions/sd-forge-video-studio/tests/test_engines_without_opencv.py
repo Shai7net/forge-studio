@@ -23,7 +23,7 @@ for name in {modules}:
 
 class WithoutOpenCV(unittest.TestCase):
     def test_finish_and_the_engines_load(self):
-        code = CODE.format(root=ROOT, modules=['h3_pipeline', 'ltx_pipeline'])
+        code = CODE.format(root=ROOT, modules=['h3_pipeline', 'h3_lora', 'ltx_pipeline'])
         result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr[-1500:])
 

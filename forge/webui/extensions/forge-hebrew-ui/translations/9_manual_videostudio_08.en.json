@@ -1,0 +1,252 @@
+[
+ {
+  "i": 0,
+  "en": "Replace video",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 1,
+  "en": "Smooth motion: double the frame rate (FILM)",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 2,
+  "en": "Made with",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 3,
+  "en": "MiniMax-H3: fast, the closest likeness",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 4,
+  "en": "Wan 2.2",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 5,
+  "en": "Quality of the new video",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 6,
+  "en": "480p: sharp",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 7,
+  "en": "350p: quick draft",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 8,
+  "en": "Speed (Turbo Fusion LoRA)",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 9,
+  "en": "4 steps: fast",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 10,
+  "en": "8 steps: finer detail",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 11,
+  "en": "MiniMax-H3 files: all here.",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 12,
+  "en": "Download the missing files",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 13,
+  "en": "Replace or add an object",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 14,
+  "en": "The people",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 15,
+  "en": "The filmed people, in the new place's light",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 16,
+  "en": "The filmed people, exactly as filmed",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 17,
+  "en": "Drawn again with the place (faces may change)",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 18,
+  "en": "Paint over the object, or over the place for a new one",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 19,
+  "en": "What to do",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 20,
+  "en": "Replace it with something else",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 21,
+  "en": "Add something new there",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 22,
+  "en": "Remove it",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 23,
+  "en": "Take",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 24,
+  "en": "Only what I painted",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 25,
+  "en": "Show what is found",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 26,
+  "en": "Found under the paint (numbered: choose one in Take)",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 27,
+  "en": "Length to change (seconds)",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 28,
+  "en": "A picture of the new object (optional)",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 29,
+  "en": "What is painted over now (optional, helps)",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 30,
+  "en": "Enlarge the video",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 31,
+  "en": "MiniMax-H3 with the Turbo Fusion LoRA draws the change in 4 steps. Wan 2.2 (Animate for a character, keyframes and finishing for a place) is slower.",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 32,
+  "en": "The LoRA makes 4 steps enough. 8 steps draw finer detail and take about one and a half times as long.",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 33,
+  "en": "How long a part of the video is changed, from the start time (up to 30 s). Per 5 seconds at 480p: 5-7 minutes with MiniMax-H3, 10-15 minutes with Wan 2.2.",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 34,
+  "en": "Filmed people keep their own faces and clothes. In the new place's light: their brightness and colour follow the place. Drawn again: the model redraws them too, and a face may change.",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 35,
+  "en": "Replace: something else comes in its place. Add: a new thing at the painted place, which moves with what is under it. Remove: what is behind it is drawn instead.",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 36,
+  "en": "What the paint stands for. Automatic: the whole thing under it (one stroke over a coat takes the coat). Show what is found lists the possibilities, numbered.",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 37,
+  "en": "The thing as it is now, in a few English words: the model then knows what to change.",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 38,
+  "en": "the woman's brown coat",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 39,
+  "en": "Optional: how the new character looks, in English, e.g. 'a beagle detective in a long brown coat, a checked hat, a blue tie and brown shoes'",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 40,
+  "en": "Describe the new place, in English, e.g. 'a sunny tropical beach, white sand on the ground, turquoise sea and palm trees behind, bright blue sky'",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 41,
+  "en": "Describe the new object, in English, e.g. 'a bright red raincoat with a glossy surface' (to remove something, leave it empty)",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 42,
+  "en": "MiniMax-H3 Turbo Fusion · 8 steps · 8 GB",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 43,
+  "en": "MiniMax-H3 Turbo · 4 steps · 8 GB (fastest)",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 44,
+  "en": "MiniMax-H3 FL2V · W4A8 · 8 GB",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 45,
+  "en": "Fusion · 8 steps",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 46,
+  "en": "Turbo · 4 steps",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 47,
+  "en": "20 steps",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 48,
+  "en": "Also swap in the face of the picture (FaceFusion, several minutes)",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 49,
+  "en": "Only for photographs whose face did not come out close enough. Leave off for drawn or 3D characters.",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ }
+]

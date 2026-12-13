@@ -223,6 +223,64 @@ def ideogram_instruction(character, pictures=0):
         "style_that_stay_the_same": []}}
 
 
+# ---------------------------------------------------------------------- drawn views (one pose, full size)
+
+def view_prompt(character, view, face=False, photos=0, figure=None):
+    """FLUX 3 Klein's prompt for one view of the character drawn on its own (parts.draw_views): the first reference
+    picture is the sheet's own figure for this view (`figure`: "front", "side" or "back"; None: the whole sheet), a
+    close-up of its face the second when there is one (`face`), `photos` photographs of the person next, and the
+    view's skeleton last."""
+    style = (character.get("style") or DEFAULT_STYLE).strip().rstrip(".")
+    look = _look(character, photos).rstrip(".")
+    n = 1 + int(bool(face)) + int(photos)
+    refs = (f"the first reference picture (its {figure} view)" if figure else
+            "the first reference picture, a character reference sheet")
+    if face:
+        refs += ", and of the second, a close-up of the same face"
+    if photos:
+        first = 2 + int(bool(face))
+        refs += (f"; reference picture {first} is a photograph of this person" if photos == 1 else
+                 f"; reference pictures {first} to {n} are photographs of this person") + ": keep exactly that face"
+    whole = ("a detailed head-and-shoulders portrait" if view.get("framing") == "head" else
+             "the whole figure from the top of the head to the feet, nothing cut off")
+    text = {
+        "prompt": f"{view['pose']}: {look}. {style}. This is exactly the character of {refs}: the same face, hair, "
+                  "skin tone, build, outfit, colors and accessories. The pose, the camera angle and the framing come "
+                  f"only from the OpenPose skeleton in the last reference picture (picture {n + 1}), at the size it "
+                  f"has there. Exactly one person in the whole picture, {whole}, on a clean light gray studio "
+                  "background, soft professional lighting, sharp focus, fine detail in the face, the hair and the "
+                  "fabric.",
+        "style": style,
+        "negative_prompt": f"{character.get('avoid') or DEFAULT_AVOID}, several figures, a character sheet, a "
+                           "skeleton, colored lines, text, labels"}
+    return json.dumps(text, ensure_ascii=False, indent=1)
+
+
+def view_caption(character, view, face=False, photos=0):
+    """Ideogram's caption for one view drawn on its own: the sheet is image 1, a close-up of its face image 2 when
+    there is one, photographs of the person next. Ideogram turns a figure by the words (no skeleton picture)."""
+    look = _look(character, photos)
+    who = "the character from image 1, a character reference sheet" + (
+        " (image 2 is a close-up of the same face)" if face else "")
+    if photos:
+        first = 2 + int(bool(face))
+        who += f"; images {first} and after are photographs of this person: exactly that face"
+    framing = view.get("framing")
+    box = ([40, 120, 1000, 880] if framing == "head" else
+           [40, 250, 960, 750] if view.get("width") == view.get("height") else [25, 220, 975, 780])
+    style = _style(character)
+    style["aesthetics"] = "clean, professional character turnaround view, sharp and detailed"
+    return {
+        "high_level_description": f"{view['pose']}: a single view of {look}, on a clean light gray studio "
+                                  "background.",
+        "style_description": style,
+        "compositional_deconstruction": {
+            "background": "A clean, plain light gray studio background with soft, even lighting, no text, no labels.",
+            "elements": [{"type": "obj", "bbox": box,
+                          "desc": f"{view['pose']}: {who}, {look}. Exactly the same face, hair, outfit, proportions "
+                                  "and colors as in image 1."}]}}
+
+
 def draw(prompt, template, reference, seed, steps=16):
     """One sheet (a PIL picture) by FLUX 3 Klein: the template, and the picture(s) of the character when there are
     any (a path, or a list of paths), are its references; the size follows the template's shape."""

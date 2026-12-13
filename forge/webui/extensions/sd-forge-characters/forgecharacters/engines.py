@@ -1,7 +1,7 @@
 """Who draws the sheets: FLUX 3 Klein or Ideogram 4.6, chosen in the tab, whatever checkpoint is selected at the top
 of the page (as Video Studio draws its first frames). Klein runs on its own engine, or on the loaded one when FLUX 3
 is the checkpoint; Ideogram in its own worker process. Also the job the tab shows while it works (the frog's share
-done, the stage and the time left) and the R-ESRGAN upscaler of the HD views."""
+done, the stage and the time left) and the upscaler of the HD views (RTX Video Super Resolution, else R-ESRGAN)."""
 
 import contextlib
 import json
@@ -192,17 +192,21 @@ def klein_draw(glue, engine, prompt, refs, width, height, seed, job, steps=KLEIN
 
 # ---------------------------------------------------------------------- Ideogram 4.6
 
-def ideogram_draw(caption, refs, width, height, seed, count, job, edit=False):
+def ideogram_draw(caption, refs, width, height, seed, count, job, edit=False, items=None, what="sheet"):
     """`count` sheets in one worker job (the model is loaded once): a list of PIL pictures. `caption`: Ideogram's
-    JSON caption (a dict); `refs`: up to five reference pictures (image 1 ...)."""
+    JSON caption (a dict); `refs`: up to five reference pictures (image 1 ...). `items` [(caption, width, height)]:
+    pictures with captions and sizes of their own instead (the drawn views), still in one job."""
     from PIL import Image
     from forge_ideogram46 import service
     from forge_ideogram46.contracts import Generation
     from forge_ideogram46.runner import runner
     from modules import shared
+    if items:
+        caption, width, height = items[0]
+        count = len(items)
     request = Generation(
         mode="edit" if edit else "generate", prompt=json.dumps(caption, ensure_ascii=False, separators=(",", ":")),
-        source_prompt="Characters: a character sheet", width=int(width) // 16 * 16, height=int(height) // 16 * 16,
+        source_prompt=f"Characters: a character {what}", width=int(width) // 16 * 16, height=int(height) // 16 * 16,
         seed=int(seed), count=int(count),
         # never put the pose sheet's black back where Ideogram "kept" it
         snapback=False)
@@ -214,7 +218,7 @@ def ideogram_draw(caption, refs, width, height, seed, count, job, edit=False):
         steps = max(1, int(shared.state.sampling_steps or 12))
         if stage.startswith("sampling") or shared.state.sampling_step:
             done = (int(shared.state.job_no or 0) + int(shared.state.sampling_step or 0) / steps) / max(1, count)
-            job.part(0.25 + 0.75 * done, f"Ideogram 4.6 draws sheet {min(count, int(shared.state.job_no or 0) + 1)} "
+            job.part(0.25 + 0.75 * done, f"Ideogram 4.6 draws {what} {min(count, int(shared.state.job_no or 0) + 1)} "
                                          f"of {count}")
         else:
             # loading the model (about 45 s here): the share grows with the time
@@ -226,7 +230,10 @@ def ideogram_draw(caption, refs, width, height, seed, count, job, edit=False):
     job.watch = watch
     try:
         response = service.generate(request, list(refs)[:5], None, [], manage_forge_job=False,
-                                    p=types.SimpleNamespace(do_not_save_samples=True))
+                                    p=types.SimpleNamespace(do_not_save_samples=True),
+                                    **({"items": [{"prompt": json.dumps(c, ensure_ascii=False, separators=(",", ":")),
+                                                   "width": int(w) // 16 * 16, "height": int(h) // 16 * 16}
+                                                  for c, w, h in items]} if items else {}))
     except Exception:
         job.check()
         raise
@@ -242,18 +249,34 @@ def ideogram_draw(caption, refs, width, height, seed, count, job, edit=False):
 
 # ---------------------------------------------------------------------- upscaling
 
-UPSCALERS = ("R-ESRGAN 4x+", "R-ESRGAN 4x+ Anime6B", "ESRGAN_4x", "R-ESRGAN General 4xV3")
+# The HD views' upscaler, the first one there is. Compared on a FLUX 3 Klein sheet (2026-12-11), heads of about 170
+# pixels enlarged to 1536: NVIDIA's RTX Video Super Resolution kept the face as drawn (the result shrunk back matched
+# the view at 41-43 dB) in about 3 s a view; DAT x2 was as faithful but took 46 s; R-ESRGAN 4x+ painted faces in wax
+# with ringed eyes (32-39 dB), worst when Forge ran it twice to pass 4x. Without an RTX card (no nvidia-vfx) Forge
+# does not list RTX VSR, and R-ESRGAN 4x+ follows.
+UPSCALERS = ("RTX Video Super Resolution", "R-ESRGAN 4x+", "R-ESRGAN 4x+ Anime6B", "ESRGAN_4x", "R-ESRGAN General 4xV3")
+ONE_PASS = 4  # the most one pass of a model enlarges; Lanczos does the rest
 
 
 def upscale(image, scale):
-    """`image` `scale` times larger by Forge's R-ESRGAN 4x+ (Lanczos when no upscaler model is there)."""
+    """`image` `scale` times larger by the first upscaler of UPSCALERS that Forge has and that works, in one pass of
+    its model (a second pass of a GAN model paints wax), Lanczos for the rest and when none works."""
     from PIL import Image
+    image = image.convert("RGB")
+    size = (round(image.width * scale), round(image.height * scale))
     try:
         from modules import shared
-        for name in UPSCALERS:
-            u = next((u for u in shared.sd_upscalers if u.name == name), None)
-            if u is not None:
-                return u.scaler.upscale(image.convert("RGB"), scale, u.data_path)
+        upscalers = {u.name: u for u in shared.sd_upscalers}
     except Exception:
-        pass
-    return image.resize((round(image.width * scale), round(image.height * scale)), Image.LANCZOS)
+        upscalers = {}
+    for name in UPSCALERS:
+        u = upscalers.get(name)
+        if u is None:
+            continue
+        try:
+            out = u.scaler.upscale(image, min(scale, ONE_PASS), u.data_path)
+        except Exception as error:
+            print(f"[Characters] {name} could not enlarge a view ({error}); trying the next upscaler")
+            continue
+        return out if out.size == size else out.resize(size, Image.LANCZOS)
+    return image.resize(size, Image.LANCZOS)

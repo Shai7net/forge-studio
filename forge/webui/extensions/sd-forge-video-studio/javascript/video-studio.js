@@ -1,15 +1,35 @@
 // Video Studio: Generate reads the open sub-tab here, at the moment of the click. A queued `.select` event can be
 // dropped on a heavy page and leave the wrong mode behind (it happened to Extras, 2026-10-07).
-function videoStudioOpenTab() {
-    const tabs = gradioApp().querySelector("#vs_mode_tabs");
+function videoStudioOpenTab(tabsId) {
+    const tabs = gradioApp().querySelector("#" + (tabsId || "vs_mode_tabs"));
     if (!tabs) return null;
     const open = Array.from(tabs.querySelectorAll(":scope > .tabitem")).find((item) => item.style.display !== "none");
     return open ? open.id : null;
 }
 
 function videoStudioMode() {
-    return {vs_tab_t2v: "t2v", vs_tab_i2v: "i2v", vs_tab_ingredients: "ingredients",
-            vs_tab_replace: "replace", vs_tab_environment: "environment", vs_tab_ltx_audio: "ltx_audio"}[videoStudioOpenTab()] || "t2v";
+    let tab = videoStudioOpenTab();
+    if (tab === "vs_tab_replace_video") tab = videoStudioOpenTab("vs_replace_tabs") || "vs_tab_replace";
+    return {vs_tab_t2v: "t2v", vs_tab_i2v: "i2v", vs_tab_ingredients: "ingredients", vs_tab_replace: "replace",
+            vs_tab_environment: "environment", vs_tab_object: "object", vs_tab_ltx_audio: "ltx_audio"}[tab] || "t2v";
+}
+
+// Opens the sub-tab of a mode, both levels of it: a character, the environment and an object are inside Replace video.
+function videoStudioOpenMode(mode) {
+    const inside = ["replace", "environment", "object"].includes(mode);
+    const opened = videoStudioOpen("vs_mode_tabs", inside ? "replace_video" : mode);
+    if (inside) videoStudioOpen("vs_replace_tabs", mode);
+    for (const ms of [50, 300, 1000]) setTimeout(videoStudioSyncControls, ms);
+    return opened;
+}
+
+// What Replace video is made with: "h3" (MiniMax-H3) or "wan". An object is always MiniMax-H3.
+function videoStudioEngine() {
+    const on = gradioApp().querySelector("#vs_rv_engine input:checked");
+    const engine = on && /^Wan/.test(on.value) && videoStudioMode() !== "object" ? "wan" : "h3";
+    const main = gradioApp().getElementById("vs_main");
+    if (main && main.dataset.vsEngine !== engine) main.dataset.vsEngine = engine;
+    return [];
 }
 
 function videoStudioSubmit(...args) {
@@ -113,17 +133,24 @@ function videoStudioTranslate() {
     return [];
 }
 
-// Replace a character has its own length and quality: the shared ones are hidden while it is open.
-// Replace the environment: the prompt describes the new place, not a motion.
-const VS_ENV_PLACEHOLDER = "Describe the new place, in English, e.g. 'a volcano landscape at dusk, the stream is a " +
-    "river of glowing lava, black volcanic rock, smoke and embers in the air'";
+// Replace video has its own length, quality and engine: the shared ones are hidden while it is open, and the prompt
+// describes what comes in, not a motion.
+const VS_PLACEHOLDERS = {
+    replace: "Optional: how the new character looks, in English, e.g. 'a beagle detective in a long brown coat, a " +
+        "checked hat, a blue tie and brown shoes'",
+    environment: "Describe the new place, in English, e.g. 'a sunny tropical beach, white sand on the ground, turquoise " +
+        "sea and palm trees behind, bright blue sky'",
+    object: "Describe the new object, in English, e.g. 'a bright red raincoat with a glossy surface' (to remove " +
+        "something, leave it empty)",
+};
 function videoStudioSyncControls() {
     const main = gradioApp().getElementById('vs_main'), mode = videoStudioMode();
     if (main && main.dataset.vsMode !== mode) main.dataset.vsMode = mode;
+    videoStudioEngine();
     const prompt = gradioApp().querySelector('#vs_prompt textarea');
     if (!prompt) return;
     if (prompt.dataset.vsPlaceholder === undefined) prompt.dataset.vsPlaceholder = prompt.placeholder;
-    const want = mode === "environment" ? VS_ENV_PLACEHOLDER : prompt.dataset.vsPlaceholder;
+    const want = VS_PLACEHOLDERS[mode] || prompt.dataset.vsPlaceholder;
     if (prompt.dataset.vsPlaceholderEn !== want) {
         prompt.dataset.vsPlaceholderEn = want;
         prompt.placeholder = want;
@@ -167,7 +194,9 @@ function videoStudioModel() {
 
 // The model buttons: a picture and a short name on each choice, in the order Shai laid them out (2026-11-27).
 const VS_MODEL_LOOK = [
-    [/MiniMax/i, "minimax", "MiniMax-H3", "8 GB"],
+    [/MiniMax.*Fusion/i, "minimax", "MiniMax-H3", "Fusion · 8 steps"],
+    [/MiniMax.*4 steps/i, "minimax", "MiniMax-H3", "Turbo · 4 steps"],
+    [/MiniMax/i, "minimax", "MiniMax-H3", "20 steps"],
     [/LTX.*Q3/i, "ltx_q3", "LTX 2.3", "Q3 · 8 GB"],
     [/LTX.*Q2/i, "ltx_q2", "LTX 2.3", "Q2 · 6 GB"],
     [/LTX.*Q4/i, "ltx_q4", "LTX 2.3", "Q4 · 12 GB+"],
@@ -315,7 +344,14 @@ onUiLoaded(() => {
 (function() {
     const hints = {
         "From (seconds)": "Where in the video the change starts.",
-        "Seconds of the video to change": "How long a part of the video is changed, from the start time (up to 30 s). Longer takes longer: 10-15 minutes per 5 seconds at 480p, about 55 minutes for 22 seconds.",
+        "Seconds of the video to change": "How long a part of the video is changed, from the start time (up to 30 s). Per 5 seconds at 480p: 5-7 minutes with MiniMax-H3, 10-15 minutes with Wan 2.2.",
+        "Made with": "MiniMax-H3 with the Turbo Fusion LoRA draws the change in 4 steps. Wan 2.2 (Animate for a character, keyframes and finishing for a place) is slower.",
+        "Speed (Turbo Fusion LoRA)": "The LoRA makes 4 steps enough. 8 steps draw finer detail and take about one and a half times as long.",
+        "The people": "Filmed people keep their own faces and clothes. In the new place's light: their brightness and colour follow the place. Drawn again: the model redraws them too, and a face may change.",
+        "What to do": "Replace: something else comes in its place. Add: a new thing at the painted place, which moves with what is under it. Remove: what is behind it is drawn instead.",
+        "Paint over the object, or over the place for a new one": "Rough paint is enough for an object: its outline is found and followed. For a new thing, paint the whole area it will cover.",
+        "Take": "What the paint stands for. Automatic: the whole thing under it (one stroke over a coat takes the coat). Show what is found lists the possibilities, numbered.",
+        "What is painted over now (optional, helps)": "The thing as it is now, in a few English words: the model then knows what to change.",
         "Preview a frame": "FLUX 3 Klein draws the new place on the first frame and the filmed people are put on it, in about a minute and a half. Generate keeps this look when nothing above has changed.",
         "A picture of the new place (optional)": "A photo or drawing of the place to turn into. Klein takes its look; the layout of the ground still comes from the video.",
         "How much of the place changes": "Strong: a new place on the same layout of the ground. Gentle: the same place in a new look, keeping more of its shapes.",

@@ -15,7 +15,6 @@ One model is loaded once for all chunks; between chunks the blocks leave the car
 """
 
 import os
-import subprocess
 import time
 
 import numpy as np
@@ -29,7 +28,7 @@ from .animate_model import AnimateWanModel
 from .gguf_load import read_model, strip_prefix
 from .ops import INT8, BlockStreamer
 from .pipeline import (ENCODE_BYTES_PER_PIXEL, DECODE_BYTES_PER_PIXEL, activation_reserve_gb, auto_tile,
-                       encode_prompts, ffmpeg_exe, finish, free_memory, plan_resident, preview_png, sigmas_for,
+                       encode_prompts, finish, free_memory, mux_sound, plan_resident, preview_png, sigmas_for,
                        start, usable_free, write_outputs)
 from .vae import WanVAE
 from .wan import attach_weights, config_from_shapes
@@ -58,6 +57,11 @@ def pad_resize(path, width, height):
 
 def clip_features(path, ref, device):
     """CLIP ViT-H/14 (laion2b; the image tower of Wan's xlm-roberta CLIP) output of the 31st of 32 layers."""
+    return clip_features_many(path, [ref], device)[0]
+
+
+def clip_features_many(path, refs, device):
+    """clip_features() of several pictures, the model loaded once."""
     from safetensors.torch import load_file
     from transformers import CLIPVisionConfig, CLIPVisionModel
     cfg = CLIPVisionConfig(hidden_size=1280, intermediate_size=5120, num_hidden_layers=32, num_attention_heads=16,
@@ -68,15 +72,18 @@ def clip_features(path, ref, device):
     if [m for m in missing if "position_ids" not in m]:
         raise RuntimeError(f"CLIP vision: missing {missing[:3]}")
     model = model.to(device, torch.float16).eval()
-    img = F.interpolate(ref[None].float(), size=(224, 224), mode="bicubic", align_corners=False)
-    img = (img * 0.5 + 0.5)
     mean = torch.tensor(CLIP_MEAN).view(1, 3, 1, 1)
     std = torch.tensor(CLIP_STD).view(1, 3, 1, 1)
-    img = ((img - mean) / std).to(device, torch.float16)
-    out = model(pixel_values=img, output_hidden_states=True).hidden_states[-2]
+    outs = []
+    for ref in refs:
+        img = F.interpolate(ref[None].float(), size=(224, 224), mode="bicubic", align_corners=False)
+        img = (img * 0.5 + 0.5)
+        img = ((img - mean) / std).to(device, torch.float16)
+        with torch.no_grad():
+            outs.append(model(pixel_values=img, output_hidden_states=True).hidden_states[-2].to(torch.bfloat16).cpu())
     del model
     free_memory()
-    return out.to(torch.bfloat16).cpu()
+    return outs
 
 
 def load_animate(path, device, report):
@@ -152,17 +159,88 @@ def i2v_mask(known, lt, lh, lw):
     return m.view(lt, 4, lh, lw).transpose(0, 1).unsqueeze(0)
 
 
-def mux_sound(video, source, start, seconds, target):
-    """The driving video's own sound under the new picture (nothing is done when it has none)."""
-    cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-i", video]
-    if start:
-        cmd += ["-ss", f"{float(start):.3f}"]
-    cmd += ["-i", source, "-map", "0:v:0", "-map", "1:a:0?", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k"]
-    if seconds:
-        cmd += ["-t", f"{float(seconds):.3f}"]
-    cmd += ["-movflags", "+faststart", target]
-    r = subprocess.run(cmd, capture_output=True)
-    return r.returncode == 0 and os.path.isfile(target)
+def prepare_edit(job, emit):
+    """The preparation on its own, for a model that runs in another environment (MiniMax-H3), in `prepared_out`:
+    the video's frames and where the people are. `edit` "swap": the area of everyone who is replaced (`swaps`: [{person,
+    character_image, character_person}]), and each character's picture (one person, cut out) beside it. `edit`
+    "place": everyone and what they carry, as a soft matte, and their faces. `edit` "object": the thing painted over in
+    `marks` (a black and white picture of the first frame), or the painted place for a new one (`action` "add")."""
+    import shutil
+    from . import animate_prep
+    report, device, _ = start(job, emit)
+    target = job["prepared_out"]
+    if job.get("edit") == "place":
+        from .environment import film_people
+        report("prepare", 0.0, note="reading the video")
+        frames = animate_prep.read_frames(job["driving_video"], int(job["width"]), int(job["height"]),
+                                          int(job["fps"]), job.get("start", 0.0), job.get("seconds"))
+        person, cuts = np.zeros(frames.shape[:3], np.uint8), shot_starts(frames)
+        face = person
+        if job.get("keep_people", True):
+            alpha, _, _, kps = film_people(job, frames, cuts, 2, device, report)
+            person = (alpha * 255 + 0.5).astype(np.uint8)
+            face = animate_prep.face_area(kps, frames.shape[:3])
+        np.savez(target, frames=frames, person=person, face=face, cuts=np.array(cuts, int))
+        result = dict(prepared=target, frames=len(frames))
+    elif job.get("edit") == "object":
+        frames = animate_prep.read_frames(job["driving_video"], int(job["width"]), int(job["height"]),
+                                          int(job["fps"]), job.get("start", 0.0), job.get("seconds"))
+        with Image.open(job["marks"]) as im:
+            paint = np.asarray(im.convert("L").resize((int(job["width"]), int(job["height"])), Image.NEAREST)) > 127
+        area = animate_prep.object_area(frames, paint, job.get("action", "replace"), job["sam_model"], device, report,
+                                        str(job.get("take", "auto")))
+        hidden = dict(watch=animate_prep.without(frames, area)) if job.get("action") == "remove" else {}
+        pose = animate_prep.Pose(job["pose_detector"], job["pose_model"], gpu=device.type == "cuda")
+        kps = {}
+        for n in range(0, len(frames), 2):
+            kps[n] = [k for k in pose(frames[n])[1]]
+            report("prepare", 0.85 + 0.15 * n / len(frames), note="finding the faces, which stay as filmed")
+        face = animate_prep.other_faces(animate_prep.face_area(kps, frames.shape[:3]), paint)
+        np.savez(target, frames=frames, person=area, face=face, **hidden)
+        result = dict(prepared=target, frames=len(frames))
+    else:
+        threshold, folder = float(job.get("pose_threshold", 0.4)), os.path.dirname(target)
+        characters = []
+        for i, swap in enumerate(job["swaps"]):
+            picture = animate_prep.character_picture(dict(job, **swap), device, report)
+            # "shown": the job's own copies, character1.png and on, can be in the same folder
+            characters.append(dict(pictures=[os.path.join(folder, f"shown{i + 1}" + os.path.splitext(picture)[1])],
+                                   views=[]))
+            shutil.copyfile(picture, characters[-1]["pictures"][0])
+        frames = animate_prep.read_frames(job["driving_video"], int(job["width"]), int(job["height"]),
+                                          int(job["fps"]), job.get("start", 0.0), job.get("seconds"))
+        pose = animate_prep.Pose(job["pose_detector"], job["pose_model"], gpu=device.type == "cuda")
+        found = animate_prep.detect_all(pose, frames, report)
+        del pose
+        area, lost = np.zeros(frames.shape[:3], np.uint8), 0
+        for i, swap in enumerate(job["swaps"]):
+            first, others = animate_prep.first_choice(found, int(swap["person"]))
+            raw = animate_prep.masks(frames, first, others, job["sam_model"], device, threshold, report)
+            kps, _, gone = animate_prep.follow(found, raw, first, threshold)
+            lost = max(lost, gone)
+            area |= animate_prep.edit_outline(raw, kps, threshold)
+            # the character from the side or the back, only when the person is filmed so, and turned the same way: shown
+            # a side view it did not need, the model turned the character's head to where that picture looks
+            views, cache, half = swap.get("views") or {}, {}, int(job["fps"]) // 2
+            ways = animate_prep.facings(kps, [(a, half) for a in range(0, len(frames), half)], threshold) if views else []
+            for way in sorted(set(ways) - {"front"}, key=ways.index):
+                shown = animate_prep.view_for(way, views, job, device, folder, cache)
+                if ways.count(way) > 1 and shown and shown not in characters[i]["pictures"] and shown != views.get("front"):
+                    kept = os.path.join(folder, f"shown{i + 1}-{way}" + os.path.splitext(shown)[1])
+                    shutil.copyfile(shown, kept)
+                    characters[i]["pictures"].append(kept)
+                    characters[i]["views"].append("back" if way == "back" else "side")
+        np.savez(target, frames=frames, person=area)
+        # how many people the shot starts with: the model is told "the person on the left" out of these
+        result = dict(prepared=target, characters=characters, people=len(found[0][0]), frames=len(frames), lost=lost)
+    report("done", 1.0, **result)
+    return result
+
+
+def shot_starts(frames):
+    """The frames where a new shot of an edited video starts."""
+    from ..camera import find_cuts
+    return [int(c) for c in find_cuts(frames)]
 
 
 def generate_replace(job, emit):
@@ -180,12 +258,26 @@ def generate_replace(job, emit):
     n = len(prep["frames"])
     free_memory()
 
-    # 2. prompt and reference
+    # 2. prompt and reference: one picture, or (the character's views from Characters) the view that matches the
+    # way the person faces in each part of the video
     job = dict(job, prompt=(job.get("prompt") or "").strip() or SAMPLE_PROMPT)
     contexts = encode_prompts(job, device, report)
-    ref = pad_resize(job["character_image"], width, height)
-    report("condition", 0.1, note="reading the character picture (CLIP)")
-    clip_fea = clip_features(job["clip_vision"], ref, device)
+    plan = parts(n, CLIP_LEN, overlap)
+    picks = [job["character_image"]] * len(plan)
+    views = {k: v for k, v in (job.get("character_views") or {}).items() if v and os.path.isfile(v)}
+    if views:
+        ways = animate_prep.facings(prep["kps"], plan, float(job.get("pose_threshold", 0.4)))
+        cache, folder = {}, job.get("work_dir") or job["output_dir"]
+        picks = [animate_prep.view_for(w, views, job, device, folder, cache) for w in ways]
+        names = {views.get("front"): "front", views.get("side"): "side", views.get("back"): "back",
+                 cache.get("side_mirrored"): "side (mirrored)"}
+        report("condition", 0.05, note="the character's view per part: " + ", ".join(
+            f"{i + 1} {w} -> {names.get(p, 'front')}" for i, (w, p) in enumerate(zip(ways, picks))))
+    unique = list(dict.fromkeys(picks))
+    refs = [pad_resize(p, width, height) for p in unique]
+    report("condition", 0.1, note="reading the character picture (CLIP)" if len(unique) == 1 else
+           f"reading the character's {len(unique)} views (CLIP)")
+    clips = clip_features_many(job["clip_vision"], refs, device)
 
     # 3. model, once
     model, mcfg, weights = load_animate(job["model"], device, report)
@@ -199,8 +291,7 @@ def generate_replace(job, emit):
     gen = torch.Generator("cpu").manual_seed(seed)
 
     vae = WanVAE.load(job["vae"], device, dtype)
-    ref_latent = _encode(vae, ref[None, :, None].to(device, dtype), device, report)
-    plan = parts(n, CLIP_LEN, overlap)
+    ref_latents = [_encode(vae, r[None, :, None].to(device, dtype), device, report) for r in refs]
     end = plan[-1][0] + plan[-1][1]
     pose_all, face_all = _pad(prep["pose"], end), _pad(prep["face"], end)
     bg_all, mask_all = _pad(prep["bg"], end), _pad(prep["mask"], end)
@@ -230,6 +321,8 @@ def generate_replace(job, emit):
             known[:overlap] = 1.0
         bg_latent = _encode(vae, bg, device, report)
         del bg
+        which = unique.index(picks[ci])
+        ref_latent, clip_fea = ref_latents[which], clips[which]
         y = torch.cat([
             torch.cat([torch.ones(1, 4, 1, lh, lw, device=device), ref_latent], dim=1),
             torch.cat([i2v_mask(known, lt, lh, lw).to(device), bg_latent], dim=1),

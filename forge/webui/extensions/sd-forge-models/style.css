@@ -1,0 +1,103 @@
+/* ⬇ Models (javascript/forge-models.js). Logical properties throughout: the window turns around in Hebrew and Arabic. */
+.fm-veil { position: fixed; inset: 0; z-index: 10050; display: flex; align-items: center; justify-content: center;
+    padding: 24px; background: rgba(4, 6, 12, .62); backdrop-filter: blur(3px); }
+.fm-window { display: flex; flex-direction: column; width: min(820px, 100%); max-height: min(860px, 100%);
+    color: var(--body-text-color); background: var(--background-fill-primary, #0f1420); border: 1px solid var(--border-color-primary);
+    border-radius: 14px; box-shadow: 0 24px 80px rgba(0, 0, 0, .5); overflow: hidden;
+    font: 14px/1.5 var(--font, system-ui, sans-serif); }
+.fm-window header { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--border-color-primary); }
+.fm-window .fm-title { margin: 0; font-size: 19px; font-weight: 700; color: var(--body-text-color); }
+.fm-free { flex: 1; font-size: 13px; color: var(--body-text-color-subdued); }
+.fm-x { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 15px; cursor: pointer; }
+.fm-x:hover { background: var(--background-fill-secondary); }
+.fm-body { overflow-y: auto; padding: 4px 18px 18px; overscroll-behavior: contain; scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--body-text-color) 35%, transparent) transparent; }
+.fm-window :is(button, input) { font-family: inherit; }
+.fm-window h3 { margin: 18px 0 6px; font-size: 13px; font-weight: 650; color: var(--body-text-color-subdued); }
+
+.fm-group { padding: 12px 14px; margin-bottom: 8px; border: 1px solid var(--border-color-primary); border-radius: 11px;
+    background: var(--background-fill-secondary); transition: border-color .4s, box-shadow .4s; }
+.fm-group.look { border-color: var(--color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 28%, transparent); }
+.fm-head { display: flex; gap: 16px; align-items: center; }
+.fm-what { flex: 1; min-width: 0; }
+.fm-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; font-size: 15px; font-weight: 650; }
+.fm-why { color: var(--body-text-color-subdued); font-size: 13px; }
+.fm-group.have .fm-name { font-weight: 550; }
+.fm-chip { padding: 0 8px; border-radius: 20px; font-size: 12px; font-weight: 600; line-height: 20px; white-space: nowrap;
+    color: var(--body-text-color-subdued); background: color-mix(in srgb, currentColor 13%, transparent); }
+.fm-chip.ok { color: #22a565; }
+.fm-chip.part { color: #c98a12; }
+.fm-chip.work { color: var(--color-accent); }
+.fm-do { flex: none; }
+
+.fm-btn { min-height: 34px; padding: 5px 14px; border: 1px solid var(--border-color-primary); border-radius: 8px; white-space: nowrap;
+    background: var(--button-secondary-background-fill); color: var(--button-secondary-text-color); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.fm-btn:hover:not([disabled]) { filter: brightness(1.12); }
+.fm-btn.main { border-color: transparent; background: var(--button-primary-background-fill); color: var(--button-primary-text-color); }
+.fm-btn.get { border-color: color-mix(in srgb, var(--color-accent) 65%, transparent); background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    color: var(--body-text-color); }
+.fm-btn.get:hover:not([disabled]) { background: color-mix(in srgb, var(--color-accent) 24%, transparent); filter: none; }
+.fm-btn.quiet { min-height: 0; padding: 0 2px; border: 0; background: none; color: inherit; text-decoration: underline; font-size: inherit; font-weight: 500; }
+.fm-btn[disabled] { opacity: .55; cursor: default; }
+.fm-window :is(button, a, input):focus-visible, .fm-open:focus-visible, .fm-card .fm-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+.fm-progress { margin-top: 11px; }
+.fm-bar { height: 8px; overflow: hidden; border-radius: 6px; background: color-mix(in srgb, var(--body-text-color) 14%, transparent); }
+.fm-bar i { display: block; height: 100%; border-radius: 6px; background: var(--color-accent); }
+.fm-bar.open i { width: 30%; animation: fm-slide 1.5s ease-in-out infinite alternate; }
+@keyframes fm-slide { from { margin-inline-start: 0; } to { margin-inline-start: 70%; } }
+@media (prefers-reduced-motion: reduce) { .fm-bar.open i { width: 100%; opacity: .45; animation: none; } }
+.fm-line { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.fm-file { font-size: 12px; color: var(--body-text-color-subdued); overflow-wrap: anywhere; }
+
+.fm-note { margin-top: 10px; padding: 8px 11px; border-radius: 8px; font-size: 13px; overflow-wrap: anywhere;
+    background: color-mix(in srgb, var(--body-text-color) 8%, transparent); }
+.fm-note.bad { background: color-mix(in srgb, #e5484d 16%, transparent); }
+.fm-note.good { background: color-mix(in srgb, #22a565 15%, transparent); }
+.fm-small { margin: 12px 0 0; font-size: 12.5px; color: var(--body-text-color-subdued); }
+
+.fm-steps { margin-top: 12px; padding: 12px 14px; border-radius: 9px; background: var(--background-fill-primary); border: 1px solid var(--border-color-primary); }
+.fm-steps p { margin: 0; }
+.fm-steps ol { margin: 10px 0 0; padding-inline-start: 22px; list-style: decimal; }
+.fm-steps li { margin-bottom: 8px; }
+.fm-steps li::marker { font-weight: 700; color: var(--color-accent); }
+.fm-window a { color: var(--link-text-color); text-decoration: underline; text-underline-offset: 2px; }
+.fm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px; }
+.fm-token { flex: 1 1 220px; min-width: 0; height: 36px; padding: 0 11px; border: 1px solid var(--border-color-primary); border-radius: 8px;
+    background: var(--input-background-fill); color: var(--body-text-color); font-size: 14px; }
+.fm-window .fm-token { font-family: ui-monospace, Consolas, monospace; }
+
+.fm-more { margin-top: 8px; padding: 0; border: 0; background: none; color: var(--body-text-color-subdued); font-size: 12.5px; cursor: pointer; }
+.fm-more:hover { color: var(--body-text-color); }
+.fm-files { margin-top: 6px; font-size: 12px; }
+.fm-f { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 0 8px; padding: 5px 0; border-top: 1px solid var(--border-color-primary); }
+.fm-f.here .fm-mark { color: #22a565; font-weight: 700; }
+.fm-dest { font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.fm-size { color: var(--body-text-color-subdued); font-variant-numeric: tabular-nums; }
+.fm-from { grid-column: 2 / -1; color: var(--body-text-color-subdued); overflow-wrap: anywhere; }
+
+/* the button on the checkpoint's title line (Forge Workspace) or in the row at the top of the other tabs */
+.fm-open { border: 0; border-radius: 6px; background: transparent; color: var(--link-text-color); font-size: 12px; font-weight: 650;
+    white-space: nowrap; cursor: pointer; }
+.fm-open:hover { text-decoration: underline; }
+/* out of the grid's flow: the title line keeps its place and Generate its height */
+html.ws-on .ws-ckpt > .fm-open { position: absolute; top: -3px; inset-inline-end: 0; height: 22px; padding: 0 5px; z-index: 1; }
+/* last in the row and as wide as its words (Gradio stretches what lies in a row) */
+#quicksettings > .fm-open { order: 9; flex: 0 0 auto !important; min-width: 0 !important; width: auto; align-self: center; height: 34px; padding: 0 12px;
+    border: 1px solid var(--border-color-primary); font-size: 13px; }
+#quicksettings:not(:has(> #setting_sd_model_checkpoint)) > .fm-open { display: none; }
+
+/* "not installed yet", where the model is missed */
+.fm-card { display: none; }
+.fm-card.on { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 6px 0; padding: 10px 13px; border-radius: 9px;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 45%, var(--border-color-primary));
+    background: color-mix(in srgb, var(--color-accent) 9%, transparent); font-size: 13.5px; line-height: 1.45; color: var(--body-text-color); }
+.fm-card-text { flex: 1 1 220px; min-width: 0; }
+.fm-card.on .fm-btn { flex: 0 0 auto; padding: 8px 14px !important; }   /* Gradio takes the padding off buttons in its HTML blocks */
+
+@media (max-width: 620px) {
+    .fm-veil { padding: 0; align-items: stretch; }
+    .fm-window { max-height: none; border-radius: 0; border: 0; }
+    .fm-head { flex-wrap: wrap; gap: 9px; }
+    .fm-what { flex-basis: 100%; }
+}

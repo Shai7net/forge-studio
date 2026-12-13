@@ -43,10 +43,11 @@ Director, Forge's LoRA gallery the LoRA list; setup shows only until Ideogram is
 ## Model setup
 
 The official model is gated by the Ideogram 4.6 license. Accept it at
-<https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy>, then run `hf auth login`
-or set `HF_TOKEN`. Until the model is installed, the panel shows **Install the runtime**
-and **Download the model**; the download uses `aria2c`, resumes interrupted downloads
-and verifies the official SHA256 values. INT8 model + text encoder require about
+<https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy>, then open **⬇ Models**
+(beside the checkpoint; the panel has a card that opens it until the model is installed).
+It takes the Hugging Face token, downloads the files, resumes interrupted downloads,
+verifies the official SHA256 values and sets up the runtime. Without Forge:
+`python forge_ideogram46/setup_runtime.py install`, then `download` (needs `HF_TOKEN`). INT8 model + text encoder require about
 18 GiB, plus 2 GiB free working space. The existing FLUX.2 VAE is reused.
 
 The worker reuses the isolated Python/Comfy runtime under `webui/fibo2`; it never

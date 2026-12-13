@@ -13,9 +13,11 @@ WORKFLOW_REVISION = 'ea4ff39a99eb9b599ed361f874231d5fb33ad691'
 H3_HOME = Path(HOME_DIR) / 'h3'
 
 
-def asset(repo, revision, filename, size, sha256):
-    return dict(path='h3/' + filename, size=size, sha256=sha256,
-                url=f'https://huggingface.co/{repo}/resolve/{revision}/{filename}')
+def asset(repo, revision, filename, size, sha256, folder=''):
+    """`folder`: where the file lies in its repository. A LoRA goes to h3/loras, anything else to h3."""
+    place = 'h3/loras/' if 'turbo' in filename or 'swap' in filename else 'h3/'
+    return dict(path=place + filename, size=size, sha256=sha256,
+                url=f'https://huggingface.co/{repo}/resolve/{revision}/{folder}{filename}')
 
 
 ASSETS = {
@@ -31,14 +33,31 @@ ASSETS = {
     'h3_projection': asset('NicoLab28/ClipProj-MiniMax-H3', '2ebdbcdc27a29a9607efdb221a9afcb9a0cdd808',
         'mmh3-4b-ClipProj-v3-mlp.safetensors', 503434368,
         'feef06ef3b9aede3b1f3331b71eebbc873e21a867d73bcf40ea2c0b007270693'),
+    'h3_fusion': asset('lightx2v/Minimax-H3-Turbo-Fusion', '660ce29d8082a504bc14bf6b7299e60441c05633',
+        'minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors', 818925468,
+        '425d1c1c105effdb04c360a235710d36e6cf0680b51d40c132d48f8ad422ef72', 'pruned/'),
+    'h3_turbo': asset('Kijai/MiniMax-H3_comfy', '01187b7590c2b2d9a4317ad35570604b7f3e8267',
+        'minimax_h3_fl2v_turbo_8step_v1.2_768p_pruned_avg_rank_24_bf16.safetensors', 335604966,
+        '77f19effc5f42df09431a3041daf326a53fa5850ea8407d82f1c235933d394fb', 'loras/'),
+    'h3_ref_model': asset('starsfriday/MiniMax-H3-w4a8', '2a5ad5871296af3506fda7c5edd571612253cedb',
+        'minimax_h3_ref2va_pruned_w4a8_mixed.safetensors', 12540858008,
+        'daf6a8227ac3f37065bcce6bdb9c9a96ff0d4c0ce9cf790c5a7e1d1c94f692e0'),
+    'h3_swap': asset('akatz-ai/MiniMax-H3-Character-Swap-LoRA', '96ea3407b230b6f7df71c58c70e31df96bd7e533',
+        'h3_character_swap_v1.5.safetensors', 155110792,
+        '8f2c3c3eba161df8d0c6099598b4730f641f5ce01e04cd16d2427cff8a35218f'),
 }
 
+_COMMON = dict(family='h3', model='h3_model', text_encoder='h3_text', vae='h3_vae', projection='h3_projection',
+               shift=12.0, cfg=1.0)
 PRESETS = {
-    'MiniMax-H3 FL2V · W4A8 · 8 GB': dict(
-        family='h3', model='h3_model', text_encoder='h3_text', vae='h3_vae',
-        projection='h3_projection', steps=20, shift=12.0, cfg=1.0),
+    # steps, and the turbo LoRA that makes so few of them enough. Spectrum skips about half of the 20 steps; a turbo
+    # model has none to spare. Same picture and seed, 480x864, 124 frames: 8 steps 197 s, 4 steps 127 s, 20 steps 259 s.
+    'MiniMax-H3 Turbo Fusion · 8 steps · 8 GB': dict(_COMMON, steps=8, lora='h3_fusion'),
+    'MiniMax-H3 Turbo · 4 steps · 8 GB (fastest)': dict(_COMMON, steps=4, lora='h3_turbo'),
+    'MiniMax-H3 FL2V · W4A8 · 8 GB': dict(_COMMON, steps=20, spectrum=True),
 }
 DEFAULT_PRESET = next(iter(PRESETS))
+BUILT_IN_LORAS = ('h3_fusion', 'h3_turbo', 'h3_swap')
 QUALITY = {
     # the area: the Shape decides which way round (608x352 landscape, 352x608 portrait, ...)
     'MiniMax-H3 · fast (about 350p, the workflow default)': 608 * 352,
@@ -51,8 +70,18 @@ def is_h3(preset):
     return preset in PRESETS
 
 
-def asset_keys(_preset):
-    return ['h3_model', 'h3_text', 'h3_vae', 'h3_projection']
+def asset_keys(preset):
+    lora = PRESETS.get(preset, {}).get('lora')
+    return ['h3_model', 'h3_text', 'h3_vae', 'h3_projection'] + ([lora] if lora else [])
+
+
+def loras():
+    """The user's own MiniMax-H3 LoRAs (models/VideoStudio/h3/loras, models/Lora/h3). The turbo and swap ones this
+    extension downloads are chosen by the model, not by hand."""
+    roots = [Path(MODELS_DIR) / 'h3/loras', Path(WEBUI_DIR) / 'models/Lora/h3']
+    own = {Path(ASSETS[key]['path']).name for key in BUILT_IN_LORAS}
+    return sorted({str(p) for root in roots for p in root.rglob('*.safetensors') if p.name not in own},
+                  key=str.casefold)
 
 
 def path(key):
@@ -97,7 +126,7 @@ def frames_for(seconds):
 
 def adapt_job(job, preset, quality, seconds):
     """Replace the Wan contract with the linked FL2V workflow's fixed schedule."""
-    if job.get('loras'):
+    if any(item.get('family') != 'h3' for item in job.get('loras') or []):
         raise ValueError('Wan and LTX LoRAs cannot be loaded into MiniMax-H3. Clear the LoRA slots and tags first.')
     width, height = int(job['width']), int(job['height'])
     width, height = max(32, round(width / 32) * 32), max(32, round(height / 32) * 32)
@@ -105,12 +134,16 @@ def adapt_job(job, preset, quality, seconds):
         raise ValueError('The 8 GB MiniMax-H3 profile supports up to the tested 480x864 pixel area.')
     pr = PRESETS[preset]
     comfy, custom = runtime_paths()
+    turbo = [dict(path=path(pr['lora']), strength=1.0)] if pr.get('lora') else []
     result = dict(job, backend='h3', model=path(pr['model']), text_encoder=path(pr['text_encoder']),
         vae=path(pr['vae']), projection=path(pr['projection']), width=width, height=height,
-        frames=frames_for(seconds), fps=24, steps=20, cfg=1.0, shift=12.0, audio_shift=3.0,
+        frames=frames_for(seconds), fps=24, steps=pr['steps'], cfg=1.0, shift=12.0, audio_shift=3.0,
         sampler='euler', scheduler='simple', denoise=1.0, attention='comfy kitchen attention',
-        spectrum=True, comfy_runtime=str(comfy), h3_custom_runtime=str(custom), native_audio=False,
+        spectrum=bool(pr.get('spectrum')), h3_family='fl2va',
+        h3_loras=turbo + [dict(path=item['path'], strength=float(item['strength'])) for item in job.get('loras') or []],
+        comfy_runtime=str(comfy), h3_custom_runtime=str(custom), native_audio=False,
         workflow_revision=WORKFLOW_REVISION)
     result.pop('experts', None)
+    result['loras'] = []  # they are in h3_loras; this list is the Wan engine's
     result['negative'] = ''
     return result

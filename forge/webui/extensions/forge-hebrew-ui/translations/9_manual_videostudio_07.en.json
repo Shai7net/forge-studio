@@ -73,5 +73,35 @@
   "i": 14,
   "en": "The video's own sound goes into the result.",
   "ctx": "[h] Replace the environment tooltips (sd-forge-video-studio, javascript/video-studio.js)"
+ },
+ {
+  "i": 15,
+  "en": "Each part of the video gets the view that matches the way the person faces (front, side, back)",
+  "ctx": "[t] Video Studio tab (sd-forge-video-studio, videostudio/ui.py) 2026-12-11"
+ },
+ {
+  "i": 16,
+  "en": "✕ Don't use the views",
+  "ctx": "[t] Video Studio tab (sd-forge-video-studio, videostudio/ui.py) 2026-12-11"
+ },
+ {
+  "i": 17,
+  "en": "The character's views",
+  "ctx": "[t] Video Studio tab (sd-forge-video-studio, videostudio/ui.py) 2026-12-11"
+ },
+ {
+  "i": 18,
+  "en": "Front",
+  "ctx": "[t] Video Studio tab (sd-forge-video-studio, videostudio/ui.py) 2026-12-11"
+ },
+ {
+  "i": 19,
+  "en": "Side",
+  "ctx": "[t] Video Studio tab (sd-forge-video-studio, videostudio/ui.py) 2026-12-11"
+ },
+ {
+  "i": 20,
+  "en": "Back",
+  "ctx": "[t] Video Studio tab (sd-forge-video-studio, videostudio/ui.py) 2026-12-11"
  }
 ]

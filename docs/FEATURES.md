@@ -1,6 +1,6 @@
 # Everything in Forge Studio
 
-The full list: what it can do, which models it runs, and every extension inside. It describes version 0.1.16.
+The full list: what it can do, which models it runs, and every extension inside. It describes version 0.1.17.
 For installing and the step-by-step explanations see the [README](../README.md).
 
 **Contents:** [Examples](#examples) · [What it can do](#what-it-can-do) · [Models](#models) ·
@@ -60,8 +60,10 @@ shot and the music made in Forge Studio) and the [screenshots](../README.md#scre
   longer video.
 - **Picture + sound to a video**: the picture moves or speaks to your recording, of any length (LTX 2.3).
 - **Ingredients to Video**: up to four pictures (people, animals, objects) together in one video.
-- **Replace a character**: the person in a video becomes the character in your picture, with the same movement.
-- **Replace the environment**: the filmed people stay, and the place around them is drawn again from a sentence.
+- **Replace a character**: the person in a video becomes the character in your picture, with the same movement. Up to
+  four people at once.
+- **Replace the environment**: the filmed people stay, and the place around them is drawn again from a sentence or a picture.
+- **Replace, add or remove an object**: paint over it on one frame, and say or show what should be there (MiniMax-H3).
 - **Sound for a video**: AI sound effects from what is seen, speech in 23 languages, and lips moved to the words
   (with the [optional tools](#optional-tools); LTX 2.3 makes its own sound without them).
 - **Smoother and larger**: in-between frames (FILM) and enlargement, in the same press.
@@ -104,8 +106,8 @@ shot and the music made in Forge Studio) and the [screenshots](../README.md#scre
 
 ## Models
 
-None of the weights are in this repository. The installer, or a button in the tab, downloads each one from its
-publisher. **Sizes are for the whole group of files**, and some groups share a file. Read a model's license before
+None of the weights are in this repository. The installer, **⬇ Models** (beside the checkpoint at the top of the page,
+with everything marked *installer* here) or a button in the tab downloads each one from its publisher. **Sizes are for the whole group of files**, and some groups share a file. Read a model's license before
 commercial use.
 
 ### Pictures
@@ -114,7 +116,7 @@ commercial use.
 |---|---|---|---|
 | **FLUX 3 Image Klein** (int8) | Photographs, editing with a reference, characters | 10.5 GB, installer. Accept the license on Hugging Face first | FLUX Kommunity License (non-commercial; see its terms for outputs) |
 | **FIBO 2.0** Edit Turbo + Dev (int8) | Editing by instruction, up to four references | 21 GB, installer | CC BY-NC 4.0 (non-commercial) |
-| **Ideogram 4.6 Dev** (INT8) | Text in pictures, posters, layout | 18 GB, button in its panel. Accept the license on Hugging Face first | Ideogram 4.6 Non-Commercial (see its terms for small businesses) |
+| **Ideogram 4.6 Dev** (INT8) | Text in pictures, posters, layout | 18 GB, ⬇ Models. Accept the license on Hugging Face first | Ideogram 4.6 Non-Commercial (see its terms for small businesses) |
 | **Juggernaut XL v9** (SDXL) | Detailed pictures, Deforum | 7.1 GB, installer | CreativeML OpenRAIL++-M |
 | **CyberRealistic** (SD 1.5) | Fast photographs; the family AnimateDiff, Deforum and Infinite Zoom use | 2.4 GB, installer | CreativeML OpenRAIL-M |
 | Your own SD 1.5 and SDXL checkpoints and LoRAs | | Put them in `forge\webui\models` | Their own |
@@ -127,6 +129,7 @@ commercial use.
 | **Wan 2.2 Animate 14B** with SAM 2.1 and DWPose | Replace a character | 11.5 GB, installer | Apache-2.0 |
 | **LTX 2.3 22B** distilled (Q3 for 8 GB; Q2 and Q4 too) | Fast video with its own sound, video to your recording | 21 GB, button in Video Studio | LTX-2 Community License |
 | **MiniMax-H3 FL2V** (W4A8) | Video from words, a picture, or the first and last frame | 21.6 GB, button in Video Studio | MiniMax H3 Community License. **It does not cover the EU, the UK, South Korea and the USA**, for using the model or for showing what it makes |
+| **MiniMax-H3 Ref2VA** (W4A8) with Turbo Fusion | Replace a character, the environment or an object in a filmed video | 22.6 GB, or 13.5 GB beside MiniMax-H3 FL2V; button in Replace video | The same license, with the same limits |
 | **Phantom-Wan 14B FusionX** (Q3) | Another way to make Ingredients to Video | 7.2 GB, button in the tab | Apache-2.0 on its download page |
 | **AnimateDiff**: AnimateLCM, v3; optional v2, SDXL beta and SparseCtrl | Animation with SD 1.5 | 2.5 GB, and 3.2 GB for the optional ones, installer | Apache-2.0 |
 
@@ -152,7 +155,7 @@ installer asks which parts you want.
 
 | Extension | What it adds |
 |---|---|
-| `sd-forge-video-studio` | **Video Studio**: Wan 2.2, LTX 2.3 and MiniMax-H3 video, Ingredients, Replace a character, Replace the environment, sound |
+| `sd-forge-video-studio` | **Video Studio**: Wan 2.2, LTX 2.3 and MiniMax-H3 video, Ingredients, Replace video (a character, the environment, an object), sound |
 | `sd-forge-studio` | **Forge Studio Editor**: the timeline and the image workspace |
 | `sd-forge-characters` | **Characters** and the **Storyboard** |
 | `sd-forge-dialogue` | **Dialogue**: talking shots |
@@ -162,6 +165,7 @@ installer asks which parts you want.
 | `sd-forge-flux3` | **FLUX 3 Image Klein** as a normal checkpoint, with an int8 engine for 8 GB |
 | `sd-forge-fibo2` | **FIBO 2.0** as a normal checkpoint, and the references panel |
 | `sd-forge-ideogram46` | **Ideogram 4.6** as a normal checkpoint |
+| `sd-forge-models` | **⬇ Models**: download a model from inside the interface, with its size, sources and licenses |
 | `sd-forge-workspace` | The txt2img / img2img layout, LoRA gallery, Recent strip, viewer and Expand |
 | `hebrew-translator` | The 🌐 **prompt writer**, from any language |
 | `forge-tab-presets` | Save, load and reset a whole tab; the 96 styles; Hires. fix in img2img |

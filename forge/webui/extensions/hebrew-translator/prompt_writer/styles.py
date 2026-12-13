@@ -20,7 +20,9 @@ TARGETS = {
     "ideogram_edit": "Ideogram 4.6 edit (JSON instruction)",
     "negative": "Negative prompt",
     "character": "Character for a reference sheet (JSON)",
-    "wan_replace": "Wan Animate: replace a character",
+    "wan_replace": "Replace a character in a video",
+    "video_place": "Replace the place of a video",
+    "video_object": "Replace or add an object in a video",
     "first_frame": "The first frame of a video (FLUX)",
     "ltx_t2v": "LTX video, from text",
     "ltx_i2v": "LTX video, from a picture",
@@ -35,6 +37,7 @@ FAMILY = {"sd15": "tags", "sdxl": "mixed", "pony": "booru", "booru": "booru", "f
           "wan_t2v": "video", "wan_i2v": "video", "fibo": "json", "fibo_edit": "edit", "negative": "negative",
           "character": "character", "wan_ingredients": "video", "mmaudio": "sound", "ace_music": "music",
           "ltx_t2v": "ltx", "ltx_i2v": "ltx", "ltx_ingredients": "ltx", "wan_replace": "replace",
+          "video_place": "place", "video_object": "object",
           "first_frame": "prose", "ideogram": "ideogram", "ideogram_edit": "ideogram_edit"}
 
 # targets whose answer is one JSON object (longer answers: they get more tokens and fewer learned examples)
@@ -135,7 +138,9 @@ Only when the user asks for written words in the picture, add "text_render": a l
     # Video Studio's Replace a character (Wan 2.2 Animate, with either video model chosen): the motion comes from the
     # video, so the words only describe who appears. "Dance a waltz" drew a flowing white gown on a girl in trousers
     # (2026-11-11); describing her real clothes, with "no dress", removed it.
-    "wan_replace": """Wan 2.2 Animate puts the character(s) from the user's picture into the motion of a person in a video: the movement, the camera and the place come from the video. Write one paragraph of 40 to 90 words that describes ONLY who appears, as the picture shows them: for each character, who it is (a young woman, an upright Dalmatian...), face and hair, then EVERY piece of clothing and footwear with its color, and the style (the picture's: 3D animation, photo...). Then one short clause on what they do (dance together, walk, talk) and the place in plain words. Never name a dance style, an occasion or a role that suggests a costume (waltz, ballet, wedding, ball, princess); when the character wears trousers or shorts, say "no dress, no skirt". No camera words, no quality tags.""",
+    "video_place": """The people of a filmed video stay exactly as they are and the place around them is drawn anew. Write ONE paragraph of 25 to 60 words that describes ONLY the new place, from near to far: what the ground under their feet is (wet sand, snow, cobblestones...), what stands at the sides and behind, the sky or the ceiling, the light with its direction and color, the weather and what moves there (waves, falling snow, steam). Concrete looks, materials and colors. Never write a person, an animal that was not asked for, an action of the people, a camera word, a command ("replace", "change") or a quality tag.""",
+    "video_object": """One thing in a filmed video is replaced by a new one, or a new thing is added. Write ONLY the new object as a noun phrase of 6 to 25 words that starts with "a" or "an": what it is, its color, material, shape and one or two visible details ("a bright red raincoat with a glossy surface and silver snaps"). When the user says where it goes or who holds or wears it, end with that. No sentence, no command ("replace", "change", "add"), nothing about the old object, the place, the light or the camera. When the user only asks to remove something, name that thing in a few words.""",
+    "wan_replace": """The video model puts the character(s) from the user's picture into the motion of a person in a video: the movement, the camera and the place come from the video. Write one paragraph of 40 to 90 words that describes ONLY who appears, as the picture shows them: for each character, who it is (a young woman, an upright Dalmatian...), face and hair, then EVERY piece of clothing and footwear with its color, and the style (the picture's: 3D animation, photo...). Then one short clause on what they do (dance together, walk, talk) and the place in plain words. Never name a dance style, an occasion or a role that suggests a costume (waltz, ballet, wedding, ball, princess); when the character wears trousers or shorts, say "no dress, no skirt". No camera words, no quality tags.""",
     # LTX-2.3 (Video Studio): Lightricks' prompting guide - one detailed chronological paragraph; sound is generated too
     "ltx_t2v": """LTX-2.3 makes the video and its sound together, from a long, precise description. Write ONE flowing paragraph of 90 to 180 words in the present tense, in chronological order, as one continuous shot: start with the main action, then the exact movements and gestures, how the people and things look, the place and the background, the camera (angle and movement: static, slow push-in, tracking shot, orbit, handheld...), the light and the colors, and any change during the shot. End with the sound: the ambient sound, the sound effects and any music, and every spoken line in double quotes, saying who speaks and how (\"she whispers: ...\"); spoken words stay in the language the user wants them spoken. No lists, no cuts, no quality tags, no negative words. Everything seen comes from the words, so describe the subjects fully.""",
     "ltx_i2v": """LTX-2.3 makes the video and its sound together, from a long, precise description. Write ONE flowing paragraph of 90 to 180 words in the present tense, in chronological order, as one continuous shot: start with the main action, then the exact movements and gestures, how the people and things look, the place and the background, the camera (angle and movement: static, slow push-in, tracking shot, orbit, handheld...), the light and the colors, and any change during the shot. End with the sound: the ambient sound, the sound effects and any music, and every spoken line in double quotes, saying who speaks and how (\"she whispers: ...\"); spoken words stay in the language the user wants them spoken. No lists, no cuts, no quality tags, no negative words. The user's picture is the first frame: name the subjects briefly as they are in it and spend the words on what moves and what is heard.""",
@@ -150,7 +155,8 @@ Only when the user asks for written words in the picture, add "text_render": a l
 "style_description": {"aesthetics": a few mood and look words, "lighting": the light, then for a photo "photo": camera, lens and framing, and "medium": "photograph"; for anything else "medium": "illustration", "3d_render", "painting" or "graphic_design", and "art_style": the style in a few words; last, optionally, "color_palette": up to 8 uppercase #RRGGBB colors of the picture}.
 "compositional_deconstruction": {"background": ..., "elements": [...]}.
 - background: the scene's shell only: walls, the floor or ground and its state (wet, sandy, snowy), the sky, weather, horizon, distant scenery, blurred crowds, the scene's light. Never furniture, people, animals or objects that could be placed: those are elements.
-- elements: one entry per subject or placeable thing. A single subject (a person, an animal, a car, a building) is ONE element; its parts go in its desc. {"type":"obj","bbox":[y1,x1,y2,x2],"desc":"..."}, and for every piece of written text {"type":"text","bbox":[y1,x1,y2,x2],"text":"the exact words","desc":"..."}. bbox: 0-1000 from the top-left corner, y first, for the target aspect ratio given below; leave bbox out for crowds, fields of flowers or particles. desc: 20 to 60 words that start with what it is: for a person skin tone, hair, every garment with its color, expression, pose, a held object; for a thing its shape, material and color. No shadows, no camera words, no "vibrant/stunning/glowing" in a desc.
+- elements: one entry per subject or placeable thing. A single subject (a person, an animal, a car, a building) is ONE element; its parts go in its desc. {"type":"obj","bbox":[y1,x1,y2,x2],"desc":"..."}, and for every piece of written text {"type":"text","bbox":[y1,x1,y2,x2],"text":"the exact words","desc":"..."}. bbox: 0-1000 from the top-left corner, y first, for the target aspect ratio given below; leave bbox out for crowds, fields of flowers or particles. desc: 20 to 60 words that start with what it is and say where the user put it ("on the right"): for a person skin tone, hair, every garment with its color, expression, pose, a held object; for a thing its shape, material and color. No shadows, no camera words, no "vibrant/stunning/glowing" in a desc.
+- Layout: picture the real shape. Bands: top y 40-250, middle 300-700, bottom 780-960; across: left x 40-330, center 330-670, right 670-960. A title or headline is centered unless the user says otherwise, spans most of the width (x about 100-900) and is 12-20% of the height on a wide picture; a small line (tagline, date, credits) is 4-7% of the height and as wide as its words need. The main subject gets a big box, a subject the user calls small a small one. A box has the thing's own shape on this picture: a standing person or a tower is tall and narrow, a car or a boat long and low. In an eye-level scene whatever stands on the ground (people, cars, animals, tables) has the bottom of its box in the lower half, the nearer the lower and bigger; only the sky, birds, the sun or moon and far things sit high.
 - Text: the "text" value holds the exact characters to draw, in the user's own language (Hebrew stays Hebrew, never translated or transliterated), \\n between lines. Everything else is English. Every quoted phrase the user wrote is a text element. Inside other strings write names of signs in single quotes, never double quotes.
 - Every person, animal and object the user names is an element of its own, and every quoted phrase a text element: count what the user named and check the list before you answer. A subject resting on something (a cat on books) is its own element next to it.
 - Be concrete: one value for everything, never "or", "such as", "various", "maybe".
@@ -162,7 +168,7 @@ Only when the user asks for written words in the picture, add "text_render": a l
 {"instruction_caption":{"high_level_instruction":"...","content_change_instructions":[{"type":"...","desc":"..."}],"content_that_stay_the_same":[{"type":"...","desc":"..."}],"style_change_instructions":[],"style_that_stay_the_same":[{"type":"...","desc":"..."}]}}
 - high_level_instruction: one sentence on how the result relates to the pictures ("The same man from image 1 standing on a snowy street instead of the beach").
 - content_change_instructions: one entry per change the user asked for, and nothing else. type is one of: object_reference:object_modify, object_reference:object_move, object_add, object_remove, character_reference:character_modify, character_reference:character_move, character_add, character_remove, text_reference:text_modify, text_add, text_remove, background_variation, color_palette, style_reference, perspective_shift, spot_change, background_removal, general_edits. desc: 1 to 3 sentences in the active voice ("Change...", "Add...", "Replace..."), naming the picture at the first mention ("the woman from image 1"); for anything new say its color, material or kind, its size and where it is (top-left, center, bottom-right... from the viewer's side).
-- content_that_stay_the_same: what must not change, with types character_reference:character_same, object_reference:object_same, background_reference or layout_reference: the people, the background and the framing of image 1 that the user did not ask to change.
+- content_that_stay_the_same: what must not change, with types character_reference:character_same, object_reference:object_same, background_reference or layout_reference: the people, the background and the framing of image 1 that the user did not ask to change. You cannot see image 1: name a person only when the user's words name one, otherwise keep "Everything else in image 1" as one layout_reference.
 - style_change_instructions: a color, light, material or art-style change the user asked for, with both ends named ("from cool daylight to golden sunset light"); type style_transfer, color_palette or style_reference; [] when there is none.
 - style_that_stay_the_same: [{"type":"style_reference","desc":"The photographic style, light and colors of image 1."}] unless the style changes.
 Words to write in the picture go in single quotes inside a desc, in their own language. Never "or", never bounding boxes, never aspect ratios.""",
@@ -228,6 +234,12 @@ EXAMPLES = {
                     "beach, hands resting on the edge of the seat, leaning slightly forward as if about to stand. "
                     "Behind her the calm turquoise sea stretches to the horizon under a clear sky. Warm late-afternoon "
                     "sun, soft long shadows, a medium shot at eye level, realistic photograph."),
+    "video_place": ("תחליף את הרקע לחוף טרופי עם עצי דקל",
+                    "A sunny tropical beach: fine white sand on the ground with a few shells and footprints, gentle "
+                    "turquoise waves rolling in behind, tall coconut palms leaning in from both sides, a bright blue "
+                    "sky with small white clouds, strong warm sunlight from above casting short soft shadows."),
+    "video_object": ("במקום המעיל החום מעיל גשם אדום מבריק",
+                     "a bright red raincoat with a glossy wet-looking surface, a wide hood and silver snap buttons"),
     "wan_replace": ("הבחורה עם הכובע הצהוב והכלב הדלמטי רוקדים ואלס במקום הזוג",
                     "A young woman with curly brown hair in a mustard-yellow beanie, a light-blue denim jacket over a "
                     "purple hoodie, dark cargo trousers and white sneakers - trousers, no dress, no skirt - and an "
@@ -355,7 +367,7 @@ def system_prompt(target, creativity="Rich", notes=(), avoid=(), words=(), aspec
     text = BASE.format(creativity=how, target=TARGETS[target], guide=GUIDES[target])
     if target == "ideogram":
         text += (f"\nTarget image aspect ratio: {aspect or '1:1'} (width:height). Every bbox is for this shape: "
-                 "a round thing on a wide picture gets a wider x-span than y-span.")
+                 "a round thing on a wide picture gets a wider x-span than y-span." + _shape_hint(aspect))
     if target in ("mmaudio", "ace_music"):
         text = ("You translate sound and music requests from ANY language into English for an audio model. "
                 "Preserve the user's intent and write only audible details. Never turn the request into an image or video prompt.\n"
@@ -416,7 +428,9 @@ def target_for(field, architecture="", checkpoint="", video_mode=""):
     if field == "vs_first_frame":
         return "first_frame"
     if field.startswith("vs_") and mode == "replace":
-        return "wan_replace"  # Replace a character is Wan Animate whichever video model is chosen
+        return "wan_replace"  # Replace a character has its own engines (MiniMax-H3, Wan Animate) whichever model is chosen
+    if field.startswith("vs_") and mode in ("environment", "object"):
+        return "video_place" if mode == "environment" else "video_object"
     if field.startswith("vs_"):
         if ltx:
             return {"i2v": "ltx_i2v", "ltx_audio": "ltx_i2v", "ingredients": "ltx_ingredients"}.get(mode, "ltx_t2v")
@@ -652,6 +666,246 @@ def _oriented(box, element, aspect):
     return swapped if _box_fit(swapped, element, width, height) > _box_fit(box, element, width, height) else box
 
 
+def _ratio(aspect):
+    """Height over width of a "W:H" aspect (1.0 when unreadable)."""
+    try:
+        width, height = (max(1e-3, float(v)) for v in str(aspect or "1:1").split(":"))
+    except ValueError:
+        return 1.0
+    return height / width
+
+
+def _shape_hint(aspect):
+    ratio = _ratio(aspect)
+    if abs(ratio - 1) < 0.05:
+        return ""
+    if ratio < 1:
+        return (f" The picture is {1 / ratio:.2f} times as wide as it is tall: a box 100 by 100 in these numbers is a "
+                f"flat rectangle, and a line of words needs a long, low box. Here a standing person 600 tall is about "
+                f"{600 * PERSON * ratio:.0f} wide, a tower even narrower, a car 200 tall about {200 * 2.2 * ratio:.0f} wide.")
+    return (f" The picture is {ratio:.2f} times as tall as it is wide: a box 100 by 100 in these numbers is a tall "
+            f"rectangle, and a long title may need two lines.")
+
+
+GLYPH = 0.62  # a letter's width over the line's height, on average (capitals, spaces and Hebrew letters alike)
+SIDE = 560    # the widest a text set to the left or the right may be
+_TEXT_SIZE = re.compile(r"\b(?:(?P<big>big|bigger|large|larger|huge|giant|massive|title|headline|heading|wordmark)|"
+                        r"(?P<small>small|smaller|tiny|thin line|tagline|subtitle|caption|fine print|credits?|date|"
+                        r"slogan|byline))\b")
+_TEXT_TOP = re.compile(r"\b(top|upper|header)\b")
+_TEXT_BOTTOM = re.compile(r"\b(bottom|lower|footer|foot)\b")
+
+
+def _text_box(box, element, aspect):
+    """A text box sized and placed by what its own desc says, on the picture's real shape. The writer drew the big
+    title of a 16:9 film poster ("a big, elegant serif title at the top") 5% tall and 10% wide, and its small line
+    "at the bottom" as a narrow strip in the left corner (2026-12-11). A big title gets 12-20% of the height (less
+    on a tall picture, so its letters still fit across), centered unless the desc says left or right; a small line
+    4-7%; either is widened to hold its letters; "top" and "bottom" move a box that sits in the other half. A text
+    the desc gives no size keeps the writer's box, only moved when it contradicts top or bottom."""
+    words = (element.get("desc") or "").lower()
+    lines = [line.strip() for line in str(element.get("text", "")).split("\n") if line.strip()]
+    if not lines:
+        return box
+    ratio, count, longest = _ratio(aspect), len(lines), max(len(line) for line in lines)
+    need = lambda height: longest * GLYPH * height * ratio  # the x-span `longest` letters take at this line height
+    y1, x1, y2, x2 = box
+    line, width = (y2 - y1) / count, x2 - x1
+    first = _TEXT_SIZE.search(words)
+    size = (first.lastgroup if first else None)
+    short = 1.0 if ratio <= 1 else 1 / ratio  # 1000 units of height measured on the picture's shorter side
+    if size == "big":
+        target = max(60 * short, min(200 * short, 820 / (longest * GLYPH * ratio), 320 / count))
+        low, high = 0.6 * target, 1.6 * target
+    elif size == "small":
+        target = 50 * short
+        low, high = 0.5 * target, 1.5 * target
+    else:
+        target = low = high = None
+    if target is not None and not low <= line <= high:
+        line = target
+    if target is not None and need(line) > 940:  # wider than the picture: smaller letters
+        line = 940 / (longest * GLYPH * ratio)
+    resized = target is not None and (abs(line * count - (y2 - y1)) > 1 or width < 0.8 * need(line))
+    if resized:
+        width = max(width if width >= 0.8 * need(line) else 0, min(940, need(line)))
+    left, right = re.search(r"\bleft\b", words), re.search(r"\bright\b", words)
+    if target is not None and bool(left) != bool(right) and width > SIDE:
+        # "on the left side": a column beside the subject, not a band across the picture (a 21:9 banner's headline
+        # ran into the cup on the right)
+        line = min(line, max(low, SIDE / (longest * GLYPH * ratio)))
+        width, resized = min(SIDE, max(need(line), 0.8 * SIDE)), True
+    height = line * count
+    cy, cx = (y1 + y2) / 2, (x1 + x2) / 2
+    if _TEXT_TOP.search(words) and not _TEXT_BOTTOM.search(words) and (cy > 350 or resized):
+        cy = max(40 + height / 2, min(cy, 250 - height / 2)) if cy <= 350 else 40 + height / 2
+    elif _TEXT_BOTTOM.search(words) and not _TEXT_TOP.search(words) and (cy < 650 or resized):
+        cy = min(960 - height / 2, max(cy, 780 + height / 2)) if cy >= 650 else 960 - height / 2
+    if resized:
+        cx = 40 + width / 2 if left and not right else 960 - width / 2 if right and not left else 500
+    y1 = max(20, min(980 - height, cy - height / 2))
+    x1 = max(20, min(980 - width, cx - width / 2))
+    return [int(round(y1)), int(round(x1)), int(round(min(1000, y1 + height))), int(round(min(1000, x1 + width)))]
+
+
+_SIDE_PHRASE = re.compile(r"\b(?:on|to|at|in) the (left|right)\b|\b(left|right)(?:-hand)? (?:side|third|half|edge|corner)\b")
+_BAND_PHRASE = re.compile(r"\b(?:at|in|on) the (top|bottom)\b|\b(top|bottom|upper|lower) (?:third|half|edge|part|corner|left|right)\b")
+
+
+# A thing's usual width over height in pixels, by the word that names it; the first such word in the desc counts
+# ("a small figure of an old lighthouse keeper" is a person, "a cup of coffee on a table" a cup).
+PERSON = 0.38
+_SHAPES = (
+    (r"person|man|woman|girl|boy|child|kid|figure|keeper|soldier|dancer|astronaut|knight|wizard|warrior|athlete|"
+     r"runner|chef|nurse|doctor|farmer|fisherman|sailor|monk|king|queen|princess|prince|robot|statue|character", PERSON),
+    (r"lighthouse|tower|skyscraper|obelisk|minaret|rocket|column|pillar|lamp ?post|streetlight|totem", 0.3),
+    (r"bottle|vase|candle|flask|thermos|perfume", 0.4),
+    (r"tree|palm|cactus|sunflower", 0.6),
+    (r"door|doorway|gate|window|wardrobe|fridge|refrigerator", 0.55),
+    (r"car|truck|bus|tram|van|jeep|taxi|limousine|motorcycle|tractor", 2.2),
+    (r"bicycle|bike", 1.7),
+    (r"train|bridge", 3.0),
+    (r"boat|ship|yacht|sailboat|submarine|canoe|kayak|ferry", 2.0),
+    (r"sofa|couch|bench|bed", 2.2),
+    (r"table|desk|counter", 1.8),
+    (r"shoe|sneaker|loafer", 2.0),
+    (r"horse|cow|deer|elephant|dog|lion|tiger|bear|camel|wolf|fox", 1.4),
+    (r"airplane|aeroplane|plane|jet|airship", 2.0),
+    (r"cup|mug|teacup|bowl", 1.15),
+    (r"ball|globe|planet|moon|sun|clock|plate|pizza|coin|apple|orange|wheel|donut|doughnut|cake|burger|logo|emblem|"
+     r"badge", 1.0),
+)
+_SHAPE_WORDS = [(re.compile(r"\b(?:" + words + r")(?:e?s)?\b"), shape) for words, shape in _SHAPES]
+_SMALL_THING = re.compile(r"\b(small|little|miniature)\b")
+_FAR_THING = re.compile(r"\b(tiny|distant|faraway|far away|far-off|far off|in the distance|on the horizon|speck)\b")
+_BIG_THING = re.compile(r"\b(large|big|huge|giant|towering|massive|enormous|dominant|dominates|fills)\b")
+
+
+def _shape_of(desc):
+    """(usual width over height in pixels, the word that named it) of the thing a desc starts with, or (None, "")."""
+    words = (desc or "").lower()[:80]  # the desc starts with what the thing is
+    found = min(((m.start(), shape, m.group(0)) for pattern, shape in _SHAPE_WORDS
+                 for m in [pattern.search(words)] if m), default=None)
+    if not found:
+        return None, ""
+    _, shape, word = found
+    if shape == PERSON:  # a person's pose
+        if re.search(r"\b(sitting|seated|crouching|kneeling)\b", words):
+            shape = 0.75
+        elif re.search(r"\b(lying|lies|reclining|sleeping|asleep)\b", words):
+            shape = 2.5
+        elif re.search(r"\b(portrait|bust|head and shoulders|close-up|closeup|face)\b", words):
+            shape = 0.8
+    return shape, word
+
+
+def _shaped(box, element, ratio, main=False):
+    """A thing's box in the thing's own shape on the picture's real shape, and big enough for what the desc says.
+    The writer draws boxes as if every picture were square: on a 16:9 poster its 400 x 400 box for a lighthouse is
+    538 x 307 pixels, a lying rectangle, so the lighthouse came out small, and a standing keeper got a square
+    (2026-12-11). The area stays the writer's (raised to 15% of the picture for a thing the desc calls big, to 10% for
+    the main subject; lowered to 6% for a small one, 2.5% for a tiny or distant one); the shape becomes the thing's own when the writer's
+    is more than 1.6 times off; a tall thing keeps its foot where the writer put it."""
+    import math
+    y1, x1, y2, x2 = (v / 1000 for v in box)
+    height, width = y2 - y1, x2 - x1
+    area, words = height * width, (element.get("desc") or "").lower()
+    shape, _ = _shape_of(words)
+    far, small, big = _FAR_THING.search(words), _SMALL_THING.search(words), _BIG_THING.search(words)
+    small = small or far
+    wanted = area
+    if far and area > 0.025:
+        wanted = 0.025
+    elif small and area > 0.06:
+        wanted = 0.06
+    elif not small and big and area < 0.15:
+        wanted = 0.15
+    elif not small and main and area < 0.1:
+        wanted = 0.1
+    unit = shape * ratio if shape else width / height  # width over height in these numbers
+    if abs(math.log((width / height) / unit)) < math.log(1.6):
+        unit = width / height  # near enough: the writer's own shape
+    if unit == width / height and wanted == area:
+        return box
+    new_h = math.sqrt(wanted / unit)
+    new_w = wanted / new_h
+    if new_h > 0.75:
+        new_w, new_h = new_w * 0.75 / new_h, 0.75
+    if new_w > 0.92:
+        new_h, new_w = new_h * 0.92 / new_w, 0.92
+    top = y2 - new_h if unit < 0.7 * ratio else (y1 + y2) / 2 - new_h / 2  # a tall thing stands where it stood
+    left = (x1 + x2) / 2 - new_w / 2
+    top, left = max(0.02, min(0.98 - new_h, top)), max(0.02, min(0.98 - new_w, left))
+    return [round(1000 * top), round(1000 * left), round(1000 * (top + new_h)), round(1000 * (left + new_w))]
+
+
+def _main_thing(elements, summary):
+    """The thing the high_level_description names first (it starts with the subject), else the first thing."""
+    things = [e for e in elements if e["type"] == "obj" and "bbox" in e]
+    if not things:
+        return None
+    text = (summary or "").lower()
+    named = [(text.find(word), e) for e in things for word in [_shape_of(e.get("desc"))[1]] if word and word in text]
+    return min(named, key=lambda pair: pair[0])[1] if named else things[0]
+
+
+def _placed(box, element):
+    """A thing's box moved to the side or band its desc names when it sits on the other side: the cup the user put
+    "on the right" of a 21:9 banner came at the bottom center (2026-12-11). Its size stays the writer's. Only plain
+    places count ("on the right", "left side", "in the bottom right corner"), not "in his right hand"."""
+    words = (element.get("desc") or "").lower()
+    y1, x1, y2, x2 = box
+    side = next((g for m in [_SIDE_PHRASE.search(words)] if m for g in m.groups() if g), None)
+    band = next((g for m in [_BAND_PHRASE.search(words)] if m for g in m.groups() if g), None)
+    band = {"upper": "top", "lower": "bottom"}.get(band, band)
+    if side == "right" and (x1 + x2) / 2 < 600:
+        x1, x2 = max(20, 960 - (x2 - x1)), 960
+    elif side == "left" and (x1 + x2) / 2 > 400:
+        x1, x2 = 40, min(980, 40 + (x2 - x1))
+    if band == "top" and (y1 + y2) / 2 > 400:
+        y1, y2 = 40, min(980, 40 + (y2 - y1))
+    elif band == "bottom" and (y1 + y2) / 2 < 600:
+        y1, y2 = max(20, 960 - (y2 - y1)), 960
+    return [y1, x1, y2, x2]
+
+
+def _clear_of_text(elements, drawn):
+    """A thing whose box dips a little into a line of text above or below it fits between them: moved, or made up
+    to 40% smaller when the room is short. The keeper of the film poster stood on "IN CINEMAS THIS WINTER", and a
+    lighthouse made tall grew into the title (2026-12-11). A thing the writer drew with a line of words well inside
+    its own box (`drawn`: the boxes before _shaped) is left where it is: the words are meant to lie over it."""
+    texts = [e for e in elements if e["type"] == "text" and "bbox" in e]
+    for thing in (e for e in elements if e["type"] == "obj" and "bbox" in e):
+        y1, x1, y2, x2 = thing["bbox"]
+        middle, height = (y1 + y2) / 2, y2 - y1
+        oy1, _, oy2, _ = drawn.get(id(thing), thing["bbox"])
+        top, bottom, behind = 0, 1000, False
+        for text in texts:
+            ty1, tx1, ty2, tx2 = text["bbox"]
+            if min(x2, tx2) <= max(x1, tx1):
+                continue  # not above or below this thing
+            words = (ty1 + ty2) / 2
+            behind |= min(words - oy1, oy2 - words) >= 0.25 * (oy2 - oy1)
+            if words < min(400, middle):
+                top = max(top, ty2 + 15)
+            elif words > max(600, middle):
+                bottom = min(bottom, ty1 - 15)
+        if behind or (y1 >= top and y2 <= bottom):
+            continue
+        room = bottom - top
+        if height > room:
+            if room < 0.6 * height:
+                continue  # too little room: the words lie over it
+            scale = room / height
+            half = (x2 - x1) * scale / 2
+            x1, x2, y1, y2 = (x1 + x2) / 2 - half, (x1 + x2) / 2 + half, top, bottom
+        elif y1 < top:
+            y1, y2 = top, top + height
+        else:
+            y1, y2 = bottom - height, bottom
+        thing["bbox"] = [int(round(v)) for v in (y1, x1, y2, x2)]
+
+
 _GERSHAYIM = re.compile(r'(?<=[\u05D0-\u05EA])"(?=[\u05D0-\u05EA](?![\u05D0-\u05EA]))')
 _QUOTED = re.compile(r'"([^"\n]{1,80})"|\u201C([^\u201D\n]{1,80})\u201D|\u00AB([^\u00BB\n]{1,80})\u00BB')
 
@@ -741,12 +995,20 @@ def ideogram_caption(value, aspect="", source=""):
         element["desc"] = _first(item, ("desc", "description", "appearance_details"))
         if box:
             element["bbox"] = _oriented(box, element, aspect)
+            if kind == "text":
+                element["bbox"] = _text_box(element["bbox"], element, aspect)
         palette = _palette(item.get("color_palette", item.get("palette")), 5)
         if palette:
             element["color_palette"] = palette
         elements.append(element)
     if not summary and not elements:
         raise ValueError("the writer's Ideogram caption has no description and no elements")
+    main = _main_thing(elements, summary)
+    drawn = {id(e): list(e["bbox"]) for e in elements if e["type"] == "obj" and "bbox" in e}
+    for element in elements:
+        if element["type"] == "obj" and "bbox" in element:
+            element["bbox"] = _placed(_shaped(element["bbox"], element, _ratio(aspect), element is main), element)
+    _clear_of_text(elements, drawn)
     out["compositional_deconstruction"] = {"background": background, "elements": elements}
     for words in missing_words(source, out):
         elements.append({"type": "text", "text": words, "desc": f"The words '{words}' written clearly and legibly, "
@@ -758,7 +1020,26 @@ EDIT_LISTS = ("content_change_instructions", "content_that_stay_the_same", "styl
               "style_that_stay_the_same")
 
 
-def ideogram_instruction(value):
+PEOPLE = re.compile(r"\b(woman|women|man|men|girl|girls|boy|boys|lady|ladies|guy|guys|person|people|child|children"
+                    r"|kid|kids|couple)\b", re.I)
+
+
+def _no_invented_people(out, source=""):
+    """The writer does not see image 1. A person it keeps "the same" that neither the user's words nor the changes
+    asked for name is one it made up (its example is about a woman: "the woman from image 1" turned up in an edit
+    of a lighthouse in the rain), so that entry goes and the rest of image 1 is kept as a whole."""
+    asked = " ".join([source or "", out["high_level_instruction"]]
+                     + [e["desc"] for e in out["content_change_instructions"] + out["style_change_instructions"]])
+    named = {w.lower() for w in PEOPLE.findall(asked)}
+    stay = out["content_that_stay_the_same"]
+    kept = [e for e in stay if not ({w.lower() for w in PEOPLE.findall(e["desc"])} - named)]
+    if len(kept) < len(stay) and not any(e["type"] == "layout_reference" for e in kept):
+        kept.append({"type": "layout_reference", "desc": "Everything else in image 1: its subjects, background and "
+                                                         "framing."})
+    out["content_that_stay_the_same"] = kept
+
+
+def ideogram_instruction(value, source=""):
     """Ideogram's image-to-image instruction caption: {"instruction_caption": {high_level_instruction, then the four
     lists of {type, desc}}}, in the verifier's order (target_canvas and other keys left out)."""
     inner = value.get("instruction_caption") if isinstance(value.get("instruction_caption"), dict) else value
@@ -774,6 +1055,7 @@ def ideogram_instruction(value):
     if not out["high_level_instruction"] and not out["content_change_instructions"] \
             and not out["style_change_instructions"]:
         raise ValueError("the writer's Ideogram instruction has no change in it")
+    _no_invented_people(out, source)
     return {"instruction_caption": out}
 
 
@@ -796,7 +1078,7 @@ def tidy_ideogram(text, edit=False, aspect="", source=""):
     """The writer's Ideogram caption, put in order and laid out to be read and edited in the prompt box (the
     extension sends it minified)."""
     value = load_json_object(text)
-    return layout(ideogram_instruction(value) if edit else ideogram_caption(value, aspect, source))
+    return layout(ideogram_instruction(value, source) if edit else ideogram_caption(value, aspect, source))
 
 
 CHARACTER_KEYS = ("name", "summary", "appearance", "style", "avoid")

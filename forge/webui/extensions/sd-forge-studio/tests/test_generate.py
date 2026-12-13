@@ -110,7 +110,7 @@ class Generate(unittest.TestCase):
             self.assertEqual(peak > -40, loud, f'sound={sound}: peak {peak} dB')
 
     def test_fast_extension_ignores_expensive_postprocessing_defaults(self):
-        settings={'Quality':'720p - best','Smooth motion: 32 fps (FILM)':True,'Enlarge the finished video':'4x'}
+        settings={'Quality':'720p - best','Smooth motion: double the frame rate (FILM)':True,'Enlarge the video':'4x'}
         with patch.object(generate,'_ui_defaults',return_value=lambda label,default:settings.get(label,default)):
             request=generate.submit('gen','continue',prompt='Continue the shot',seconds=1.25,fast=True,sound=False,
                                     start={'web':self.web,'seconds':.5},width=1920,height=1080,fps=24)

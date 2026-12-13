@@ -28,6 +28,7 @@ class Flux3Script(scripts.Script):
     def ui(self, is_img2img):
         tab = "img2img" if is_img2img else "txt2img"
         with gr.Accordion("FLUX 3", open=False, elem_id=f"{tab}_flux3_accordion"):
+            gr.HTML('<div class="fm-card" data-group="flux3"></div>')  # sd-forge-models fills it while FLUX 3 is missing
             gr.Markdown(
                 "Used only while a FLUX 3 checkpoint is selected. Choosing one sets Euler, 16 steps, CFG 1 "
                 "(the distilled Klein has no guidance) and 1024x1024; choosing another checkpoint brings your settings back.",

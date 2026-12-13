@@ -1,0 +1,77 @@
+{
+ "about": "The built-in single-view pose templates (tools/make_view_templates.py): each one is drawn on its own, full size, as a view of the chosen sheet's character (Drawn views).",
+ "views": [
+  {
+   "name": "face",
+   "label": "Face close-up",
+   "file": "views/face.png",
+   "pose": "Head and shoulders close-up facing the camera, eyes level with it",
+   "framing": "head",
+   "width": 1024,
+   "height": 1024
+  },
+  {
+   "name": "face-3q",
+   "label": "Face ¾",
+   "file": "views/face-3q.png",
+   "pose": "Head and shoulders close-up turned three-quarters to the left",
+   "framing": "head",
+   "width": 1024,
+   "height": 1024
+  },
+  {
+   "name": "face-profile",
+   "label": "Face profile",
+   "file": "views/face-profile.png",
+   "pose": "Head and shoulders close-up in profile facing left",
+   "framing": "head",
+   "width": 1024,
+   "height": 1024
+  },
+  {
+   "name": "body-front",
+   "label": "Body · front",
+   "file": "views/body-front.png",
+   "pose": "Full body, front view, standing straight with the arms a little away from the body",
+   "framing": "body",
+   "width": 832,
+   "height": 1216
+  },
+  {
+   "name": "body-side",
+   "label": "Body · side",
+   "file": "views/body-side.png",
+   "pose": "Full body, side view in profile facing left, standing straight",
+   "framing": "body",
+   "width": 832,
+   "height": 1216
+  },
+  {
+   "name": "body-back",
+   "label": "Body · back",
+   "file": "views/body-back.png",
+   "pose": "Full body, back view seen from behind, standing straight",
+   "framing": "body",
+   "width": 832,
+   "height": 1216
+  },
+  {
+   "name": "above",
+   "label": "From above",
+   "file": "views/above.png",
+   "pose": "Full body seen from a high camera above the character looking down at them: the head and shoulders large and near the camera at the top, the body getting smaller down to the feet on the floor, the character looking up at the camera, the arms by the sides",
+   "framing": "body",
+   "width": 832,
+   "height": 1216
+  },
+  {
+   "name": "below",
+   "label": "From below",
+   "file": "views/below.png",
+   "pose": "Full body seen from a low camera near the floor looking up at the character, a heroic low angle: the shoes large at the bottom edge, the legs long, the head small at the top of the picture, the character looking down at the camera, the arms by the sides",
+   "framing": "body",
+   "width": 832,
+   "height": 1216
+  }
+ ]
+}

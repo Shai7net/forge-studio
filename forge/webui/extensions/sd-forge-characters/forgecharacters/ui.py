@@ -5,6 +5,7 @@ import html
 import json
 import os
 import random
+import re
 import shutil
 import time
 
@@ -104,11 +105,12 @@ def _pil(path):
 
 
 def create(text, reference, template, count, seed, sheet_text_value, more=None, folder="", how_many=4, keep_turns=True,
-           model=None, upscale=None):
+           model=None, upscale=None, views=None):
     """Generator: (character box, status, sheets for the page). The page's main view shows the sheets drawn, with
     the frog over it while they are drawn. `more` (uploads) and `folder` add pictures of the character: the best
     `how_many` of them all are picked (refs.py) and all go to the model, so the face comes out exact rather than
-    alike. `model`: FLUX 3 Klein or Ideogram 4.6; `upscale`: the HD views made of each sheet (parts.py)."""
+    alike. `model`: FLUX 3 Klein or Ideogram 4.6; `upscale`: the HD views made of each sheet (parts.py), `views`
+    the single-view templates drawn for "Drawn views"."""
     keep = gr.update()
     text = (text or "").strip()
     from . import refs
@@ -129,10 +131,11 @@ def create(text, reference, template, count, seed, sheet_text_value, more=None, 
         other = [m for m in ready if m != model]
         yield keep, status("error", f"{model} is not installed here." +
                            (f" Choose {other[0]} above." if other else
-                            " Install FLUX 3 Klein (FLUX 3 tab) or Ideogram 4.6 (its panel in txt2img).")), keep
+                            " Get it with ⬇ Models, beside the checkpoint at the top of the page.")), keep
         return
     upscale = upscale if upscale in parts.MODES else parts.HD
-    sheet.save_settings(model=model, upscale=upscale)
+    views = [v for v in (views or []) if parts.view_templates([v])] or [v["label"] for v in parts.view_templates()]
+    sheet.save_settings(model=model, upscale=upscale, views=views)
     template = template or sheet.default_template()
     idea = text  # the user's own words, kept with the character
     character = sheet.parse_character(text)
@@ -193,13 +196,14 @@ def create(text, reference, template, count, seed, sheet_text_value, more=None, 
                                    keep_turns=keep_turns is not False)
             stages = [("klein_load", 0 if loaded else parts.SECONDS["klein_load"])]
             stages += [(f"sheet{k}", 45 + 8 * len(pictures)) for k in range(count)]
-            stages += parts.plan(count, upscale, klein_loaded=True)
+            stages += parts.plan(count, upscale, klein_loaded=True, model=model, views=views)
         else:
             edit = not builtin
             caption = (sheet.ideogram_instruction(character, len(pictures[:4])) if edit
                        else sheet.ideogram_caption(character, views, len(pictures[:5])))
             prompt = json.dumps(caption, ensure_ascii=False, indent=1)
-            stages = [("ideogram", 45 + 38 * count)] + parts.plan(count, upscale, klein_loaded=False)
+            stages = [("ideogram", 45 + 38 * count)] + parts.plan(count, upscale, klein_loaded=False, model=model,
+                                                                  views=views)
         job = engines.Job(stages)
 
         def keep_sheet(k, picture):
@@ -213,6 +217,11 @@ def create(text, reference, template, count, seed, sheet_text_value, more=None, 
             for k, m in enumerate(list(made)):
                 m["views_ready"] = parts.make_views(m["path"], template, upscale, job, character, k, klein)
 
+        def drawn_of_all(klein=None):
+            for k, m in enumerate(list(made)):
+                m["views_ready"] = parts.draw_views(m["path"], template, job, character, k, model, pictures, views,
+                                                    seed=m["seed"], klein=klein)
+
         def work():
             if model == engines.KLEIN:
                 job.stage("klein_load", "Loading FLUX 3 Klein…")
@@ -222,7 +231,9 @@ def create(text, reference, template, count, seed, sheet_text_value, more=None, 
                         job.stage(f"sheet{k}", f"FLUX 3 Klein draws sheet {k + 1} of {count}")
                         keep_sheet(k, engines.klein_draw(glue, engine, prompt, refs_, size[0], size[1], first + k,
                                                          job, on_step=job.part))
-                    if upscale != parts.OFF:
+                    if upscale == parts.DRAWN:
+                        drawn_of_all((glue, engine))
+                    elif upscale != parts.OFF:
                         engine.offload_all()
                         views_of_all((glue, engine) if upscale == parts.DETAIL else None)
                 return
@@ -231,7 +242,9 @@ def create(text, reference, template, count, seed, sheet_text_value, more=None, 
             for k, picture in enumerate(engines.ideogram_draw(caption, refs_, size[0], size[1], first, count, job,
                                                               edit=not builtin)):
                 keep_sheet(k, picture)
-            if upscale != parts.OFF:
+            if upscale == parts.DRAWN:
+                drawn_of_all(None)
+            elif upscale != parts.OFF:
                 if upscale == parts.DETAIL and engines.klein_glue() is not None:
                     job.stage("klein_detail_load", "Loading FLUX 3 Klein for the new detail…")
                     with engines.klein() as kl:
@@ -262,32 +275,43 @@ def create(text, reference, template, count, seed, sheet_text_value, more=None, 
         return
     took = engines.clock(time.time() - job.started)
     yield (keep, status("ok", f"{len(made)} sheet{'s' if len(made) > 1 else ''} drawn by {model} in {took}"
-                              f"{' with HD views' if upscale != parts.OFF else ''}: choose one on the right, name it "
+                              f"{' with drawn views' if upscale == parts.DRAWN else ' with HD views' if upscale != parts.OFF else ''}"
+                              f": choose one on the right, name it "
                               f"and save it.{note}"), _results_json(made))
 
 
-def make_views_for(target, mode):
+def make_views_for(target, mode, model=None, views=None):
     """Generator: (status, views for the page). The HD views of the sheet shown on the right: a saved character
-    ({"id"}) or a sheet just drawn ({"work"})."""
+    ({"id"}) or a sheet just drawn ({"work"}). "Drawn views" are drawn by `model` (the tab's choice), `views` the
+    single-view templates."""
     keep = gr.update()
     try:
         target = json.loads(target or "{}")
     except ValueError:
         target = {}
     mode = target.get("mode") or mode  # the page's "✨ Add new detail" asks for it whatever the choice on the left
-    mode = mode if mode in (parts.HD, parts.DETAIL) else parts.HD
+    mode = mode if mode in (parts.HD, parts.DETAIL, parts.DRAWN) else parts.HD
+    photos, seed = [], 0
     if target.get("id"):
         c = library.load(LIBRARY_DIR, target["id"])
         if c is None:
             yield status("error", "Choose a character first."), keep
             return
         sheet_path, template, character = c["sheet"], c.get("template_path") or BUILTIN_TEMPLATE, c.get("character", {})
+        photos = [p for p in [c.get("reference_path")] + list(c.get("references_paths") or []) if p]
+        seed = int(c.get("seed") or 0)
     else:
         sheet_path = os.path.realpath(str(target.get("work") or ""))
         if not sheet_path.startswith(os.path.realpath(WORK_DIR)) or not os.path.isfile(sheet_path):
             yield status("error", "This sheet is no longer there: draw it again."), keep
             return
         template, character = target.get("template") or BUILTIN_TEMPLATE, target.get("character") or {}
+        photos = [p for p in [target.get("reference")] + list(target.get("references") or [])
+                  if isinstance(p, str) and os.path.isfile(p)]
+        seed = int(re.sub(r"\D", "", os.path.basename(sheet_path)) or 0) % 2 ** 31
+    if mode == parts.DRAWN:
+        yield from _draw_views_for(target, sheet_path, template, character, photos, model, views, seed)
+        return
     detail = mode == parts.DETAIL and engines.klein_glue() is not None
     from modules import shared
     glue = engines.klein_glue()
@@ -316,6 +340,48 @@ def make_views_for(target, mode):
     payload = dict(api.views_json(parts.folder_of(sheet_path)) or {}, nonce=time.time(), target=target)
     yield (status("ok", f"{len(out['result']['views'])} HD views made in {engines.clock(time.time() - job.started)}: "
                         "◀ ▶ on the picture goes through them."), json.dumps(payload, ensure_ascii=False))
+
+
+def _draw_views_for(target, sheet_path, template, character, photos, model, views, seed=0):
+    """make_views_for's "Drawn views": each chosen view drawn on its own by `model`."""
+    keep = gr.update()
+    ready = engines.available()
+    model = model if model in ready else (ready[0] if ready else None)
+    if model is None:
+        yield status("error", "The views are drawn by FLUX 3 Klein or Ideogram 4.6. Get one with ⬇ Models, beside the "
+                              "checkpoint at the top of the page."), keep
+        return
+    views = [v for v in (views or []) if parts.view_templates([v])] or [v["label"] for v in parts.view_templates()]
+    from modules import shared
+    glue = engines.klein_glue()
+    loaded = bool(glue and glue.active(shared.sd_model))
+    job = engines.Job(parts.plan(1, parts.DRAWN, klein_loaded=loaded, model=model, views=views))
+    from modules.call_queue import queue_lock
+    yield status("busy", "Waiting for Forge to be free…"), keep
+    with queue_lock:
+        def work():
+            if model == engines.KLEIN:
+                job.stage("klein_views_load", "Loading FLUX 3 Klein…")
+                with engines.klein() as kl:
+                    return parts.draw_views(sheet_path, template, job, character, 0, model, photos, views, seed,
+                                            klein=kl)
+            return parts.draw_views(sheet_path, template, job, character, 0, model, photos, views, seed)
+
+        for out in run_job(job, work):
+            if "error" in out or "result" in out:
+                break
+            yield status_job(job), keep
+    error = out.get("error")
+    if error is not None:
+        yield (status("" if isinstance(error, engines.Stopped) else "error",
+                      "Stopped." if isinstance(error, engines.Stopped) else f"Drawing the views failed: {error}"), keep)
+        return
+    from . import api
+    payload = dict(api.views_json(parts.folder_of(sheet_path)) or {}, nonce=time.time(), target=target)
+    n = len(out["result"]["views"])
+    yield (status("ok", f"{n} view{'s' if n > 1 else ''} drawn by {model} in "
+                        f"{engines.clock(time.time() - job.started)}: ◀ ▶ on the picture goes through them."),
+           json.dumps(payload, ensure_ascii=False))
 
 
 # ---------------------------------------------------------------------- library
@@ -433,16 +499,34 @@ MODEL_INFO = ("FLUX 3 Klein follows the pose template's skeletons closely and ke
               "photos. Ideogram 4.6 turns every head to its own angle and draws clean, even sheets. Either one "
               "works whatever checkpoint is selected at the top of the page.")
 HD_INFO = ("HD: the whole sheet twice as large, and every view in it (front, side, back, each head, the "
-           "close-up) cut out and enlarged by R-ESRGAN, about a minute a sheet. HD + new detail: FLUX 3 Klein then "
+           "close-up) cut out and enlarged by NVIDIA RTX Video Super Resolution (R-ESRGAN without an RTX card), about a "
+           "minute a sheet. HD + new detail: FLUX 3 Klein then "
            "draws each view again over its enlarged self, for real detail in the face and the clothes (about seven"
-           " minutes a sheet).")
+           " minutes a sheet). Drawn views: every view chosen below drawn on its own at full size by the model "
+           "chosen above, from a pose template with a single skeleton, the sheet showing it the character: real "
+           "detail in every view (FLUX 3 Klein about 1:45 a view, Ideogram 4.6 about a minute).")
+
+
+def remembered_model():
+    """The model last drawn with (read at every page load, not once when Forge starts)."""
+    ready = engines.available()
+    saved = sheet.settings().get("model")
+    return saved if saved in ready else (ready[0] if ready else engines.KLEIN)
+
+
+def remembered_upscale():
+    saved = sheet.settings().get("upscale")
+    return saved if saved in parts.MODES else parts.DRAWN
+
+
+def remembered_views():
+    """The views last chosen for "Drawn views" (all of them at first)."""
+    labels = [v["label"] for v in parts.view_templates()]
+    saved = [v for v in sheet.settings().get("views") or [] if v in labels]
+    return saved or labels
 
 
 def build():
-    saved = sheet.settings()
-    ready = engines.available()
-    model_value = saved.get("model") if saved.get("model") in ready else (ready[0] if ready else engines.KLEIN)
-    upscale_value = saved.get("upscale") if saved.get("upscale") in parts.MODES else parts.HD
     with gr.Blocks(analytics_enabled=False) as tab:
         with gr.Tabs(elem_id="ch_tabs"):
             with gr.TabItem("🎭 Characters", id="characters", elem_id="ch_tab_characters"):
@@ -450,9 +534,12 @@ def build():
                     with gr.Column(scale=4, elem_id="ch_create_col"):
                         gr.Markdown(INTRO, elem_classes=["ch-intro"])
                         with gr.Group(elem_id="ch_model_box"):
-                            model = gr.Radio(list(engines.MODELS), value=model_value, label="Drawn by",
+                            model = gr.Radio(list(engines.MODELS), value=remembered_model, label="Drawn by",
                                              elem_id="ch_model")
                             gr.Markdown(MODEL_INFO, elem_classes=["ch-note"])
+                            # sd-forge-models fills it while neither of the two is installed
+                            gr.HTML('<div class="fm-card" data-group="flux3" data-unless="ideogram" '
+                                    'data-why="It draws the characters and their sheets."></div>')
                         character = gr.Textbox(label="The character: who you want, in any language (🌐 writes it as a "
                                                      "character; Create does it too)", lines=6, elem_id="ch_character")
                         with gr.Row(elem_id="ch_pictures_row"):
@@ -484,8 +571,11 @@ def build():
                                 count = gr.Slider(1, 4, value=1, step=1, label="Sheets to draw (choose the best)",
                                                   elem_id="ch_count")
                                 seed = gr.Number(value=-1, precision=0, label="Seed (-1: random)", elem_id="ch_seed")
-                            upscale = gr.Radio(list(parts.MODES), value=upscale_value, label="HD views of every sheet",
+                            upscale = gr.Radio(list(parts.MODES), value=remembered_upscale, label="HD views of every sheet",
                                                elem_id="ch_upscale")
+                            views_pick = gr.CheckboxGroup([v["label"] for v in parts.view_templates()],
+                                                          value=remembered_views, elem_id="ch_views_pick",
+                                                          label="Views to draw (Drawn views)")
                             gr.Markdown(HD_INFO, elem_classes=["ch-note"])
                         with gr.Accordion("Advanced: the template and the sheet prompt", open=False,
                                           elem_id="ch_advanced"):
@@ -525,10 +615,10 @@ def build():
                 gr.HTML('<div id="ch_board" class="ch-board"></div>')
 
         create_btn.click(create, inputs=[character, reference, template, count, seed, sheet_text, more, folder, how_many,
-                                         keep_turns, model, upscale],
+                                         keep_turns, model, upscale, views_pick],
                          outputs=[character, info, results_json])
         stop_btn.click(stop, outputs=[info], queue=False)
-        views_go.click(make_views_for, inputs=[views_target, upscale], outputs=[info, views_json])
+        views_go.click(make_views_for, inputs=[views_target, upscale, model, views_pick], outputs=[info, views_json])
         sel_go.click(select_character, inputs=[selected], outputs=[model_view])
         edit_go.click(edit_character, inputs=[selected], outputs=[character, reference, template, info])
         make_model_btn.click(make_model, inputs=[selected, detail], outputs=[info, model_view])

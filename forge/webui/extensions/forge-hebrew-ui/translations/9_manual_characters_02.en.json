@@ -11,7 +11,7 @@
  },
  {
   "i": 2,
-  "en": "HD: the whole sheet twice as large, and every view in it (front, side, back, each head, the close-up) cut out and enlarged by R-ESRGAN, about a minute a sheet. HD + new detail: FLUX 3 Klein then draws each view again over its enlarged self, for real detail in the face and the clothes (about seven minutes a sheet).",
+  "en": "HD: the whole sheet twice as large, and every view in it (front, side, back, each head, the close-up) cut out and enlarged by NVIDIA RTX Video Super Resolution (R-ESRGAN without an RTX card), about a minute a sheet. HD + new detail: FLUX 3 Klein then draws each view again over its enlarged self, for real detail in the face and the clothes (about seven minutes a sheet). Drawn views: every view chosen below drawn on its own at full size by the model chosen above, from a pose template with a single skeleton, the sheet showing it the character: real detail in every view (FLUX 3 Klein about 1:45 a view, Ideogram 4.6 about a minute).",
   "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
  },
  {
@@ -117,6 +117,56 @@
  {
   "i": 23,
   "en": "HD + new detail",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 24,
+  "en": "Drawn views",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 25,
+  "en": "Views to draw (Drawn views)",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 26,
+  "en": "Face close-up",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 27,
+  "en": "Face ¾",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 28,
+  "en": "Face profile",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 29,
+  "en": "Body · front",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 30,
+  "en": "Body · side",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 31,
+  "en": "Body · back",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 32,
+  "en": "From above",
+  "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
+ },
+ {
+  "i": 33,
+  "en": "From below",
   "ctx": "[t] Characters tab (sd-forge-characters, forgecharacters/ui.py) 2026-12-11"
  }
 ]

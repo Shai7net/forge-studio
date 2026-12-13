@@ -1,0 +1,38 @@
+[
+ {
+  "i": 0,
+  "text": "The person in your video becomes the character in your picture: the motion, the face's expressions, the camera and the background stay. A picture of several people: choose one, or 'Everyone in the picture'. The prompt is optional: how the character looks (clothes, hair) helps; never a dance style or an occasion (waltz, wedding): the model dresses the character for it.",
+  "html": "<p>The person in your video becomes the character in your picture: the motion, the face's expressions, the camera and the background stay. A picture of several people: choose one, or 'Everyone in the picture'. The prompt is optional: how the character looks (clothes, hair) helps; never a dance style or an occasion (waltz, wedding): the model dresses the character for it.</p>",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 1,
+  "text": "The picture above replaces Person to replace, described by the main prompt. Add a picture for each other person (press Find the people for their numbers) and describe how it looks: hair, face, clothes, colours. MiniMax-H3 draws them all in one run; Wan 2.2 takes one more pass for each.",
+  "html": "<p>The picture above replaces <em>Person to replace</em>, described by the main prompt. Add a picture for each other person (press <strong>Find the people</strong> for their numbers) and <strong>describe how it looks</strong>: hair, face, clothes, colours. MiniMax-H3 draws them all in one run; Wan 2.2 takes one more pass for each.</p>",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 2,
+  "text": "The people in your video stay as filmed; the place around them becomes a new one. Describe the new place in the prompt: the ground, what is behind and the sky (a sunny tropical beach, white sand, turquoise sea and palm trees behind), or add a picture of it. MiniMax-H3 draws the place around the people and puts its light and shadows on them. Wan 2.2 is the long way, for a glowing place such as lava: FLUX 3 Klein keyframes, finishing passes (stones under the feet, heat, embers) and Preview a frame.",
+  "html": "<p>The people in your video stay as filmed; the place around them becomes a new one. <strong>Describe the new place in the prompt</strong>: the ground, what is behind and the sky (<em>a sunny tropical beach, white sand, turquoise sea and palm trees behind</em>), or add a picture of it. MiniMax-H3 draws the place around the people and puts its light and shadows on them. <strong>Wan 2.2</strong> is the long way, for a glowing place such as lava: FLUX 3 Klein keyframes, finishing passes (stones under the feet, heat, embers) and <strong>Preview a frame</strong>.</p>",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 3,
+  "text": "Change one thing in your video: replace it (a coat, a cup, a car), add something new (a hat, a bicycle by the wall) or remove it. Add the video, paint over the thing on the frame, and describe the new one in the prompt or add its picture. The thing is followed through the video (SAM 2.1), and everything outside it stays as filmed.",
+  "html": "<p>Change one thing in your video: <strong>replace</strong> it (a coat, a cup, a car), <strong>add</strong> something new (a hat, a bicycle by the wall) or <strong>remove</strong> it. Add the video, paint over the thing on the frame, and describe the new one in the prompt or add its picture. The thing is followed through the video (SAM 2.1), and everything outside it stays as filmed.</p>",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 4,
+  "text": "Choose Wan, LTX, or MiniMax-H3. Model selection loads efficient defaults automatically. Replace video chooses between MiniMax-H3 and Wan 2.2 in its own tab, and Phantom uses its dedicated Wan model. Ingredients draws one first frame of all the pictures with an installed FLUX 3 Klein (the image checkpoint stays as chosen), then the chosen video model animates it; without FLUX 3 it uses Phantom.",
+  "html": "<p>Choose Wan, LTX, or MiniMax-H3. Model selection loads efficient defaults automatically. Replace video chooses between MiniMax-H3 and Wan 2.2 in its own tab, and Phantom uses its dedicated Wan model. Ingredients draws one first frame of all the pictures with an installed FLUX 3 Klein (the image checkpoint stays as chosen), then the chosen video model animates it; without FLUX 3 it uses Phantom.</p>",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ },
+ {
+  "i": 5,
+  "text": "MiniMax-H3's license does not cover the EU, the UK, South Korea and the USA, neither for using it nor for showing what it makes. Wan 2.2 has no such limit, but it cannot change an object.",
+  "html": "<p>MiniMax-H3's <a href=\"https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE\" target=\"_blank\">license</a> does not cover the EU, the UK, South Korea and the USA, neither for using it nor for showing what it makes. Wan 2.2 has no such limit, but it cannot change an object.</p>",
+  "ctx": "[t] Video Studio, Replace video (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-12)"
+ }
+]

@@ -428,7 +428,7 @@ class LtxContracts(unittest.TestCase):
         self.assertFalse(wan[6]['visible'])
         self.assertTrue(wan[7]['visible'])
         minimax = callback(h3.DEFAULT_PRESET)
-        self.assertEqual([minimax[i]['value'] for i in (0, 1, 2, 5)], [20, 12.0, 1.0, 'euler'])
+        self.assertEqual([minimax[i]['value'] for i in (0, 1, 2, 5)], [8, 12.0, 1.0, 'euler'])
         self.assertEqual(minimax[4]['choices'], list(h3.QUALITY))
         self.assertFalse(minimax[0]['interactive'])
         self.assertFalse(minimax[11]['visible'])

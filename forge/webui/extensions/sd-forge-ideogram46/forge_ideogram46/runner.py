@@ -39,7 +39,9 @@ class Runner:
         self.cancel_event.set()
         return {"cancelled": True}
 
-    def run(self, request, references=(), mask=None, loras=(), on_progress=None):
+    def run(self, request, references=(), mask=None, loras=(), on_progress=None, items=None):
+        """`items`: [{prompt, width, height}], several pictures with their own prompts and sizes in this one job
+        (the model loads once): the request's prompt and size are then not used."""
         request = request.validated(references, mask)
         components = models.components()
         if not models.status()["runtime_installed"]:
@@ -65,7 +67,7 @@ class Runner:
                 mask.convert("L").save(mask_path)
             payload = {"request": asdict(request), "seed": seed, "references": ref_paths,
                        "mask": mask_path, "loras": list(loras), "components": components,
-                       "output_dir": str(jobdir / "out")}
+                       "output_dir": str(jobdir / "out"), "items": list(items or [])}
             job = jobdir / "request.json"
             job.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
             env = os.environ.copy()

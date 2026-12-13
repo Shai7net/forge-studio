@@ -71,14 +71,15 @@ def tidy_jobs(keep=30):
         shutil.rmtree(old, ignore_errors=True)
 
 
-def generate(request, references=(), mask=None, loras=(), manage_forge_job=True, p=None):
+def generate(request, references=(), mask=None, loras=(), manage_forge_job=True, p=None, items=None):
     from modules.call_queue import queue_lock
     from modules import shared
     request = request.validated(references, mask)
     resolved_loras = resolve_loras(loras)
 
     def run():
-        shared.state.job_count = request.count
+        count = len(items) if items else request.count
+        shared.state.job_count = count
         shared.state.job_no = 0
         shared.state.sampling_step = 0
         shared.state.sampling_steps = request.steps
@@ -87,13 +88,13 @@ def generate(request, references=(), mask=None, loras=(), manage_forge_job=True,
         def update(progress):
             shared.state.textinfo = "Ideogram 4.6: " + progress.get("stage", "starting")
             if "image" in progress:
-                shared.state.job_no = max(0, min(request.count - 1, int(progress["image"]) - 1))
+                shared.state.job_no = max(0, min(count - 1, int(progress["image"]) - 1))
             if "step" in progress:
                 shared.state.sampling_step = int(progress["step"])
             if shared.state.interrupted or shared.state.skipped or shared.state.stopping_generation:
                 runner.cancel()
 
-        response = runner.run(request, references, mask, resolved_loras, update)
+        response = runner.run(request, references, mask, resolved_loras, update, items=items)
         try:
             return keep_like_forge(response, request, p)
         finally:

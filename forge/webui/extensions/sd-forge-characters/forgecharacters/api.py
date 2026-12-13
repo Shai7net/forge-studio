@@ -41,11 +41,12 @@ def _err(message, status=400):
 
 
 def views_json(folder):
-    """The HD views of a sheet for the page: {mode, sheet (the large one), views: [{name, label, url}]}, or None."""
+    """The views of a sheet for the page: {mode, model (drawn views: the model that drew them), sheet (the large one),
+    views: [{name, label, url}]}, or None."""
     data = parts.read(folder) if folder and os.path.isdir(folder) else None
     if not data or not data.get("views"):
         return None
-    return {"mode": data.get("mode"), "sheet": url_of(os.path.join(folder, data["sheet"])),
+    return {"mode": data.get("mode"), "model": data.get("model"), "sheet": url_of(os.path.join(folder, data["sheet"])),
             "views": [{"name": v["name"], "label": v["label"], "url": url_of(os.path.join(folder, v["file"]))}
                       for v in data["views"]]}
 

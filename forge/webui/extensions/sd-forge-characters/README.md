@@ -1,8 +1,9 @@
 # Characters
 
 A character manager and a storyboard for Forge: describe a character in any language (or give a reference picture),
-get a consistent **character sheet** drawn by FLUX 3 Klein or Ideogram 4.6 over a pose template, with every view of
-it (front, side, back, each head, the close-up) in HD on its own, keep your characters in
+get a consistent **character sheet** drawn by FLUX 3 Klein or Ideogram 4.6 over a pose template, with the character
+drawn again at full size in every pose you choose (a face close-up, ¾ and profile, the body from the front, the side
+and the back, from above and from below), keep your characters in
 **projects**, and send them anywhere: Video Studio's **Ingredients to Video** and **Image to Video**, **FIBO /
 FLUX 3 native controls**, **img2img**, **Inpaint**. The **🎬 Storyboard** sub-tab plans a film or a series as folders
 (episodes, scenes, shots) whose pictures and words go out in one press, and whose results come back into the shot.
@@ -22,23 +23,30 @@ does the character you click in **My characters** under it.
 3. Optional: a **Reference picture** - the character is made from it (with or without words).
 4. **Pose template**: the layout of the sheet. The built-in one is an OpenPose sheet (front, side and back with arms
    out, three rows of heads turning, a big close-up). **Make this template the default** keeps your own.
-5. **Sheets to draw**: 1-4 versions with consecutive seeds. **HD views of every sheet**: *Off*, *HD* (the sheet twice
-   as large and every view cut out and enlarged by R-ESRGAN 4x+, about a minute a sheet) or *HD + new detail* (FLUX 3
-   Klein then draws each view again over its enlarged self at a low strength, for real detail in the face and the
-   clothes, about seven minutes a sheet). While it works the frog spins over the main view with the share done and the time
+5. **Sheets to draw**: 1-4 versions with consecutive seeds. **HD views of every sheet**: *Off*, *Drawn views* (the
+   default: every view chosen in **Views to draw** drawn on its own at full size by the model chosen above, from a pose
+   template with a single skeleton, the sheet showing the model the character; Ideogram 4.6 about a minute a view in
+   one job, FLUX 3 Klein about 1:45 a view), *HD* (the sheet twice
+   as large and every view cut out and enlarged by RTX Video Super Resolution, R-ESRGAN 4x+ without an RTX card, about
+   a minute a sheet) or *HD + new detail* (FLUX 3 Klein then draws each view again over its enlarged self at a low
+   strength, for real detail in the face and the clothes, about seven minutes a sheet). While it works the frog spins over the main view with the share done and the time
    left; **⏹ Stop** ends it after the current step (the sheets already drawn stay). The sheets show in the main view;
    click the one to keep, name it, choose or type a **Project** and press **💾 Save to my characters** (its HD views
    are saved with it).
 6. **The views**: ◀ ▶ on the picture, the arrow keys, a swipe or the strip under it go from the whole sheet to each
    view; **⤢ Full size** opens it large (◀ ▶ there too), **⬇ Download** saves it. Dragging or sending sends the view
-   shown. A sheet without views gets them with **🔍 Make HD views**, and HD views get **✨ Add new detail** later.
+   shown. Any sheet gets drawn views with **🎨 Draw the views** (the model and the views chosen on the left), a
+   sheet without views gets HD views with **🔍 Make HD views**, and HD views get **✨ Add new detail** later.
 7. **My characters** (under the main view): all projects or one, search. Click one to see it in the main view: rename
    it, move it to another project, **✏️ Draw new versions** (it goes back into the create column) or **🗑 Delete**
    (it moves to `output/characters/_trash`, nothing is erased).
 8. **Send to** (under the main view), for the sheet shown: **🎬 Ingredients to Video**, **🖼 Image to Video**,
-   **🧩 FIBO / FLUX 3 native**, **🖌 img2img**, **🩹 Inpaint**, or **🗂 Add to a shot…** of the storyboard. For a
-   video, write what it does (any language, optional): it is written as a Wan (or LTX) prompt that names the
-   character as "the ... from picture 1"; without words a plain prompt is made of the character.
+   **🔁 Replace a character**, **🧩 FIBO / FLUX 3 native**, **🖌 img2img**, **🩹 Inpaint**, or **🗂 Add to a shot…**
+   of the storyboard. For a video, write what it does (any language, optional): it is written as a Wan (or LTX)
+   prompt that names the character as "the ... from picture 1"; without words a plain prompt is made of the
+   character. **🔁 Replace a character** sends the whole-body front view as the picture, the character's description
+   as the prompt, and its front, side and back views with it (the drawn views, or the HD views cut from the sheet):
+   Video Studio gives each part of the video the view that matches the way the person faces.
 9. Drag: a character (its tile or the big sheet) can be dragged onto any picture box of Forge, or onto a shot.
 10. **🧊 A 3D model of the chosen character** (left, under Create): Simulation 360's Hunyuan3D-2 builds a textured
    model of the sheet's front view (about 3 minutes); **🌍** stands it in Simulation 360.
@@ -100,9 +108,18 @@ like.
   than handing Ideogram the pose sheet as a picture; on a template of your own the template is image 1 and an edit
   caption turns its skeletons into the character (pictures of the character are images 2-5). All the sheets of one
   press are one worker job (the model loads once, about 80 s, then about 40 s a sheet).
+- The drawn views (`parts.draw_views`, templates made by `tools/make_view_templates.py` from a 3D skeleton in
+  OpenPose's colors, `templates/views.json`): FLUX 3 Klein draws each one from the sheet's matching figure (front,
+  side or back, cut out and enlarged: from the whole sheet it copied a second figure into the low angle), a close-up
+  of the sheet's face, up to two photos of the person and the view's skeleton last, at the template's size (16 steps).
+  The two angle views hang the arms by the sides, since held-out arms made Klein draw the angle as a second figure.
+  Ideogram 4.6 has no skeleton input: each view is a caption of its own (the pose in words, one figure in a box of the
+  view's shape) with the whole sheet as image 1 and its face as image 2, and all the views are one worker job
+  (`items`: a prompt and size per picture, the model loaded once).
 - The HD views (`forgecharacters/parts.py`): the view boxes come from `templates/pose-sheet.json` for the built-in
   template, from a `<template>.json` next to a template of your own, or else each skeleton is found as a blob of its
-  own. Each view is cut a little wider than its box and enlarged to 1536 px on its long side by R-ESRGAN 4x+;
+  own. Each view is cut a little wider than its box and enlarged to 1536 px on its long side by NVIDIA RTX Video Super
+  Resolution (R-ESRGAN 4x+ on a computer without an RTX card), one pass of the model and Lanczos for the rest;
   *new detail* is Klein img2img over it (about 1 MP, strength 0.35, 6 steps, the character's appearance and style
   plus the view's pose), pasted back into the large sheet with a soft edge.
 - Why the video keeps the character: Phantom (Video Studio's other Ingredients way) kept the clothes of a stylized
@@ -128,7 +145,8 @@ output/characters/<project>/<name>/character.json   the character, the idea, the
                                    template.png     the template it was drawn on
                                    reference.png    the reference picture, when one was used
                                    reference-2.png …  more pictures of the character, when several were used
-                                   views/           the HD views: views.json, sheet-hd.png, 01-front.png …
+                                   views/           the views: views.json, sheet-hd.png, 01-front.png … (or
+                                                    01-face.png … for drawn views)
                                    model.glb        the 3D model, when one was made
                                    model-picture.png  the cut-out front view it was made of
 output/characters/_templates/   templates made default

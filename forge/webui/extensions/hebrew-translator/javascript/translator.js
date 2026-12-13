@@ -61,7 +61,8 @@
         fibo: "FIBO 2.0 (JSON מובנה)", fibo_edit: "עריכה ב-FIBO 2.0",
         character: "דמות לגיליון דמות (JSON)", wan_ingredients: "וידאו Wan מתמונות רכיבים",
         ltx_t2v: "וידאו LTX מטקסט (עם סאונד)", ltx_i2v: "וידאו LTX מתמונה (עם סאונד)",
-        ltx_ingredients: "וידאו LTX מתמונות רכיבים (עם סאונד)", wan_replace: "החלפת דמות (Wan Animate)", first_frame: "הפריים הראשון של וידאו (FLUX)",
+        ltx_ingredients: "וידאו LTX מתמונות רכיבים (עם סאונד)", wan_replace: "החלפת דמות בווידאו",
+        video_place: "החלפת סביבה בווידאו", video_object: "החלפה או הוספה של אובייקט בווידאו", first_frame: "הפריים הראשון של וידאו (FLUX)",
         ideogram: "Ideogram 4.6 (JSON מובנה)", ideogram_edit: "עריכה ב-Ideogram 4.6 (הוראות JSON)",
     };
     // Material Icons "thumb_up" (Apache 2.0); thumb down is the same turned over

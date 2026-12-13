@@ -116,7 +116,8 @@
         } else {
             for (const e of kids) qs.append(e);   // back in their own order
         }
-        qs.classList.toggle('ws-empty', !qs.children.length);
+        // (⬇ Models keeps a button of its own in this row, next to the checkpoint)
+        qs.classList.toggle('ws-empty', ![...qs.children].some((e) => !e.classList.contains('fm-open')));
         reserveTop();
     }
 

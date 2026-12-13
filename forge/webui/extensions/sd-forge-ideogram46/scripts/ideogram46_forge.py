@@ -1,11 +1,8 @@
 """Ideogram 4.6 inside Forge's checkpoint selector, prompt box, LoRA gallery and a small lower panel."""
 
-import json
 import os
 from pathlib import Path
-import subprocess
 import sys
-import threading
 
 import gradio as gr
 
@@ -13,45 +10,12 @@ EXT_DIR = Path(__file__).resolve().parent.parent
 if str(EXT_DIR) not in sys.path:
     sys.path.insert(0, str(EXT_DIR))
 
-from forge_ideogram46 import HOME_DIR, python_executable  # noqa: E402
 from forge_ideogram46 import glue, models  # noqa: E402
 from forge_ideogram46.runner import runner  # noqa: E402
 from modules import script_callbacks, scripts, shared  # noqa: E402
 
-_setup_lock = threading.Lock()
-
 if os.environ.get("IDEOGRAM46_DISABLE") != "1":
     glue.install()
-
-
-def status():
-    return json.dumps({**models.status(), "job": runner.status()}, indent=2, ensure_ascii=False)
-
-
-def setup(action):
-    if not _setup_lock.acquire(blocking=False):
-        raise gr.Error("Ideogram setup is already running")
-    try:
-        log = HOME_DIR / "logs" / "setup-latest.log"
-        log.parent.mkdir(parents=True, exist_ok=True)
-        script = EXT_DIR / "forge_ideogram46" / "setup_runtime.py"
-        command = [str(python_executable()), str(script), action]
-        if not python_executable().is_file():
-            raise gr.Error("Install the isolated FIBO runtime first; Ideogram reuses it without touching Forge")
-        env = os.environ.copy()
-        for key in ("PYTHONPATH", "PYTHONHOME"):
-            env.pop(key, None)
-        env["PYTHONUTF8"] = "1"
-        with log.open("w", encoding="utf-8") as stream:
-            result = subprocess.run(command, cwd=str(HOME_DIR), env=env, stdout=stream,
-                                    stderr=subprocess.STDOUT,
-                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        if result.returncode:
-            tail = log.read_text(encoding="utf-8", errors="replace")[-2500:]
-            raise gr.Error(f"Ideogram setup failed. See {log}\n{tail}")
-        return status()
-    finally:
-        _setup_lock.release()
 
 
 class Ideogram46Script(scripts.Script):
@@ -103,21 +67,8 @@ class Ideogram46Script(scripts.Script):
                         threshold = gr.Slider(0, 255, value=15, step=0.5, label="Change threshold")
                         blur = gr.Slider(0, 64, value=8, step=0.5, label="Detection blur")
                         feather = gr.Slider(0, 512, value=60, step=1, label="Edge feather")
-                ready = models.status()
-                if not (ready["runtime_installed"] and ready["model_ready"]):
-                    # only until Ideogram is installed: a new user needs the runtime and the license-gated weights
-                    with gr.Group(elem_id=f"{tab}_ideogram46_setup"):
-                        gr.Markdown(
-                            "**Ideogram 4.6 is not installed yet.** Accept the license at "
-                            "<https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy>, run `hf auth login`, then "
-                            "install the runtime and download the INT8 model (about 18 GiB, resumable, checked by "
-                            "SHA256).")
-                        with gr.Row():
-                            install = gr.Button("Install the runtime")
-                            download = gr.Button("Download the model")
-                        health = gr.Textbox(value=status(), lines=6, label="Ideogram 4.6 status", interactive=False)
-                    install.click(lambda: setup("install"), outputs=health)
-                    download.click(lambda: setup("download"), outputs=health)
+                # until Ideogram is here: sd-forge-models shows what is missing and fetches it (files and engine)
+                gr.HTML('<div class="fm-card" data-group="ideogram"></div>', elem_id=f"{tab}_ideogram46_setup")
         return [prompt_strength, reference_strength, *refs, mask, snapback, threshold, blur, feather, shade]
 
     def setup(self, p, prompt_strength, reference_strength, *args):

@@ -26,8 +26,8 @@ the same window.
 | | |
 |---|---|
 | **Newest image models** | FLUX 3 Image Klein, FIBO 2.0 and Ideogram 4.6 Dev (text in any language drawn right), picked from the normal checkpoint list next to SDXL and SD 1.5; the sampler, steps and CFG follow the model you choose |
-| **Video generation** | **Video Studio** with three engines. **Wan 2.2 14B**: text/image/first-and-last-frame video, longer videos from up to six pictures, *Ingredients to Video* (your characters and objects together in one video) and *Replace a character* (Wan 2.2 Animate). **LTX 2.3**: fast video with its own sound, video from words alone, and *Image + Audio to Video* (a picture that speaks or moves to your sound, recordings of any length). **MiniMax-H3 FL2V** (W4A8, 8 GB): text, image and first-and-last-frame video |
-| **Characters + Storyboard** | Describe a character in any language, or give a reference picture, and FLUX 3 Klein or Ideogram 4.6 draws a consistent character sheet over a pose template, with every pose of it (front, side, back, each head, the close-up) in HD on its own. One main view shows it, ◀ ▶ through the poses; send it straight to Ingredients to Video, Image to Video, FIBO / FLUX 3 native controls, img2img or Inpaint, make a 3D model of it, or stand it in a Simulation 360 world. The **Storyboard** plans a film or a series as folders (episodes, scenes, shots): a shot's characters and location go out with your words in one press, written as a prompt for that place, and what you make there comes back into the shot; the chosen takes go to the editor's timeline in order |
+| **Video generation** | **Video Studio** with three engines. **Wan 2.2 14B**: text/image/first-and-last-frame video, longer videos from up to six pictures, *Ingredients to Video* (your characters and objects together in one video) and *Replace video* (a filmed person becomes your character, or the place around the people changes). **LTX 2.3**: fast video with its own sound, video from words alone, and *Image + Audio to Video* (a picture that speaks or moves to your sound, recordings of any length). **MiniMax-H3** (W4A8, 8 GB): text, image and first-and-last-frame video, and *Replace video*, objects included |
+| **Characters + Storyboard** | Describe a character in any language, or give a reference picture, and FLUX 3 Klein or Ideogram 4.6 draws a consistent character sheet over a pose template, with every pose of it (front, side, back, each head, the close-up) in HD on its own. One main view shows it, ◀ ▶ through the poses; send it straight to Ingredients to Video, Image to Video, Replace a character (with its front, side and back views), FIBO / FLUX 3 native controls, img2img or Inpaint, make a 3D model of it, or stand it in a Simulation 360 world. The **Storyboard** plans a film or a series as folders (episodes, scenes, shots): a shot's characters and location go out with your words in one press, written as a prompt for that place, and what you make there comes back into the shot; the chosen takes go to the editor's timeline in order |
 | **Dialogue** | A scene's talking shots as rows: a face (picture or video) and how it speaks - words in any language (a voice is made), your own recording, or your own face acting the line. One lip engine per row, chosen for the face (FaceFusion EdTalk for people, Wav2Lip for animals and cartoons, LivePortrait for acting); the words placed where they are said inside the video; cuts; **Generate all** makes the rows and joins them into one clip of the scene. 👄 on the other tabs sends a picture or a video to the next row |
 | **Video editor** | **Forge Studio Editor** tab: a timeline editor in the spirit of CapCut, where generating, extending and repainting shots is part of the edit; an image workspace with layers and AI tools inside it (edit a picture, then animate it, without leaving the edit); captions, narration, music and effects; 224 GLSL transitions and 28 effects; exports in high quality. Its timeline opens under the result of every tab, so a good result is dragged straight into the edit. Right-click a picture to turn it into a video with any of the video models |
 | **Picture tools** | In the image workspace: inpaint and outpaint with Forge's own options (soft inpainting included) and **HakuImg**'s colour, curves, blur, sketch, pixel art, glow and lens effects with a live preview. HakuImg's own tab, and a **3D OpenPose editor** whose poses go straight into ControlNet units |
@@ -113,17 +113,21 @@ Everything is logged to `installer\install.log`.
 | Everything | ~98 GB | All of the above + SDXL (Juggernaut XL), more AnimateDiff and ControlNet (SDXL Union), FIBO 2.0, FLUX 3 |
 | Group by group | | Pick any of the 15 groups in `installer\models.json` |
 
-More later at any time with **`download-models.bat`**. Downloads resume where they stopped and are checked against
-their sha256.
+More later at any time from inside the interface: **⬇ Models**, beside the checkpoint at the top of the page. Every
+model says what it is for, its size, its files with their sources and licenses, and whether it is already here. One
+press downloads it with a progress bar, speed and time left; *Stop* keeps what came down and *Go on* continues from
+there, and a new checkpoint is in the list as soon as it arrives. `download-models.bat` does the same without the
+interface. Every file is checked against its sha256.
 
 **FLUX 3** is gated: its maker asks every user to accept the FLUX Kommunity License once on Hugging Face (a free
 account). When you choose FLUX 3, the installer does it with you in about a minute: it opens
 [its page](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy) (press *Agree and access repository*)
 and the page that makes a *Read* token, you paste the token (it is not shown), and it checks at once that the token
 works and that the license is accepted, saying which is missing. The token is then kept in this folder
-(`_cache\hf\token`, never uploaded anywhere) so `download-models.bat` and updates do not ask again; a Hugging Face
-login you already have on this PC is found by itself. Without a token FLUX 3 is skipped and everything else is
-downloaded (`download-models.bat -Models flux3` later, or `-HfToken hf_...` for scripts).
+(`_cache\hf\token`) and sent to huggingface.co only, so nothing asks for it again; a Hugging Face login you already
+have on this PC is found by itself. Without a token FLUX 3 is skipped and everything else is downloaded. Later,
+**⬇ Models** shows the same steps with one field for the token (scripts: `-HfToken hf_...`). **Ideogram 4.6** is
+gated in the same way, and the same token serves both.
 
 **FIBO 2.0** weights are licensed by Bria for non-commercial use (CC BY-NC 4.0).
 
@@ -195,6 +199,7 @@ Studio. To open the window again while it runs, start the shortcut again. The ad
 | **Wan 2.2** | Video Studio |
 | **LTX 2.3** | Video Studio (Models: *Download and set up this model*) |
 | **MiniMax-H3 FL2V · W4A8** | Video Studio (Models: *Download and set up this model*). [Its license](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) does not cover the EU, the UK, South Korea and the USA |
+| **MiniMax-H3 Ref2VA · W4A8** | Video Studio, *Replace video* (*Download the missing files* in that tab: 22.6 GB, or 13.5 GB when MiniMax-H3 is already here). The same license |
 
 **AnimateDiff and Deforum work with the previous generation of models (SD 1.5, and SDXL for Deforum).** Choose
 an SD 1.5 checkpoint for them; with FLUX 3 or FIBO selected they do not run (FIBO tells you so).
@@ -262,8 +267,8 @@ prompt box in any language and press 🌐: the writer turns it into Ideogram's o
 style and a box for every subject and line of text; img2img: an edit instruction - what changes, what stays). The
 panel under the settings takes up to five reference pictures and the edit options (an optional mask, Snapback that
 keeps the unchanged pixels exact); LoRAs come from the normal LoRA gallery. The picture is always the size set in
-Width / Height. The model is gated: accept the Ideogram 4.6 license on Hugging Face once, then the panel's buttons
-install the runtime (FIBO's environment first) and download the model (~18 GB, resumable).
+Width / Height. The model is gated: accept the Ideogram 4.6 license on Hugging Face once. **⬇ Models** then downloads
+it (~18 GB, resumable) and sets up its engine (FIBO's environment first).
 
 ### Video Studio (Wan 2.2, LTX 2.3 and MiniMax-H3)
 - **A friendlier tab**: the models as picture buttons, Quality as a list, a *Shape* card (9:16, 16:9, 1:1, 4:5,
@@ -288,9 +293,17 @@ install the runtime (FIBO's environment first) and download the model (~18 GB, r
   60...) is converted to the frame rate you chose first, so speed and length are kept.
 - Text to video, image to video, first + last frame, and up to six pictures joined into one longer video, each
   part with its own description.
-- *Replace a character*: the person in a video becomes the character in your picture; motion, expressions and
-  background stay.
-- Continue from the last frame, Refine (a video "Hires. fix"), FILM smoothing and Real-ESRGAN enlargement.
+- *Replace video*: everything that changes a filmed video, in one tab, up to 30 seconds. *Made with* chooses **Wan 2.2** or
+  **MiniMax-H3** (faster; its license does not cover the EU, the UK, South Korea and the USA).
+- *Replace video → Replace a character*: the person in a video becomes the character in your picture, up to four people
+  with a picture each; motion, expressions and background stay. A character sent from Characters comes with its front, side and back views, and each part of the
+  video uses the one that matches the way the person faces (someone walking away gets the back view).
+- *Replace video → Replace the environment*: the filmed people stay, and the place around them is drawn anew from words or
+  from a picture of it, and lights them.
+- *Replace video → Replace or add an object* (MiniMax-H3): paint over a thing on one frame and say or show what should be
+  there, add something new, or remove it. *Show what is found* shows what was understood before the long run.
+- Continue from the last frame, Refine (a video "Hires. fix"), FILM smoothing, and enlargement with RTX Video Super
+  Resolution (Real-ESRGAN without an RTX card).
 - Styles from the style list, `<lora:...>` tags for Wan LoRAs, and the 🎬 button under txt2img/img2img results
   that sends the picture to Video Studio.
 - *Ingredients to Video*: up to four pictures (people, animals, objects, or a character sheet from the Characters
@@ -305,8 +318,11 @@ install the runtime (FIBO's environment first) and download the model (~18 GB, r
 Describe a character in any language, or upload a reference picture, and the model you choose in the tab - **FLUX 3
 Klein** (it keeps a real face from photos) or **Ideogram 4.6** (every head turned to its own angle) - draws a
 consistent character sheet over a pose template: front, side, back, faces and a close-up, whatever checkpoint is
-selected at the top. **HD views** cut every pose out of the sheet and enlarge it (R-ESRGAN, about a minute a sheet),
-or also draw new detail into each one with FLUX 3 Klein (about seven minutes a sheet); ◀ ▶, the arrow keys or the
+selected at the top. **Drawn views** draw the character again, one picture per pose at full size, from pose
+templates with a single skeleton: a face close-up, ¾ and profile, the body from the front, the side and the back, from
+above and from below (choose which; Ideogram 4.6 about a minute a view, FLUX 3 Klein about 1:45). **HD views** instead
+cut every pose out of the sheet and enlarge it (NVIDIA RTX Video Super Resolution, R-ESRGAN without an RTX card, about
+a minute a sheet), or also draw new detail into each one with FLUX 3 Klein; ◀ ▶, the arrow keys or the
 strip under the picture go through them, full size and download included. While it works a frog spins over the
 view with the percent and the time left, and Stop ends it. The template is an
 OpenPose sheet that comes with the tab; use your own and make it the default if you like. The sheets just drawn and

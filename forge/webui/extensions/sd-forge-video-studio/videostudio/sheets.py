@@ -8,6 +8,7 @@ whole (the figures of a sheet share their colours: same clothes, same skin).
 
 Measured on the 3070 Laptop: BiRefNet on the card well under a second, on the processor ~20 s a picture.
 """
+import json
 import os
 
 import numpy as np
@@ -191,3 +192,42 @@ def split(path, matte_model, cpu=False):
     if close is not None:
         views.append(("close-up", crop(picture, close, scale)))
     return views
+
+
+# ---------------------------------------------------------------------- views sent from Characters
+
+# the character's views from Characters, by the way the body faces: the drawn views' names (templates/views.json)
+VIEW_ROLES = {"front": ("body-front", "front"), "side": ("body-side", "side"), "back": ("body-back", "back")}
+
+
+def _local_path(url, webui_dir):
+    """A picture's path from its URL on this page ("file=...", as Forge serves it, relative to `webui_dir`) or a
+    plain path; None if it is not a picture file here."""
+    from urllib.parse import unquote
+    path = str(url or "").strip()
+    if path.startswith("file="):
+        path = unquote(path[5:].split("?", 1)[0])
+    if not path:
+        return None
+    if not os.path.isabs(path):
+        path = os.path.join(webui_dir, path)
+    path = os.path.normpath(path)
+    ok = os.path.isfile(path) and os.path.splitext(path)[1].lower() in (".png", ".jpg", ".jpeg", ".webp")
+    return path if ok else None
+
+
+def character_views(value, webui_dir):
+    """{"front"|"side"|"back": path} from the JSON Characters sends to Replace a character ({"name", "views":
+    [{"name", "url"}]}): its drawn views (body-front ...) or the HD views cut from the sheet (front ...)."""
+    try:
+        data = json.loads(value) if isinstance(value, str) and value.strip() else (value or {})
+    except ValueError:
+        return {}
+    out = {}
+    for v in data.get("views") or []:
+        for role, names in VIEW_ROLES.items():
+            if v.get("name") in names and role not in out:
+                path = _local_path(v.get("url"), webui_dir)
+                if path:
+                    out[role] = path
+    return out

@@ -2,9 +2,11 @@
 
 import glob
 import hashlib
+import importlib.util
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import urllib.request
@@ -150,9 +152,18 @@ def film_model():
     return p if os.path.isfile(p) else None
 
 
+RTX_UPSCALER = "RTX Video Super Resolution"
+
+
 def upscaler_models():
+    """{name: what engine/post.py enlarges with}. NVIDIA's own video upscaler is first where its package is installed (it
+    comes with Forge Studio); it runs in this Python, and Real-ESRGAN x2 takes over if this card or driver refuses."""
     folder = os.path.join(WEBUI_DIR, "models", "RealESRGAN")
-    return {os.path.splitext(os.path.basename(p))[0]: p for p in sorted(glob.glob(os.path.join(folder, "*.pth")))}
+    found = {os.path.splitext(os.path.basename(p))[0]: p for p in sorted(glob.glob(os.path.join(folder, "*.pth")))}
+    if importlib.util.find_spec("nvvfx") is None:
+        return found
+    spare = next((p for n, p in found.items() if "x2plus" in n), next(iter(found.values()), ""))
+    return {RTX_UPSCALER: f"rtx|{sys.executable}|{spare}", **found}
 
 
 class Download:

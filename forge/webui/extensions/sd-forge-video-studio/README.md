@@ -12,7 +12,10 @@ Five sub-tabs, one **Generate video** button, and a visible **Video model** sele
 | | **➕ Last frame**: a second picture | a clip that starts on the first picture and ends on the last, doing what the prompt says in between |
 | | **➕ Another picture**: up to six | one part per pair of pictures (1→2, 2→3, …), all made in one run and joined into one video; each part can have its own description, and Length is per part |
 | **Ingredients to Video** | up to four pictures (people, a pet, an object, a place) and a prompt | a video with them in it, keeping their looks, doing what the prompt says (like Flow's Ingredients) |
-| **Replace a character** | a video and a picture of a character | the person in the video becomes the character: motion, expressions, camera and background stay |
+| **Replace video** | a video, and: | Wan 2.2 or MiniMax-H3 (the default once it is set up); everything that is not replaced stays as filmed |
+| ... **Replace a character** | a picture of a character (up to four) | the person in the video becomes the character: motion, expressions, camera and background stay |
+| ... **Replace the environment** | words or a picture of a place | the people stay, the place around them is drawn anew and lights them |
+| ... **Replace or add an object** | a few strokes of paint on a frame, and words or a picture | the thing under the paint is replaced or removed, or a new one is added there |
 | **Image + Audio to Video** | a picture, an audio recording and a scene prompt | LTX animates the picture to the recording and preserves the source audio in the output |
 
 ## The page (laid out 2026-11-26/27 from Shai's mock)
@@ -33,10 +36,60 @@ Five sub-tabs, one **Generate video** button, and a visible **Video model** sele
   The H3 qualities are named by area: *fast (about 350p)* and *sharper (about 480p)*.
 - The model is a radio now: other pages read it with `videoStudioModel()` (the 🌐 writer and Characters do).
 
+## Replace video
+
+One tab for everything that changes a filmed video, with three sub-tabs and one card of choices above them:
+
+* **Made with**: *Wan 2.2*, or *MiniMax-H3*, the default once its files are here. An object is always MiniMax-H3's. Its
+  license is stated beside the choice.
+* **Quality of the new video**: 480p, or 350p for a quick draft. The result is enlarged after.
+* **Speed**: 4 steps or 8, both with the Turbo Fusion LoRA.
+* **Download the missing files** gets what MiniMax-H3 needs for this tab: the reference model
+  (`Ref2VA W4A8`, 12.5 GB), the Turbo Fusion LoRA (`lightx2v/Minimax-H3-Turbo-Fusion`, 0.8 GB) and, for characters,
+  the character swap LoRA (0.16 GB). Its text encoder and VAE are shared with Text to Video.
+
+How it works with MiniMax-H3 (`engine/h3_edit.py`). The video is first read in Video Studio's own environment
+(`engine/animate.py prepare_edit`): who is where (DWPose), and the outline of the person, of everyone, or of the painted
+thing (SAM 2.1; RVM for soft hair). Then H3's reference model gets the filmed video twice: at half size as `<Video 1>`,
+which it watches, and as the latent it draws over, where a mask says what may change. The pictures are `<Picture 1>`,
+`<Picture 2>`, ... Outside the mask the result is the film itself, pixel for pixel. Up to 30 s in windows of 5 s; each
+window starts on the last 22 frames of the one before.
+
+* **A character**: all of them are drawn in one run. The outline that may change is wide, since the new one can have another
+  shape, hair or clothes. A side or back view (from Characters) is sent only when the video shows that side: shown one
+  it did not need, the model turned the head the wrong way. A second picture with no person chosen takes the next person
+  from the left. The prompt is optional; the outfit is taken from the picture.
+* **The environment**: everything but the people is drawn. Then the place is held still and the people alone are drawn for
+  three more steps, only to see how its light falls on them; the *filmed* people go back on top and take that light (broad
+  light on the whole person, fine light on the clothes, never fine light on a face). The copies can stand up
+  to ten pixels away, so each part is first brought back to where the film has it (`brought_over`). *Exactly as filmed* skips the light,
+  *Drawn again* keeps the model's own copies.
+  With **a picture of the new place** the model watches the people alone, on grey: as long as it saw the old place it drew
+  that one again and ignored the picture.
+* **An object**: paint over it on the frame. One stroke is enough: SAM 2.1 finds what lies under it at three sizes (the left
+  half of a coat, the coat, the woman in it), and **Take: Automatic** takes the middle one. **Show what is found** shows them
+  numbered, in about 15 seconds, and **Take** chooses another, or *Only what I painted*. **Add** uses the painted place
+  itself, moving with what is under it. **Remove** shows the model a copy of the video where the thing is already blurred
+  away. Faces nobody painted over stay the filmed ones.
+
+Measured on an RTX 3070 Laptop, 8 GB (2026-12-12), from the button to the finished file, 5.2 s of video at 480x864,
+enlarged to 960x1728 at 48 fps: an object 4.6 minutes, two characters in one run 6.3, an environment 7 (10.3 s: 13). Peak VRAM
+7.7 GB. The engine also needs about 30 GB of memory (RAM and page file); Forge's FLUX 3 checkpoint leaves the memory for
+it when both do not fit (`runner.make_room`), and is loaded again by the next picture.
+
+Limits: hands that hold each other can keep a few pixels of the old sleeve; the shadow or reflection of a removed thing
+can stay; a long environment can drift a little in color from one 5-second window to the next.
+
+**License.** MiniMax-H3 comes under the MiniMax H3 Community License, which does not cover the EU, the UK, South Korea and
+the USA, and asks commercial products to show "MiniMax H3". Wan 2.2 (Apache-2.0) does the same jobs without it, objects
+apart.
+
 ## MiniMax-H3 FL2V on 8 GB
 
-Choose **MiniMax-H3 FL2V · W4A8 · 8 GB** in **Video model**. The selector fixes the
-linked workflow's settings automatically: 20 steps, Euler + Simple, CFG 1,
+Three choices under **Video model**: **Turbo Fusion · 8 steps** (the default), **Turbo · 4 steps** (the fastest), and
+**FL2V · W4A8** (20 steps, the linked workflow as it is). Same picture and seed, 480x864, 124 frames: 197, 127 and 259
+seconds. The turbo LoRAs (by lightx2v) are fetched with the model. The selector fixes the
+linked workflow's settings automatically: Euler + Simple, CFG 1,
 video/audio sigma shifts 12/3, Comfy Kitchen attention, Spectrum history in system
 RAM, 24 fps, and a valid 17n+5 frame count. **608×352** is the source workflow's
 default; **480×864** is the tested portrait profile. A five-second request becomes
@@ -46,8 +99,8 @@ MiniMax-H3 works in Text to Video, Image to Video, first+last-frame FL2V, and
 multi-picture chains. It uses Qwen3-VL 4B INT8 plus the v3 MLP ClipProj, the W4A8
 FL2VA diffusion model, and the INT8 video VAE. The four pinned files total 21.59 GB;
 downloads use aria2c when available, resume partial files, and verify exact size and
-SHA-256. Wan/LTX assets and settings are not replaced. Model-family LoRAs are kept
-out of H3 because the referenced workflow does not load them.
+SHA-256. Wan/LTX assets and settings are not replaced. LoRAs made for H3 go in
+`models/VideoStudio/h3/loras` or `models/Lora/h3` and are chosen in the LoRA slots or by `<lora:name:weight>`.
 
 Under **Models**, choose it and press **Download and set up this model**: one click downloads
 the four files (with aria2c, 8 connections, resuming) and, beside them, sets the engine up; when FIBO 2.0's
@@ -101,7 +154,7 @@ the diffusion model starts. Encoded prompts are cached between jobs.
 Both backends share Image to Video, first/last frame conditioning, chains of up to
 six pictures, Continue, Styles, FILM and enlargement. Ingredients with LTX goes through
 one FLUX 3 Klein first frame of all the pictures (see Ingredients to Video below).
-Phantom and character replacement remain their dedicated **Wan** models, even
+Phantom keeps its dedicated **Wan** model and Replace video its own choice of engine, even
 when LTX is selected; they are not represented as native LTX capabilities.
 
 **LTX synchronized sound** generates sound during video sampling and takes priority
@@ -218,9 +271,9 @@ person. It runs only for pictures on a smooth backdrop, and only when the full-b
 (same clothes, same skin), so a photo of several different people is used whole. The details under the video say
 when a sheet was split.
 
-## Replace a character (video to video)
+## Replace a character with Wan 2.2
 
-Wan 2.2 Animate 14B in its replacement mode (Q3_K_S GGUF, 8 GB on disk), with the lightx2v I2V distill LoRA (so 6
+Chosen with **Made with: Wan 2.2**. Wan 2.2 Animate 14B in its replacement mode (Q3_K_S GGUF, 8 GB on disk), with the lightx2v I2V distill LoRA (so 6
 steps are enough) and the relight LoRA (the character takes the scene's light). What happens:
 
 1. **Find the people** numbers everyone on the first frame, from the left; choose who is replaced.
@@ -246,7 +299,19 @@ face pass. The repeated views are one identity in Find the people as well.
 This avoids SAM treating a sheet's many heads as separate people and erasing the
 body with its negative prompts. The worker shows and saves the actual front view.
 
-**Make the faces like the picture** (optional, off by default; available when FaceFusion is installed next to Forge)
+**A character from Characters, with all its angles.** **🔁 Replace a character** in the Characters tab sends the
+character's whole-body front view as the picture, and its side and back views with it (its drawn views, or the HD
+views cut from the sheet); they show under the picture. With **Each part of the video gets the view that matches the
+way the person faces** on (the default), the way the person faces is read from the DWPose skeleton of every frame
+(the shoulders' order and width against the torso, the nose, which ear shows), and each 77-frame part takes the view
+its frames show most: the back view for someone walking away, the side view for a profile (mirrored when the
+person faces the other way; the side view's own direction is read the same way). A part where the person is not
+found keeps the view of the part before it. Wan Animate takes one picture per part, so a turn inside a part keeps
+that part's view. Only the first character's pass uses the views; uploading another picture, or **✕ Don't use the
+views**, drops them. While it works, the progress line says which view each part took ("1 back -> back, 2 front
+-> front").
+
+**Also swap in the face of the picture** (optional, off by default; available when FaceFusion is installed next to Forge)
 finishes with a face swap: at 480p Wan draws a dancer's face at about 40 pixels with the driving face's expression,
 so it is a look-alike; HyperSwap (512 boost) + GFPGAN put each character's real face from the picture on their dancer,
 matched by position on the first frame, about a minute per person. Use this for photographic faces;
@@ -258,7 +323,9 @@ jumped to the partner. Each frame's skeleton is the detected body whose points l
 Each frame's area also covers its two neighbours on each side: the VAE packs four frames into one latent frame, and
 a fast-moving skirt otherwise left traces in the background that came out as white smoke.
 
-## Replace the environment (video to video)
+## Replace the environment with Wan 2.2
+
+Chosen with **Made with: Wan 2.2**: slower, and stronger on a glowing place such as lava.
 
 The people of a video stay exactly as filmed; the place around them is drawn anew (a volcano, a snowfield, a
 neon city). It is a VFX comp, built from models that fit an 8 GB card, after the way Mickmumpitz shoots AI VFX
@@ -542,8 +609,10 @@ video-studio/jobs/                 each job's settings, inputs and worker log
 
 * **Quality**: 480p, 576p or 720p at the pictures' aspect ratio. Time grows faster than the pixel count.
 * **Length**: 1 to 7.5 s at 16 fps (Wan 2.2 is trained on 81 frames = 5 s).
-* **Smooth motion**: FILM in-between frames (Deforum's model), 16 -> 32 fps.
-* **Enlarge**: Real-ESRGAN x2 on every frame after interpolation.
+* **Smooth motion**: FILM in-between frames (Deforum's model): 16 -> 32 fps with Wan, 24 -> 48 with LTX and MiniMax-H3.
+* **Enlarge**: every frame after interpolation, by RTX Video Super Resolution where the card and driver have it (12 ms a
+  frame at 480p, against 500 ms with Real-ESRGAN, and it keeps the weave of cloth), else by Real-ESRGAN x2. It runs in
+  a process of its own with Forge's Python (`engine/rtx_enlarge.py`).
 * **LoRA**: two slots; a file named `...high...` / `...low...` goes to that expert only.
 * **Advanced**: model, steps, shift, CFG (above 1 the negative prompt is used and each step costs double),
   sampler (euler / lcm), attention, int8 on/off, exact width and height.

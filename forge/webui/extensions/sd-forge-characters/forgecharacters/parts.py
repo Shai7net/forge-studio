@@ -10,7 +10,7 @@ Where the views are comes from the pose template: the built-in one has its layou
 same boxes Ideogram draws in); a template of the user's has one next to it (<template>.json) or each of its
 skeletons is found as a blob of its own.
 
-"HD" enlarges by R-ESRGAN 4x+ (seconds); "HD + new detail" then lets FLUX 3 Klein draw each view again over its
+"HD" enlarges by RTX Video Super Resolution, R-ESRGAN 4x+ without an RTX card (seconds; engines.upscale); "HD + new detail" then lets FLUX 3 Klein draw each view again over its
 enlarged self at a low strength, so faces and cloth get real detail, not only sharper edges (about twenty seconds a view).
 """
 
@@ -23,15 +23,33 @@ import time
 
 from . import BUILTIN_TEMPLATE, engines
 
-OFF, HD, DETAIL = "Off", "HD", "HD + new detail"
-MODES = (OFF, HD, DETAIL)
+OFF, HD, DRAWN, DETAIL = "Off", "HD", "Drawn views", "HD + new detail"
+MODES = (OFF, HD, DRAWN, DETAIL)
 VIEWS_FILE = "views.json"
 HD_SHEET = "sheet-hd.png"
 LONG_SIDE = 1536        # an HD view's long side
 MARGIN = 12             # a view is cut this much (of 1000) wider than its box
 DETAIL_STRENGTH = 0.35  # the detail pass: low enough to keep the character, enough to draw pores and threads
 DETAIL_STEPS = 6
-SECONDS = {"hd": 60, "detail_view": 22, "klein_load": 25}  # what each usually takes here (the frog's clock)
+SECONDS = {"hd": 60, "detail_view": 22, "klein_load": 25,  # what each usually takes here (the frog's clock)
+           "view_klein": 105, "view_ideogram": 57, "ideogram_load": 50, "hd_sheet": 6}
+VIEWS_TEMPLATES = os.path.join(os.path.dirname(BUILTIN_TEMPLATE), "views.json")
+
+
+def view_templates(names=None):
+    """The built-in single-view pose templates (templates/views.json, made by tools/make_view_templates.py):
+    [{name, label, path, pose, framing, width, height}], only those in `names` when it is given."""
+    try:
+        with open(VIEWS_TEMPLATES, encoding="utf-8") as f:
+            views = json.load(f)["views"]
+    except (OSError, ValueError, KeyError):
+        return []
+    folder = os.path.dirname(VIEWS_TEMPLATES)
+    out = [dict(v, path=os.path.join(folder, v["file"])) for v in views if os.path.isfile(os.path.join(folder, v["file"]))]
+    if names is not None:
+        wanted = set(names)
+        out = [v for v in out if v["name"] in wanted or v["label"] in wanted]
+    return out
 
 
 # ---------------------------------------------------------------------- where the views are
@@ -169,8 +187,16 @@ def read(folder):
     return data
 
 
-def plan(count, mode, klein_loaded):
-    """The job's stages for the views of `count` sheets (engines.Job)."""
+def plan(count, mode, klein_loaded, model=None, views=None):
+    """The job's stages for the views of `count` sheets (engines.Job). `model` and `views` (names): the drawn
+    views."""
+    if mode == DRAWN:
+        n = len(view_templates(views)) or 1
+        if model == engines.IDEOGRAM:
+            return [(f"views{k}", SECONDS["hd_sheet"] + SECONDS["ideogram_load"] + n * SECONDS["view_ideogram"])
+                    for k in range(count)]
+        return ([("klein_views_load", 0 if klein_loaded else SECONDS["klein_load"])] +
+                [(f"views{k}", SECONDS["hd_sheet"] + n * SECONDS["view_klein"]) for k in range(count)])
     if mode not in (HD, DETAIL):
         return []
     views = len(builtin_layout()) or 19
@@ -248,3 +274,97 @@ def make_views(sheet_path, template, mode, job, character=None, number=0, klein=
 def _fit16(width, height, area=1024 * 1024):
     scale = (area / (width * height)) ** 0.5
     return max(256, round(width * scale / 16) * 16), max(256, round(height * scale / 16) * 16)
+
+
+# ---------------------------------------------------------------------- drawn views
+
+# the sheet's figure each drawn view is drawn from with FLUX 3 Klein: one figure, not the whole sheet (from the whole
+# sheet Klein copied a second figure into the low angle, 2026-12-11)
+FIGURE_OF = {"face-profile": "side", "body-side": "side", "body-back": "back"}
+
+
+def figures_of(sheet, template):
+    """The sheet's front, side and back figures cut out and enlarged to about 1024 tall: {name: picture}, empty for
+    a template without them."""
+    views = layout(template)
+    fill = background(sheet)
+    out = {}
+    for name in ("front", "side", "back"):
+        view = next((v for v in views if v["name"] == name), None)
+        if view is not None:
+            crop = cut_view(sheet, view, views, fill)
+            out[name] = engines.upscale(crop, 1024 / crop.height) if crop.height < 1024 else crop
+    return out
+
+
+def face_of(sheet, template):
+    """A close-up of the sheet's face, enlarged (a clearer face for the model than the sheet's small one), or None
+    for a template with no close-up."""
+    views = layout(template)
+    view = next((v for v in views if v["name"] == "close-up"), None)
+    if view is None:
+        return None
+    crop = cut_view(sheet, view, views, background(sheet))
+    return engines.upscale(crop, 1024 / max(crop.size)) if max(crop.size) < 1024 else crop
+
+
+def draw_views(sheet_path, template, job, character, number=0, model=engines.KLEIN, photos=(), names=None, seed=0,
+               klein=None):
+    """Each chosen single-view pose template drawn on its own, full size, as a view of this sheet's character (the
+    stage "views<number>" of `job`): FLUX 3 Klein from the template's skeleton (`klein`: its (glue, engine)), or
+    Ideogram 4.6 from the view's words, all in one worker job. The sheet itself (and a close-up of its face, and up
+    to two `photos` of the person) are the references; the whole sheet, twice as large, comes first in the list.
+    Returns the folder's views.json data."""
+    from PIL import Image
+    folder = folder_of(sheet_path)
+    tmp = folder + ".tmp"
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    with Image.open(sheet_path) as im:
+        sheet_im = im.convert("RGB")
+    views = view_templates(names) or view_templates()
+    job.stage(f"views{number}", f"Drawing {len(views)} view{'s' if len(views) > 1 else ''} of the character…")
+    engines.upscale(sheet_im, 2).save(os.path.join(tmp, HD_SHEET))
+    face = face_of(sheet_im, template)
+    pictures = []
+    for path in list(photos or [])[:2]:
+        with Image.open(path) as im:
+            pictures.append(im.convert("RGB"))
+    identity = [sheet_im] + ([face] if face is not None else []) + pictures
+    from . import sheet as sheets
+    made = []
+
+    def keep(k, view, picture):
+        file = f"{k:02d}-{view['name']}.png"
+        picture.save(os.path.join(tmp, file))
+        made.append({"name": view["name"], "label": view["label"], "file": file, "pose": view["pose"]})
+
+    if model == engines.IDEOGRAM:
+        items = [(sheets.view_caption(character, v, face is not None, len(pictures)), v["width"], v["height"])
+                 for v in views]
+        drawn = engines.ideogram_draw(None, identity[:5], 0, 0, seed, len(items), job, items=items, what="view")
+        for k, (view, picture) in enumerate(zip(views, drawn), 1):
+            keep(k, view, picture)
+    else:
+        glue, engine = klein
+        figures = figures_of(sheet_im, template)
+        for k, view in enumerate(views, 1):
+            with Image.open(view["path"]) as im:
+                skeleton = im.convert("RGB")
+            name = FIGURE_OF.get(view["name"], "front")
+            figure = figures.get(name)
+            refs = ([figure] if figure is not None else [sheet_im]) + identity[1:] + [skeleton]
+            prompt = sheets.view_prompt(character, view, face is not None, len(pictures),
+                                        name if figure is not None else None)
+            picture = engines.klein_draw(glue, engine, prompt, refs, view["width"], view["height"],
+                                         seed + k, job,
+                                         on_step=lambda f, k=k: job.part((k - 1 + f) / len(views),
+                                                                         f"Drawing view {k} of {len(views)}"))
+            keep(k, view, picture)
+            job.check()
+    data = {"made": time.time(), "mode": DRAWN, "model": model, "sheet": HD_SHEET, "views": made}
+    with open(os.path.join(tmp, VIEWS_FILE), "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    shutil.rmtree(folder, ignore_errors=True)
+    os.replace(tmp, folder)
+    return read(folder)
