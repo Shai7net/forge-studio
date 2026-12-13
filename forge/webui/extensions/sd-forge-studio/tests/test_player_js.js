@@ -97,6 +97,17 @@ test('overlays load before their first visible frame', () => {
     fresh([shot('one'), {id: 'caption', kind: 'image', track: 'v', media: 'caption.png', start: 1, duration: 2}]);
     assert(P.images['caption.png']); assert.equal(P.images['caption.png'].src, 'caption.png');
 });
+{
+    // the stage's frame is 1280x518 with 12 px of padding: the whole picture must fit inside it, above the play bar
+    const was = P.canvas;
+    ctx.getComputedStyle = () => ({paddingLeft: '12px', paddingRight: '12px', paddingTop: '12px', paddingBottom: '12px'});
+    fresh([shot('one')]); S.doc.settings.width = 1920; S.doc.settings.height = 1080;
+    P.canvas = element('canvas'); P.canvas.parentElement = {getBoundingClientRect: () => ({width: 1280, height: 518})};
+    P.resize();
+    assert.equal(P.canvas.style.height, '494px'); assert.equal(P.canvas.style.width, '878px');
+    P.canvas = was;
+    passed++; console.log('ok the picture fits inside the padding of its frame');
+}
 (async () => {
     fresh([shot('one')]); P.play();
     frame(120); assert.equal(S.time, 0, 'the clock waits for asynchronous media startup');

@@ -89,6 +89,20 @@ class LlamaWriter:
     def running(self):
         return self.proc is not None and self.proc.poll() is None
 
+    def _open_log(self):
+        """The server's log file. Its folder is not part of the download, so a new installation does not have it yet;
+        and a log that cannot be written must never stop the writer itself."""
+        if not self.log_path:
+            return subprocess.DEVNULL
+        try:
+            os.makedirs(os.path.dirname(os.path.abspath(self.log_path)), exist_ok=True)
+            log = open(self.log_path, "a" if self._log_started else "w", encoding="utf8")
+        except OSError as e:
+            print(f"[Prompt writer] no log file: {e}", flush=True)
+            return subprocess.DEVNULL
+        self._log_started = True
+        return log
+
     def start(self, timeout=240):
         with self.lock:
             if self.running():
@@ -100,10 +114,7 @@ class LlamaWriter:
                     "-c", "8192", "-np", "1", "--fit", "on", "--jinja", "--no-webui", "--reasoning-budget", "0"]
             if self.device:
                 args += ["-dev", self.device]
-            log = subprocess.DEVNULL
-            if self.log_path:
-                log = open(self.log_path, "a" if self._log_started else "w", encoding="utf8")
-                self._log_started = True
+            log = self._open_log()
             t0 = time.time()
             self.proc = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT,
                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

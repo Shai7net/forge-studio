@@ -834,7 +834,7 @@ index 0000000..c907ea3
 +        "e.g. <lora:LCM_SDXL15:1>."
 +    )
 diff --git a/iz_helpers/run.py b/iz_helpers/run.py
-index d224af5..e395dbd 100644
+index d224af5..fe81046 100644
 --- a/iz_helpers/run.py
 +++ b/iz_helpers/run.py
 @@ -12,7 +12,22 @@ from .helpers import (
@@ -861,7 +861,7 @@ index d224af5..e395dbd 100644
  
  
  def crop_fethear_ellipse(image, feather_margin=30, width_offset=0, height_offset=0):
-@@ -67,6 +82,25 @@ def crop_fethear_ellipse(image, feather_margin=30, width_offset=0, height_offset
+@@ -67,6 +82,41 @@ def crop_fethear_ellipse(image, feather_margin=30, width_offset=0, height_offset
      return res
  
  
@@ -884,13 +884,65 @@ index d224af5..e395dbd 100644
 +    main_frames[i] = corrected_frame
 +
 +
++def join_overlap(width, height):
++    """How many pixels of the shrunk picture's edge are painted again together with its surroundings.
++
++    0 for Stable Diffusion checkpoints (mask blur joins the two, as always). FLUX 3 has no inpainting checkpoint: with
++    the mask ending exactly on the picture's edge it drew a pale ragged frame around every step, so it repaints a ring
++    inside that edge, and the previous picture then fades in over the ring."""
++    try:
++        from flux3 import glue
++
++        if not glue.active(shared.sd_model):
++            return 0
++    except Exception:
++        return 0
++    return max(16, min(width, height) // 24)
++
++
  def outpaint_steps(
      width,
      height,
-@@ -146,25 +180,87 @@ def outpaint_steps(
+@@ -92,6 +142,7 @@ def outpaint_steps(
+     frame_correction=True,  # TODO: add frame_Correction in UI
+ ):
+     main_frames = [init_img.convert("RGB")]
++    overlap = join_overlap(width, height)
+ 
+     for i in range(outpaint_steps):
+         print_out = (
+@@ -111,6 +162,9 @@ def outpaint_steps(
+         mask_image = np.array(current_image)[:, :, 3]
+         mask_image = Image.fromarray(255 - mask_image).convert("RGB")
+         # create mask (black image with white mask_width width edges)
++        if overlap:
++            current_image = current_image.convert("RGB")
++            mask_image = seam_mask(width, height, mask_width, mask_height, max(width, height), overlap)
+ 
+         if custom_exit_image and ((i + 1) == outpaint_steps):
+             current_image = custom_exit_image.resize(
+@@ -133,36 +187,101 @@ def outpaint_steps(
+                 current_image,
+                 mask_image,
+                 inpainting_denoising_strength,
+-                inpainting_mask_blur,
++                min(inpainting_mask_blur, overlap // 4) if overlap else inpainting_mask_blur,
+                 inpainting_fill_mode,
+                 inpainting_full_res,
+                 inpainting_padding,
+             )
+ 
+             if len(processed.images) > 0:
+-                main_frames.append(processed.images[0].convert("RGB"))
++                layer = processed.images[0].convert("RGB")
++                if overlap:
++                    layer = feathered_paste(layer, main_frames[-1], mask_width, mask_height, overlap)
++                main_frames.append(layer)
+                 save2Collect(processed.images[0], out_config, f"outpain_step_{i}.png")
+             seed = newseed
              # TODO: seed behavior
  
-         if frame_correction and inpainting_mask_blur > 0:
+-        if frame_correction and inpainting_mask_blur > 0:
 -            corrected_frame = crop_inner_image(
 -                main_frames[i + 1], mask_width, mask_height
 -            )
@@ -905,12 +957,14 @@ index d224af5..e395dbd 100644
 -            save2Collect(enhanced_img, out_config, f"main_frame_enhanced_{i}")
 -            corrected_frame.paste(enhanced_img, mask=enhanced_img)
 -            main_frames[i] = corrected_frame
++        if frame_correction and inpainting_mask_blur > 0 and not overlap:
 +            correct_frame(main_frames, i, mask_width, mask_height, inpainting_mask_blur, out_config)
          # else :TEST
          # current_image.paste(prev_image, mask=prev_image)
-     return main_frames, processed
- 
- 
+-    return main_frames, processed
++    return main_frames, processed, overlap
++
++
 +def image_steps(
 +    images,
 +    width,
@@ -984,12 +1038,10 @@ index d224af5..e395dbd 100644
 +        main_frames.append(layer)
 +        save2Collect(layer, out_config, f"image_layer_{k}")
 +    return main_frames, processed, overlap
-+
-+
+ 
+ 
  def create_zoom(
-     common_prompt_pre,
-     prompts_array,
-@@ -190,6 +286,11 @@ def create_zoom(
+@@ -190,6 +309,11 @@ def create_zoom(
      upscale_do,
      upscaler_name,
      upscale_by,
@@ -1001,7 +1053,7 @@ index d224af5..e395dbd 100644
      inpainting_denoising_strength=1,
      inpainting_full_res=0,
      inpainting_padding=0,
-@@ -221,6 +322,11 @@ def create_zoom(
+@@ -221,6 +345,11 @@ def create_zoom(
              upscale_do,
              upscaler_name,
              upscale_by,
@@ -1013,7 +1065,7 @@ index d224af5..e395dbd 100644
              inpainting_denoising_strength,
              inpainting_full_res,
              inpainting_padding,
-@@ -243,9 +349,7 @@ def prepare_output_path():
+@@ -243,9 +372,7 @@ def prepare_output_path():
      if not os.path.exists(save_path):
          os.makedirs(save_path)
  
@@ -1024,7 +1076,7 @@ index d224af5..e395dbd 100644
  
      return {
          "isCollect": isCollect,
-@@ -288,6 +392,119 @@ def crop_inner_image(outpainted_img, width_offset, height_offset):
+@@ -288,6 +415,119 @@ def crop_inner_image(outpainted_img, width_offset, height_offset):
      return prev_step_img
  
  
@@ -1144,7 +1196,7 @@ index d224af5..e395dbd 100644
  def create_zoom_single(
      common_prompt_pre,
      prompts_array,
-@@ -312,6 +529,11 @@ def create_zoom_single(
+@@ -312,6 +552,11 @@ def create_zoom_single(
      upscale_do,
      upscaler_name,
      upscale_by,
@@ -1156,7 +1208,7 @@ index d224af5..e395dbd 100644
      inpainting_denoising_strength,
      inpainting_full_res,
      inpainting_padding,
-@@ -324,6 +546,15 @@ def create_zoom_single(
+@@ -324,6 +569,15 @@ def create_zoom_single(
      # except Exception:
      #     pass
      fix_env_Path_ffprobe()
@@ -1172,7 +1224,7 @@ index d224af5..e395dbd 100644
      out_config = prepare_output_path()
  
      prompts = {}
-@@ -338,6 +569,12 @@ def create_zoom_single(
+@@ -338,6 +592,12 @@ def create_zoom_single(
  
      assert len(prompts_array) > 0, "prompts is empty"
  
@@ -1185,7 +1237,7 @@ index d224af5..e395dbd 100644
      width = closest_upper_divisible_by_eight(outputsizeW)
      height = closest_upper_divisible_by_eight(outputsizeH)
  
-@@ -378,8 +615,8 @@ def create_zoom_single(
+@@ -378,8 +638,8 @@ def create_zoom_single(
      mask_height = math.trunc(height / 4)  # was initially 512px => 128px
  
      num_interpol_frames = round(video_frame_rate * zoom_speed)
@@ -1196,7 +1248,16 @@ index d224af5..e395dbd 100644
  
      if upscale_do and progress:
          progress(0, desc="upscaling inital image")
-@@ -410,103 +647,164 @@ def create_zoom_single(
+@@ -387,7 +647,7 @@ def create_zoom_single(
+     load_model_from_setting(
+         "infzoom_inpainting_model", progress, "Loading Model for inpainting/img2img: "
+     )
+-    main_frames, processed = outpaint_steps(
++    main_frames, processed, feather = outpaint_steps(
+         width,
+         height,
+         common_prompt_pre,
+@@ -410,103 +670,165 @@ def create_zoom_single(
          mask_height,
          custom_exit_image,
      )
@@ -1221,7 +1282,7 @@ index d224af5..e395dbd 100644
 -                * width
 -                / 2
 -            )
--
+ 
 -            interpol_height = math.ceil(
 -                (
 -                    1
@@ -1240,7 +1301,7 @@ index d224af5..e395dbd 100644
 -                    height - interpol_height,
 -                )
 -            )
- 
+-
 -            interpol_image = interpol_image.resize((width, height))
 -            save2Collect(interpol_image, out_config, f"interpol_resize_{i}_{j}.png")
 -
@@ -1291,6 +1352,7 @@ index d224af5..e395dbd 100644
 +        upscale_by,
 +        audio_info,
 +        audio_fade_out,
++        feather=feather,
 +    )
 +    print("Video saved in: " + os.path.join(script_path, out_config["video_filename"]))
 +    return (
@@ -2401,6 +2463,71 @@ index 0000000..2d238f4
 +        self.assertTrue(os.path.isfile(final))
 +        self.assertFalse(os.path.exists(silent))
 +        self.assertEqual(self.streams(final)[1], [])
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/test_flux_join.py b/tests/test_flux_join.py
+new file mode 100644
+index 0000000..97b5fa8
+--- /dev/null
++++ b/tests/test_flux_join.py
+@@ -0,0 +1,59 @@
++"""The join between two steps when FLUX 3 draws them (it has no inpainting checkpoint)."""
++import ast
++import os
++import sys
++import types
++import unittest
++from unittest import mock
++
++import numpy as np
++from PIL import Image
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++sys.path.insert(0, ROOT)
++
++from iz_helpers.image_sequence import feathered_paste, seam_mask  # noqa: E402
++
++
++def join_overlap(active):
++    """run.py needs a running Forge, so only this function is taken from it."""
++    with open(os.path.join(ROOT, "iz_helpers", "run.py"), encoding="utf-8") as f:
++        tree = ast.parse(f.read())
++    tree.body = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "join_overlap"]
++    scope = {"shared": types.SimpleNamespace(sd_model=object())}
++    exec(compile(tree, "run.py", "exec"), scope)
++    glue = types.SimpleNamespace(active=lambda model: active)
++    modules = {"flux3": types.SimpleNamespace(glue=glue), "flux3.glue": glue} if active is not None else {"flux3": None}
++    with mock.patch.dict(sys.modules, modules):
++        return scope["join_overlap"](1344, 768), scope["join_overlap"](256, 256)
++
++
++class FluxJoin(unittest.TestCase):
++    def test_only_flux_repaints_a_ring(self):
++        self.assertEqual(join_overlap(True), (32, 16))
++        self.assertEqual(join_overlap(False), (0, 0))
++
++    def test_without_the_flux_extension(self):
++        self.assertEqual(join_overlap(None), (0, 0))
++
++    def test_ring_is_repainted_and_the_middle_kept(self):
++        width, height, mask_w, mask_h, overlap = 1344, 768, 168, 96, 32
++        mask = np.asarray(seam_mask(width, height, mask_w, mask_h, max(width, height), overlap).convert("L"))
++        self.assertEqual(mask[0, 0], 255)
++        self.assertEqual(mask[height // 2, mask_w + overlap // 2], 255)  # inside the old edge: painted again
++        self.assertEqual(mask[height // 2, mask_w + overlap + 8], 0)
++        self.assertEqual(mask[height // 2, width // 2], 0)
++
++    def test_previous_picture_fades_in_over_the_ring(self):
++        width, height, mask_w, mask_h, overlap = 1344, 768, 168, 96, 32
++        out = np.asarray(feathered_paste(Image.new("RGB", (width, height), "black"),
++                                         Image.new("RGB", (width, height), "white"), mask_w, mask_h, overlap))[..., 0]
++        row = out[height // 2]
++        self.assertEqual(int(row[mask_w - 1]), 0)
++        self.assertLess(int(row[mask_w]), 10)
++        self.assertEqual(int(row[mask_w + overlap]), 255)
++        self.assertLess(int(np.abs(np.diff(row[:width // 2].astype(int))).max()), 12)  # no line where they meet
 +
 +
 +if __name__ == "__main__":

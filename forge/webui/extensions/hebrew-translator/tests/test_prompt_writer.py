@@ -288,6 +288,23 @@ def test_ideogram():
             pass
 
 
+def test_the_log_folder_is_made(tmp_path):
+    """A new installation has no data/ folder (it is not in the repository): the writer makes it, and a log that
+    cannot be written does not stop it."""
+    import subprocess
+    from prompt_writer import llama
+    path = tmp_path / "not" / "there" / "llama-server.log"
+    writer = llama.LlamaWriter("llama-server", "model.gguf", str(path))
+    for line in ("one", "two"):
+        with writer._open_log() as log:
+            log.write(line)
+    assert path.read_text(encoding="utf8") == "onetwo"
+    (tmp_path / "file").write_text("", encoding="utf8")
+    blocked = llama.LlamaWriter("llama-server", "model.gguf", str(tmp_path / "file" / "llama-server.log"))
+    assert blocked._open_log() == subprocess.DEVNULL
+    assert llama.LlamaWriter("llama-server", "model.gguf")._open_log() == subprocess.DEVNULL
+
+
 if __name__ == "__main__":  # Forge's venv has no pytest
     import inspect
     import pathlib

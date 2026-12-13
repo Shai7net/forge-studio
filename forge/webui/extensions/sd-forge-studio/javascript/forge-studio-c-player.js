@@ -25,9 +25,12 @@
     /* the canvas keeps the edit's shape, as sharp as the space it has (never above the edit's own size) */
     P.resize = function () {
         if (!P.canvas || !S.doc) return;
-        const box = P.canvas.parentElement.getBoundingClientRect();
+        // the room inside the frame's padding: measured with it, the picture's lower edge hid under the play bar
+        const frame = P.canvas.parentElement, rect = frame.getBoundingClientRect(), css = getComputedStyle(frame);
+        const pad = (a, b) => (parseFloat(css[a]) || 0) + (parseFloat(css[b]) || 0);
+        const box = {width: rect.width - pad('paddingLeft', 'paddingRight'), height: rect.height - pad('paddingTop', 'paddingBottom')};
         const {width: W, height: H} = S.doc.settings;
-        if (!box.width || !box.height) return;
+        if (box.width <= 0 || box.height <= 0) return;
         const fit = Math.min(box.width / W, box.height / H);
         P.canvas.style.width = Math.max(10, Math.floor(W * fit)) + 'px';
         P.canvas.style.height = Math.max(10, Math.floor(H * fit)) + 'px';
