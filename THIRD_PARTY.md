@@ -70,6 +70,11 @@ Every model is downloaded from its authors' own page; its license is listed in `
 - **Phantom-Wan 14B FusionX** (Ingredients to Video; downloaded by the button in that tab, not by the installer):
   Phantom by ByteDance on Wan 2.1, the FusionX merge, GGUF by QuantStack; see
   [its page](https://huggingface.co/QuantStack/Phantom_Wan_14B_FusionX-GGUF) for the license.
+- **MiniMax-H3** (downloaded by the button in Video Studio, not by the installer): MiniMax H3 Community License. It
+  does not cover the European Union, the United Kingdom, South Korea and the United States, neither for using the model
+  nor for showing what it makes, and a commercial product has to display "MiniMax H3".
+- **LTX 2.3** (the same button): Lightricks, LTX-2 Community License. **Ideogram 4.6 Dev** (the button in its panel):
+  Ideogram 4.6 Non-Commercial license.
 - **Stable Diffusion 1.5 / SDXL checkpoints, LoRAs and ControlNets**: CreativeML OpenRAIL-M / OpenRAIL++ and similar.
 
 You are responsible for using each model within its license.

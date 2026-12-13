@@ -10,7 +10,7 @@ tabs and a prompt writer that takes any language, all under one roof.
 
 ![Forge Studio](docs/screenshot.png)
 
-[עברית](README.he.md) · **▶ [The film](https://github.com/Shai7net/forge-studio-pinokio/blob/main/media/forge-studio-film.mp4)**
+[עברית](README.he.md) · **[Everything in it](docs/FEATURES.md)**: every capability, model and extension, with examples · **▶ [The film](https://github.com/Shai7net/forge-studio-pinokio/blob/main/media/forge-studio-film.mp4)**
 (23 s: every shot, and the music, made in Forge Studio) · **Install with one click in
 [Pinokio](https://github.com/Shai7net/forge-studio-pinokio)**
 
@@ -121,7 +121,7 @@ account). When you choose FLUX 3, the installer does it with you in about a minu
 [its page](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy) (press *Agree and access repository*)
 and the page that makes a *Read* token, you paste the token (it is not shown), and it checks at once that the token
 works and that the license is accepted, saying which is missing. The token is then kept in this folder
-(`_cache\hf	oken`, never uploaded anywhere) so `download-models.bat` and updates do not ask again; a Hugging Face
+(`_cache\hf\token`, never uploaded anywhere) so `download-models.bat` and updates do not ask again; a Hugging Face
 login you already have on this PC is found by itself. Without a token FLUX 3 is skipped and everything else is
 downloaded (`download-models.bat -Models flux3` later, or `-HfToken hf_...` for scripts).
 
@@ -194,7 +194,7 @@ Studio. To open the window again while it runs, start the shortcut again. The ad
 | **Ideogram 4.6 Dev** | txt2img and img2img: pictures with text (posters, signs, covers) and edits by instruction with up to five references, Ideogram LoRAs; Characters |
 | **Wan 2.2** | Video Studio |
 | **LTX 2.3** | Video Studio (Models: *Download and set up this model*) |
-| **MiniMax-H3 FL2V · W4A8** | Video Studio (Models: *Download and set up this model*) |
+| **MiniMax-H3 FL2V · W4A8** | Video Studio (Models: *Download and set up this model*). [Its license](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) does not cover the EU, the UK, South Korea and the USA |
 
 **AnimateDiff and Deforum work with the previous generation of models (SD 1.5, and SDXL for Deforum).** Choose
 an SD 1.5 checkpoint for them; with FLUX 3 or FIBO selected they do not run (FIBO tells you so).

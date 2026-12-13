@@ -12,7 +12,7 @@
 
 ![Forge Studio](docs/screenshot.png)
 
-[English](README.md) · **▶ [הסרטון](https://github.com/Shai7net/forge-studio-pinokio/blob/main/media/forge-studio-film.mp4)**
+[English](README.md) · **[כל מה שיש בפנים](docs/FEATURES.md)**: כל היכולות, המודלים וההרחבות, עם דוגמאות (באנגלית) · **▶ [הסרטון](https://github.com/Shai7net/forge-studio-pinokio/blob/main/media/forge-studio-film.mp4)**
 (23 שניות: כל שוט, וגם המוזיקה, נוצרו בפורג' סטודיו) · **התקנה בלחיצה אחת ב-[Pinokio](https://github.com/Shai7net/forge-studio-pinokio)**
 
 ## למה בניתי את זה
@@ -149,7 +149,7 @@
 **FLUX 3** נעול: היוצר שלו מבקש מכל משתמש לאשר את הרישיון פעם אחת ב-Hugging Face (חשבון חינמי). כשבוחרים
 FLUX 3 המתקין עושה את זה איתכם בערך בדקה: פותח את [העמוד שלו](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy)
 (לוחצים *Agree and access repository*) ואת עמוד יצירת טוקן הקריאה, מדביקים את הטוקן (הוא לא מוצג), והמתקין בודק
-מיד שהטוקן עובד ושהרישיון אושר, ואומר מה חסר. הטוקן נשמר בתיקייה הזו (`_cache\hf	oken`, לא נשלח לשום מקום),
+מיד שהטוקן עובד ושהרישיון אושר, ואומר מה חסר. הטוקן נשמר בתיקייה הזו (`_cache\hf\token`, לא נשלח לשום מקום),
 כך ש-`download-models.bat` ועדכונים לא ישאלו שוב. בלי טוקן מדלגים על FLUX 3 ושאר המודלים יורדים כרגיל.
 
 המשקולות של **FIBO 2.0** ברישיון של Bria לשימוש לא מסחרי (CC BY-NC 4.0).
@@ -193,7 +193,7 @@ git clone https://github.com/Shai7net/forge-studio ~/ForgeStudio && cd ~/ForgeSt
 | **Ideogram 4.6 Dev** | ‏txt2img ו-img2img: תמונות עם טקסט (פוסטרים, שלטים, כריכות) ועריכה לפי הוראה עם עד חמש תמונות רפרנס, ‏LoRA של Ideogram; ‏Characters |
 | **Wan 2.2** | ‏Video Studio |
 | **LTX 2.3** | ‏Video Studio (בחלק Models בוחרים אותו ולוחצים *Download and set up this model*: הקבצים, כ-21GB ל-Q3 שמתאים ל-8GB, והמנוע בלחיצה אחת) |
-| **MiniMax-H3 FL2V · W4A8** | ‏Video Studio (בחלק Models בוחרים אותו ולוחצים *Download and set up this model*: ארבעת הקבצים, 21.6GB, והמנוע, כולל זה של FIBO 2.0 אם עוד אין) |
+| **MiniMax-H3 FL2V · W4A8** | ‏Video Studio (בחלק Models בוחרים אותו ולוחצים *Download and set up this model*: ארבעת הקבצים, 21.6GB, והמנוע, כולל זה של FIBO 2.0 אם עוד אין). [הרישיון שלו](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE) לא חל באיחוד האירופי, בבריטניה, בדרום קוריאה ובארצות הברית |
 
 **בשביל לג'נרט ב-AnimateDiff וב-Deforum צריך להשתמש במודלים מהדור הקודם (SD 1.5, ו-SDXL גם ל-Deforum).**
 
