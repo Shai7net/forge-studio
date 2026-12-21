@@ -185,7 +185,9 @@ def create(text, reference, template, count, seed, sheet_text_value, more=None, 
                 pictures.append(path)
             note = (f" From {len(candidates)} pictures: " +
                     ", ".join(os.path.basename(c["path"]) for c in chosen) + ".")
-        views = parts.layout(template)
+        # the template's boxes (for Ideogram's caption); `views` stays the single views chosen for "Drawn views"
+        # (one name held both until 2026-12-21: every Create with Drawn views stopped on TypeError: unhashable dict)
+        boxes = parts.layout(template)
         builtin = parts.is_builtin(template)
         size = sheet.fit16(*_pil(template).size)
         if model == engines.KLEIN:
@@ -200,7 +202,7 @@ def create(text, reference, template, count, seed, sheet_text_value, more=None, 
         else:
             edit = not builtin
             caption = (sheet.ideogram_instruction(character, len(pictures[:4])) if edit
-                       else sheet.ideogram_caption(character, views, len(pictures[:5])))
+                       else sheet.ideogram_caption(character, boxes, len(pictures[:5])))
             prompt = json.dumps(caption, ensure_ascii=False, indent=1)
             stages = [("ideogram", 45 + 38 * count)] + parts.plan(count, upscale, klein_loaded=False, model=model,
                                                                   views=views)

@@ -52,6 +52,21 @@ class DrawnViews(unittest.TestCase):
                          8 * parts.SECONDS["view_ideogram"])
         self.assertIn(parts.DRAWN, parts.MODES)
 
+    def test_create_keeps_the_chosen_views(self):
+        """ui.create once reused `views` for the template's boxes, so every Create with Drawn views (the default)
+        stopped on "TypeError: unhashable type: 'dict'" before drawing (0.1.14 to 0.1.18). There, `views` is only the
+        chosen view names."""
+        import ast
+        with open(os.path.join(os.path.dirname(parts.__file__), "ui.py"), encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        create = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "create")
+        given = [ast.unparse(n.value) for n in ast.walk(create) if isinstance(n, ast.Assign)
+                 for t in n.targets if isinstance(t, ast.Name) and t.id == "views"]
+        self.assertEqual(len(given), 1, given)
+        self.assertIn("view_templates", given[0])
+        with self.assertRaises(TypeError):                      # what the boxes did to the plan
+            parts.plan(1, parts.DRAWN, klein_loaded=True, model=engines.KLEIN, views=parts.builtin_layout())
+
     def test_klein_prompt(self):
         face = parts.view_templates(["face-profile"])[0]
         text = json.loads(sheet.view_prompt(CHARACTER, face, face=True, photos=2))
