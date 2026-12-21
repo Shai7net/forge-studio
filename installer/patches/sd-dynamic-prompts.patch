@@ -1,0 +1,16 @@
+diff --git a/sd_dynamic_prompts/wildcards_tab.py b/sd_dynamic_prompts/wildcards_tab.py
+index 105928e..725d250 100644
+--- a/sd_dynamic_prompts/wildcards_tab.py
++++ b/sd_dynamic_prompts/wildcards_tab.py
+@@ -44,7 +44,10 @@ def get_collection_dirs() -> dict[str, Path]:
+ def initialize(manager: WildcardManager):
+     global wildcard_manager
+     wildcard_manager = manager
+-    script_callbacks.on_ui_tabs(on_ui_tabs)
++    # Forge loads the script three times (dynamic_prompting.py registers every second load): add the tab once.
++    # After Reload UI the callback lists are empty again, so it comes back then.
++    if not any(c.callback is on_ui_tabs for c in script_callbacks.callback_map["callbacks_ui_tabs"]):
++        script_callbacks.on_ui_tabs(on_ui_tabs)
+ 
+ 
+ def _format_node_for_json(

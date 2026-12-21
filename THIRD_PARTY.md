@@ -29,7 +29,7 @@ changed one, its change is applied as a patch (`installer/patches`) on top of th
 | asymmetric-tiling-sd-webui | [tjm35/asymmetric-tiling-sd-webui](https://github.com/tjm35/asymmetric-tiling-sd-webui) (`b4470ddc38`) | [patch](installer/patches/asymmetric-tiling-sd-webui.patch) |
 | infinite-zoom-automatic1111-webui | [v8hid/infinite-zoom-automatic1111-webui](https://github.com/v8hid/infinite-zoom-automatic1111-webui) (`60adae2252`) | [patch](installer/patches/infinite-zoom-automatic1111-webui.patch) |
 | next-view | [NextDiffusion/next-view](https://github.com/NextDiffusion/next-view) (`287e21d38e`) | none |
-| sd-dynamic-prompts | [adieyal/sd-dynamic-prompts](https://github.com/adieyal/sd-dynamic-prompts) (`de056ff8d8`) | none |
+| sd-dynamic-prompts | [adieyal/sd-dynamic-prompts](https://github.com/adieyal/sd-dynamic-prompts) (`de056ff8d8`) | [patch](installer/patches/sd-dynamic-prompts.patch) |
 | sd-extension-system-info | [vladmandic/sd-extension-system-info](https://github.com/vladmandic/sd-extension-system-info) (`9942ea11aa`) | none |
 | sd-forge-animatediff | [continue-revolution/sd-forge-animatediff](https://github.com/continue-revolution/sd-forge-animatediff) (`b20f7519a1`) | [patch](installer/patches/sd-forge-animatediff.patch) |
 | sd-webui-ar | [alemelis/sd-webui-ar](https://github.com/alemelis/sd-webui-ar) (`3973c86a7a`) | [patch](installer/patches/sd-webui-ar.patch) |
@@ -42,7 +42,7 @@ changed one, its change is applied as a patch (`installer/patches`) on top of th
 | sd-webui-replacer | [light-and-ray/sd-webui-replacer](https://github.com/light-and-ray/sd-webui-replacer) (`aa46106a1d`) | none |
 | sd-webui-segment-anything | [continue-revolution/sd-webui-segment-anything](https://github.com/continue-revolution/sd-webui-segment-anything) (`982138cfb5`) | [patch](installer/patches/sd-webui-segment-anything.patch) |
 | sd_web_ui_preset_utils | [Gerschel/sd_web_ui_preset_utils](https://github.com/Gerschel/sd_web_ui_preset_utils) (`e301734567`) | none |
-| stable-diffusion-webui-images-browser | [AlUlkesh/stable-diffusion-webui-images-browser](https://github.com/AlUlkesh/stable-diffusion-webui-images-browser) (`88bfbe3997`) | none |
+| stable-diffusion-webui-images-browser | [AlUlkesh/stable-diffusion-webui-images-browser](https://github.com/AlUlkesh/stable-diffusion-webui-images-browser) (`09599efe6e`) | none |
 | stable-diffusion-webui-prompt-travel | [Kahsolt/stable-diffusion-webui-prompt-travel](https://github.com/Kahsolt/stable-diffusion-webui-prompt-travel) (`9c532f3487`) | [patch](installer/patches/stable-diffusion-webui-prompt-travel.patch) |
 | sd-webui-3d-open-pose-editor | [nonnonstop/sd-webui-3d-open-pose-editor](https://github.com/nonnonstop/sd-webui-3d-open-pose-editor) (`f2d5aac51d`) | [patch](installer/patches/sd-webui-3d-open-pose-editor.patch) |
 

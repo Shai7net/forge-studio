@@ -125,7 +125,7 @@ class Memory(unittest.TestCase):
         solid.room(draws=False, free=(9.5, 6.5), own=False, elsewhere=True)            # of a picture that exists, it still fitted
         with self.assertRaisesRegex(JobError, "Close other programs"):
             solid.room(draws=False, free=(12.0, 30.0), own=False, elsewhere=False)     # no room to start it from here
-        with self.assertRaisesRegex(JobError, "8 GB, and about 2[0-9] GB"):
+        with self.assertRaisesRegex(JobError, r"8(\.0)? GB, and about 2[0-9](\.[0-9])? GB"):
             solid.room(draws=False, free=(30.0, 8.0), own=False, elsewhere=False)      # the machine has room, Windows has no promise left
 
 

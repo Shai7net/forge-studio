@@ -1,6 +1,6 @@
 # Everything in Forge Studio
 
-The full list: what it can do, which models it runs, and every extension inside. It describes version 0.1.17.
+The full list: what it can do, which models it runs, and every extension inside. It describes version 0.1.20.
 For installing and the step-by-step explanations see the [README](../README.md).
 
 **Contents:** [Examples](#examples) · [What it can do](#what-it-can-do) · [Models](#models) ·
@@ -197,7 +197,7 @@ versions and patches are in [THIRD_PARTY.md](../THIRD_PARTY.md).
 | [Replacer](https://github.com/light-and-ray/sd-webui-replacer) | Replaces things in pictures and videos by name | If you choose it |
 | [Segment Anything](https://github.com/continue-revolution/sd-webui-segment-anything) (changed) | Masks with a click | If you choose it |
 | [ReActor, SFW edition](https://github.com/Gourieff/sd-webui-reactor-sfw) (changed) | Face swap, with its NSFW filter | If you choose it |
-| [Dynamic Prompts](https://github.com/adieyal/sd-dynamic-prompts) | Random variations and wildcards | If you choose it |
+| [Dynamic Prompts](https://github.com/adieyal/sd-dynamic-prompts) (changed) | Random variations and wildcards | If you choose it |
 | [Prompt Travel](https://github.com/Kahsolt/stable-diffusion-webui-prompt-travel) (changed) | Moves smoothly from one prompt to another | If you choose it |
 | [Images Browser](https://github.com/AlUlkesh/stable-diffusion-webui-images-browser) | Browses and searches your pictures | If you choose it |
 | [NextView](https://github.com/NextDiffusion/next-view) | A video to frames, and back | If you choose it |

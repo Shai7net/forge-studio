@@ -1,5 +1,42 @@
+diff --git a/javascript/cleaner.js b/javascript/cleaner.js
+index 01072f2..38977d5 100644
+--- a/javascript/cleaner.js
++++ b/javascript/cleaner.js
+@@ -186,7 +186,8 @@
+         function switchToCleanerTag(cleanupMaskTag) {
+             const tabIndex = getCleanerTabIndex();
+ 
+-            gradioApp().querySelector('#tabs').querySelectorAll('button')[tabIndex - 1].click();
++            // the tab's button by the panel's place among the panels (Forge puts other elements between them)
++            gradioApp().querySelectorAll('#tabs > .tab-nav > button')[tabIndex - 1]?.click();
+ 
+             if (cleanupMaskTag) {
+                 let buttons = gradioApp().querySelectorAll(`#tab_cleaner_tab button`);
+@@ -285,19 +286,8 @@
+         }
+ 
+         function getCleanerTabIndex() {
+-            const tabCanvasEditorDiv = document.getElementById('tab_cleaner_tab');
+-            const parent = tabCanvasEditorDiv.parentNode;
+-            const siblings = parent.childNodes;
+-
+-            let index = -1;
+-            for (let i = 0; i < siblings.length; i++) {
+-                if (siblings[i] === tabCanvasEditorDiv) {
+-                    index = i;
+-                    break;
+-                }
+-            }
+-
+-            return index / 3;
++            const panels = Array.from(gradioApp().querySelectorAll('#tabs > .tabitem'));
++            return panels.indexOf(gradioApp().querySelector('#tab_cleaner_tab')) + 1;
+         }
+     });
+ })();
+\ No newline at end of file
 diff --git a/scripts/api.py b/scripts/api.py
-index 00dd3f5..84d6ff8 100644
+index 00dd3f5..852448e 100644
 --- a/scripts/api.py
 +++ b/scripts/api.py
 @@ -1,36 +1,135 @@
@@ -154,7 +191,7 @@ index 00dd3f5..84d6ff8 100644
 +# הגדרת הכרטיסיות
 +def on_ui_tabs():
 +    tabs = [
-+        create_batch_tab("Batch Cleaner", "cleaner_tab"),
++        create_batch_tab("Batch Cleaner", "batch_cleaner_tab"),  # its own id: cleaner.js finds the Cleaner tab by "tab_cleaner_tab"
 +        create_video_tab()
 +    ]
 +    return tabs

@@ -43,7 +43,8 @@
     {
       "name": "sd-dynamic-prompts",
       "url": "https://github.com/adieyal/sd-dynamic-prompts.git",
-      "commit": "de056ff8d80e4ad120e13a90cf200f3383f427c6"
+      "commit": "de056ff8d80e4ad120e13a90cf200f3383f427c6",
+      "patch": "patches/sd-dynamic-prompts.patch"
     },
     {
       "name": "sd-extension-system-info",
@@ -116,7 +117,7 @@
     {
       "name": "stable-diffusion-webui-images-browser",
       "url": "https://github.com/AlUlkesh/stable-diffusion-webui-images-browser.git",
-      "commit": "88bfbe39979ddf8819b4d91ac6a14cc7538c993a"
+      "commit": "09599efe6e2dd433c87b76238227418ebe8fffc4"
     },
     {
       "name": "stable-diffusion-webui-prompt-travel",
