@@ -208,8 +208,16 @@ if [ "$MODELS_ONLY" = 0 ]; then
             fi
         fi
     fi
-    run "Installing packages" "$SYSTEM/uv/uv" pip install --python "$VENV_PY" -r "$LOCK" \
+    # nvidia-vfx (RTX Video Super Resolution, 435 MB) comes alone from NVIDIA's own server: when pypi.nvidia.com cannot
+    # be reached everything else still installs, and the next ./update.sh tries it again (Forge Studio works without it)
+    VFX=$(grep -E '^nvidia-vfx==' "$LOCK" | head -1)
+    grep -Ev '^nvidia-vfx==' "$LOCK" > "$SYSTEM/requirements-lock-main.txt"
+    run "Installing packages" "$SYSTEM/uv/uv" pip install --python "$VENV_PY" -r "$SYSTEM/requirements-lock-main.txt" \
         --no-deps --index-strategy unsafe-best-match --build-constraints "$INSTALLER/build-constraints.txt"
+    if [ -n "$VFX" ] && ! "$SYSTEM/uv/uv" pip install --python "$VENV_PY" --no-deps --extra-index-url https://pypi.nvidia.com \
+            --index-strategy unsafe-best-match "$VFX"; then
+        warn "NVIDIA's RTX video upscaler (nvidia-vfx, from pypi.nvidia.com) did not download. Everything else is installed; run ./update.sh later to add it."
+    fi
     # on Linux PyTorch's CUDA libraries are packages of their own (nvidia-*, triton): installed with PyTorch's own pins
     run "Installing PyTorch's CUDA libraries" "$SYSTEM/uv/uv" pip install --python "$VENV_PY" $TORCH_PINS "${PIN_ARGS[@]}" \
         --extra-index-url "$TORCH_INDEX" --index-strategy unsafe-best-match

@@ -29,7 +29,7 @@ from .gguf_load import read_model, strip_prefix
 from .ops import INT8, BlockStreamer
 from .pipeline import (ENCODE_BYTES_PER_PIXEL, DECODE_BYTES_PER_PIXEL, activation_reserve_gb, auto_tile,
                        encode_prompts, finish, free_memory, mux_sound, plan_resident, preview_png, sigmas_for,
-                       start, usable_free, write_outputs)
+                       start, swap_sound, usable_free, write_outputs)
 from .vae import WanVAE
 from .wan import attach_weights, config_from_shapes
 
@@ -419,7 +419,7 @@ def generate_replace(job, emit):
     if job.get("keep_sound", True):
         with_sound = result["video"][:-4] + "-sound.mp4"
         if mux_sound(result["video"], job["driving_video"], job.get("start", 0.0), n / prep["fps"], with_sound):
-            os.replace(with_sound, result["video"])
+            swap_sound(with_sound, result["video"])
     report("done", 1.0, **result)
     return result
 
@@ -472,6 +472,6 @@ def compose(job, emit):
     if job.get("keep_sound", True):
         with_sound = result["video"][:-4] + "-sound.mp4"
         if mux_sound(result["video"], job["driving_video"], job.get("start", 0.0), n / fps, with_sound):
-            os.replace(with_sound, result["video"])
+            swap_sound(with_sound, result["video"])
     report("done", 1.0, **result)
     return result

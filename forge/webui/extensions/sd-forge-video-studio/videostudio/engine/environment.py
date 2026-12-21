@@ -487,6 +487,7 @@ def film_people(job, frames, starts, every, device, report):
 def generate_environment(job, emit):
     from . import animate_prep
     from .animate import mux_sound
+    from .pipeline import swap_sound
     report, device, dtype = start(job, emit)
     width, height = int(job["width"]), int(job["height"])
     every = int(job.get("every", 2))
@@ -636,7 +637,7 @@ def generate_environment(job, emit):
     if job.get("keep_sound", True):
         with_sound = result["video"][:-4] + "-sound.mp4"
         if mux_sound(result["video"], job["source_video"], job.get("start", 0.0), len(out) / src_fps, with_sound):
-            os.replace(with_sound, result["video"])
+            swap_sound(with_sound, result["video"])
     meta_path = result["video"][:-4] + ".json"
     try:
         with open(meta_path, encoding="utf-8") as f:
@@ -691,6 +692,6 @@ def _write_exact(job, frames, fps, report):
     r = subprocess.run([ffmpeg_exe(), "-y", "-loglevel", "error", "-itsscale", f"{30 / fps:.9f}", "-i", real["video"],
                         "-c", "copy", "-movflags", "+faststart", fixed], capture_output=True)
     if r.returncode == 0 and os.path.isfile(fixed):
-        os.replace(fixed, real["video"])
+        pipeline.swap_file(fixed, real["video"])
         real["fps"] = fps
     return real

@@ -9,7 +9,7 @@ import threading
 import time
 
 from . import h3_lora
-from .pipeline import Cancelled, finish, mux_sound, write_outputs
+from .pipeline import Cancelled, finish, mux_sound, swap_sound, write_outputs
 
 
 def _package(name, source):
@@ -311,7 +311,7 @@ def save(job, output, loras, torch, report):
     if job.get('keep_sound'):
         with_sound = result['video'][:-4] + '-sound.mp4'
         if mux_sound(result['video'], job['driving_video'], job.get('start', 0.0), base_frames / base_fps, with_sound):
-            os.replace(with_sound, result['video'])
+            swap_sound(with_sound, result['video'])
     meta_path = Path(result['video']).with_suffix('.json')
     meta = json.loads(meta_path.read_text(encoding='utf-8'))
     meta.update(backend='h3', native_audio=False, base_frames=base_frames, base_fps=base_fps,

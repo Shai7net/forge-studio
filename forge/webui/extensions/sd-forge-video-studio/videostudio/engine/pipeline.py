@@ -546,6 +546,28 @@ def ffmpeg_exe():
         return "ffmpeg"
 
 
+def swap_file(new, old, wait=30.0):
+    """`new` takes the place of `old`. Windows refuses while any program is reading `old` (a thumbnail, an antivirus, a
+    player), and that stopped a finished video with "Access is denied": wait for the reader, then try again."""
+    end = time.monotonic() + wait
+    while True:
+        try:
+            return os.replace(new, old)
+        except PermissionError:
+            if time.monotonic() >= end:
+                raise
+            time.sleep(0.25)
+
+
+def swap_sound(with_sound, video, wait=30.0):
+    """The copy with the film's own sound becomes the video. When something holds the video all that time, the video stays
+    silent and the copy stays beside it: never an error on a video that is done."""
+    try:
+        swap_file(with_sound, video, wait)
+    except PermissionError:
+        print(f"[Video Studio] another program is using {video}; the copy with sound is {with_sound}", flush=True)
+
+
 def mux_sound(video, source, start, seconds, target):
     """The driving video's own sound under the new picture (nothing is done when it has none)."""
     cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-i", video]

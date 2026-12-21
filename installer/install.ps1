@@ -377,7 +377,17 @@ if (-not $ModelsOnly) {
     # --no-deps: the lock is the complete, working environment, installed exactly as it is. Re-resolving refuses it:
     # A1111/Forge pin protobuf 3.20.3, pillow 9.5 and opencv 4.8, which some packages declare too old although they
     # run with them (pip check lists 7 such declarations).
-    Run "$System\uv\uv.exe" @("pip", "install", "--python", $VenvPy, "-r", $lock, "--no-deps", "--index-strategy", "unsafe-best-match", "--build-constraints", $buildPins) "Installing packages"
+    # nvidia-vfx (RTX Video Super Resolution, 435 MB) comes alone from NVIDIA's own server: when pypi.nvidia.com cannot
+    # be reached from a PC everything else still installs, and the next update.bat tries it again. Forge Studio works
+    # without it (the RTX upscaler is not offered then).
+    $vfx = @(Get-Content -LiteralPath $lock | Where-Object { $_ -match "^nvidia-vfx==" })
+    $mainLock = Join-Path $System "requirements-lock-main.txt"
+    Set-Content -Encoding ASCII -LiteralPath $mainLock -Value (Get-Content -LiteralPath $lock | Where-Object { $_ -notmatch "^nvidia-vfx==" })
+    Run "$System\uv\uv.exe" @("pip", "install", "--python", $VenvPy, "-r", $mainLock, "--no-deps", "--index-strategy", "unsafe-best-match", "--build-constraints", $buildPins) "Installing packages"
+    if ($vfx.Count -gt 0) {
+        & "$System\uv\uv.exe" pip install --python $VenvPy --no-deps --extra-index-url https://pypi.nvidia.com --index-strategy unsafe-best-match $vfx[0]
+        if ($LASTEXITCODE -ne 0) { Warn "NVIDIA's RTX video upscaler (nvidia-vfx, from pypi.nvidia.com) did not download. Everything else is installed; run update.bat later to add it." }
+    }
     if ($NewGpu) {
         Run "$System\uv\uv.exe" (@("pip", "install", "--python", $VenvPy) + $NewGpuTorch.pins + @("-c", $pins, "--index-url", $NewGpuTorch.index, "--extra-index-url", "https://pypi.org/simple", "--index-strategy", "unsafe-best-match")) "Installing PyTorch $($NewGpuTorch.torch) + CUDA 12.8"
         # xformers has no kernels for these cards; Forge uses PyTorch's attention when it is not there

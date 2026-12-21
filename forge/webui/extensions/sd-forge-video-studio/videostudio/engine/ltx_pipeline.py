@@ -10,7 +10,7 @@ import sys
 import threading
 import time
 
-from .pipeline import Cancelled, ffmpeg_exe, finish, write_outputs
+from .pipeline import Cancelled, ffmpeg_exe, finish, swap_file, write_outputs
 
 
 def backend(job):
@@ -89,7 +89,7 @@ def mux_audio(path, waveform, sample_rate, frames, fps):
     try:
         subprocess.run(command, input=audio.T.copy().tobytes(), capture_output=True, check=True, timeout=180,
                        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-        os.replace(temporary, destination)
+        swap_file(temporary, destination)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -284,7 +284,10 @@ def run(job, torch, comfy, loaders, report):
                 target = Path(job.get('work_dir') or job['output_dir']) / 'ltx-preview.png'
                 temporary = target.with_suffix('.tmp.png')
                 preview[1].save(temporary)
-                os.replace(temporary, target)
+                try:
+                    os.replace(temporary, target)
+                except PermissionError:
+                    pass        # the page is reading the last preview: this step goes without a new one
                 image_path = str(target)
             report('sampling', (index + value / max(total, 1)) / len(parts),
                    step=int(value), steps=int(total), note=f'part {index + 1} of {len(parts)}',
