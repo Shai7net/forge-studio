@@ -535,4 +535,4 @@ model. See [THIRD_PARTY.md](THIRD_PARTY.md).
 Forge Studio's code is released under the **GNU AGPL-3.0** (as Forge itself). Models are downloaded from their
 authors and keep their own licenses (shown in `installer\models.json`); some, like FIBO 2.0, are non-commercial.
 
-Made by Shai Tiri.
+Made by Shai Tiri. If Forge Studio is useful to you, you can [sponsor its work](https://github.com/sponsors/Shai7net).
