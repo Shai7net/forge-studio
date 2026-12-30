@@ -1,3 +1,16 @@
+diff --git a/install.py b/install.py
+index a5d4e67..8439796 100644
+--- a/install.py
++++ b/install.py
+@@ -3,5 +3,6 @@ import launch
+ # TODO: add pip dependency if need extra module only on extension
+ 
+ if not launch.is_installed("litelama"):    
+-    launch.run_pip("install litelama==0.1.7")
++    # gone from PyPI: from its makers' repository, at the commit of 0.1.7
++    launch.run_pip("install --no-deps https://github.com/novitalabs/litelama/archive/6b9441248a25c48b58a98a7384853617349a5916.zip", "litelama")
+     
+\ No newline at end of file
 diff --git a/javascript/cleaner.js b/javascript/cleaner.js
 index 01072f2..38977d5 100644
 --- a/javascript/cleaner.js

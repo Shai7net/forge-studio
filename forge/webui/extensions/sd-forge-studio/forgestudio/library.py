@@ -27,26 +27,32 @@ NO_LIBRARY = ".no-library"
 
 _local = threading.local()
 _scan_lock = threading.Lock()
+_open_lock = threading.Lock()
 state = {"scanning": False, "scanned": 0, "last": 0.0, "files": 0}
 
 
 def _db():
     if getattr(_local, "db", None) is None:
-        db = sqlite3.connect(os.path.join(paths.data_root(), "library.sqlite"), timeout=30)
-        db.execute("PRAGMA journal_mode=WAL")
-        db.executescript("""
-            CREATE TABLE IF NOT EXISTS media(id INTEGER PRIMARY KEY, path TEXT UNIQUE, root TEXT, folder TEXT,
-                name TEXT, kind TEXT, size INTEGER, mtime REAL);
-            CREATE INDEX IF NOT EXISTS media_mtime ON media(mtime DESC);
-            CREATE INDEX IF NOT EXISTS media_folder ON media(folder);
-            CREATE TABLE IF NOT EXISTS dirs(path TEXT PRIMARY KEY, mtime REAL);
-        """)
-        if db.execute("PRAGMA user_version").fetchone()[0] != INDEX_VERSION:  # what counts as media changed
-            with db:
-                db.execute("DELETE FROM dirs")
-                db.execute(f"PRAGMA user_version = {INDEX_VERSION}")
-        _local.db = db
+        with _open_lock:  # one thread at a time: two that turned a new file to WAL together got "database is locked"
+            _local.db = _open()
     return _local.db
+
+
+def _open():
+    db = sqlite3.connect(os.path.join(paths.data_root(), "library.sqlite"), timeout=30)
+    db.execute("PRAGMA journal_mode=WAL")
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS media(id INTEGER PRIMARY KEY, path TEXT UNIQUE, root TEXT, folder TEXT,
+            name TEXT, kind TEXT, size INTEGER, mtime REAL);
+        CREATE INDEX IF NOT EXISTS media_mtime ON media(mtime DESC);
+        CREATE INDEX IF NOT EXISTS media_folder ON media(folder);
+        CREATE TABLE IF NOT EXISTS dirs(path TEXT PRIMARY KEY, mtime REAL);
+    """)
+    if db.execute("PRAGMA user_version").fetchone()[0] != INDEX_VERSION:  # what counts as media changed
+        with db:
+            db.execute("DELETE FROM dirs")
+            db.execute(f"PRAGMA user_version = {INDEX_VERSION}")
+    return db
 
 
 HELPERS = re.compile(r"\.(first|last)\.png$", re.I)  # Video Studio's first/last frame beside each video

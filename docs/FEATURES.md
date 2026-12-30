@@ -1,6 +1,6 @@
 # Everything in Forge Studio
 
-The full list: what it can do, which models it runs, and every extension inside. It describes version 0.1.21.
+The full list: what it can do, which models it runs, and every extension inside. It describes version 0.1.22.
 For installing and the step-by-step explanations see the [README](../README.md).
 
 **Contents:** [Examples](#examples) · [What it can do](#what-it-can-do) · [Models](#models) ·

@@ -98,7 +98,7 @@ kornia_rs==0.1.9
 lark==1.1.2
 lazy_loader==0.4
 lightning-utilities==0.14.3
-litelama==0.1.7
+litelama @ https://github.com/novitalabs/litelama/archive/6b9441248a25c48b58a98a7384853617349a5916.zip
 llvmlite==0.44.0
 lmdb==1.7.2
 loguru==0.7.3
