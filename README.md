@@ -299,7 +299,8 @@ it (~18 GB, resumable) and sets up its engine (FIBO's environment first).
   with a picture each; motion, expressions and background stay. A character sent from Characters comes with its front, side and back views, and each part of the
   video uses the one that matches the way the person faces (someone walking away gets the back view).
 - *Replace video → Replace the environment*: the filmed people stay, and the place around them is drawn anew from words or
-  from a picture of it, and lights them.
+  from a picture of it, and lights them. With MiniMax-H3 the place is drawn a second time at the finished size (SeedVR2)
+  and keeps the light and colours of your picture; at night, its lamps fall on the people.
 - *Replace video → Replace or add an object* (MiniMax-H3): paint over a thing on one frame and say or show what should be
   there, add something new, or remove it. *Show what is found* shows what was understood before the long run.
 - Continue from the last frame, Refine (a video "Hires. fix"), FILM smoothing, and enlargement with RTX Video Super

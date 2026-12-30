@@ -1,0 +1,22 @@
+[
+ {
+  "i": 0,
+  "en": "Draw the new place again, sharp (SeedVR2; MiniMax-H3 only, +1.5 to 2 minutes per second of video)",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-22)"
+ },
+ {
+  "i": 1,
+  "en": "SeedVR2 draws the leaves, bark and ground of the new place again at the finished size, instead of only enlarging MiniMax-H3's soft drawing. The people stay as filmed. Off: the Enlarge choice makes the place bigger, as before.",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-22)"
+ },
+ {
+  "i": 2,
+  "en": "Drawing the new place again, sharp (SeedVR2)",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-22)"
+ },
+ {
+  "i": 3,
+  "en": "A sharper new place needs files that are not here yet (SeedVR2, LaMa): Download the missing files gets them.",
+  "ctx": "[t] Video Studio, Replace the environment (sd-forge-video-studio, videostudio/ui.py and javascript/video-studio.js, 2026-12-22)"
+ }
+]

@@ -116,10 +116,12 @@ STAGES = {
     "voice": "Making the voice", "effects": "Making the sound effects", "lips": "Moving the lips",
     "mixing": "Mixing the sound", "prepare": "Reading the video (pose, face, the person's outline)",
     "compose": "Putting the people back",
+    "sharpen": "Drawing the new place again, sharp (SeedVR2)",
 }
 # Share of the whole job each stage takes (for one progress bar over all of them), measured at 480p.
 WEIGHTS = [("start", 0.0), ("prepare", 0.0), ("text", 0.02), ("condition", 0.05), ("loading", 0.05), ("sampling", 0.75),
-           ("decode", 0.07), ("interpolate", 0.03), ("compose", 0.02), ("upscale", 0.02), ("writing", 0.01)]
+           ("decode", 0.07), ("sharpen", 0.08), ("compose", 0.02), ("interpolate", 0.03), ("upscale", 0.02),
+           ("writing", 0.01)]
 
 
 def fit_size(width, height, area, multiple=16):
@@ -571,7 +573,7 @@ def generate(mode, count, *args, cancelled=None, on_job=None):
         yield from generate_replacement(mode, prompt, seed, smooth, upscale, lora1, lora1_w, lora2, lora2_w, styles,
                                         auto_sound, sound_words, replaced, extra_characters,
                                         views_sent if match_views else "", environment, *video_edit[1:4], video_edit[4:13],
-                                        **controls)
+                                        sharpen=video_edit[13] if len(video_edit) > 13 else True, **controls)
         return
     if mode == "environment":
         yield from generate_environment(prompt, negative, seed, upscale, int8, attention, styles, auto_sound,
@@ -1155,11 +1157,34 @@ def generate_replace(prompt, negative, seed, smooth, upscale, int8, attention, l
 def missing_markdown(kind):
     """The MiniMax-H3 files of Replace video: here, or which are missing and how big they are."""
     gone = replace.missing(kind)
+    # its own line, without numbers: the Hebrew UI translates each line whole
+    later = ("\n\nA sharper new place needs files that are not here yet (SeedVR2, LaMa): Download the missing files gets them."
+             if replace.finish_missing() else "")
     if not gone and h3.runtime_ready():
-        return "MiniMax-H3 files: all here."
+        return "MiniMax-H3 files: all here." + later
     size = sum(models.FILES[k]["size"] for k in gone) / 1e9
     return (f"MiniMax-H3: {len(gone)} files missing ({size:.1f} GB)" if gone else "MiniMax-H3: its engine is not set up") + (
         ". **Download the missing files** gets them and sets up the engine.")
+
+
+def download_shown():
+    """Whether Replace video shows its download button: also when only the files of a sharper new place are missing, as
+    after an update of an installation that already has MiniMax-H3."""
+    return bool(replace.missing("swap") or replace.finish_missing()) or not h3.runtime_ready()
+
+
+def finished_size(width, height, upscale):
+    """The size of the finished video for a drawing of width x height and the Enlarge choice ("x2 RTX ...")."""
+    from .engine.place_comp import finished_size as size
+    scale = 1.0
+    if upscale and upscale != UPSCALE_OFF:
+        try:
+            scale = float(upscale.split(" ", 1)[0][1:])
+        except ValueError:
+            scale = 1.0
+        if not models.upscaler_models().get(upscale.split(" ", 1)[-1]):
+            scale = 1.0
+    return size(width, height, scale)
 
 
 def default_engine():
@@ -1196,10 +1221,12 @@ def forget_preparations(keep, hours=6):
 
 def generate_h3(kind, prompt, styles, seed, smooth, upscale, loras, auto_sound, sound_words, video, start, seconds,
                 quality, speed, keep_sound, swaps=(), words=None, faces=False, place=None, far="", people=None,
-                marks=None, action="replace", take="auto", picture=None, old="", cancelled=None, on_job=None):
+                marks=None, action="replace", take="auto", picture=None, old="", relight=1.0, sharpen=False,
+                cancelled=None, on_job=None):
     """Replace video with MiniMax-H3 (Ref2VA with the Turbo Fusion LoRA). `kind` "swap": `swaps` is [{person,
     character_image, character_person, views, words}], all drawn in one run; "place": everything but the people;
-    "object": the thing painted over in `marks`. The video is prepared first (who and what is where, engine/animate.py
+    "object": the thing painted over in `marks`. `sharpen`: SeedVR2 draws a new place again at the finished size (when
+    its files are here). The video is prepared first (who and what is where, engine/animate.py
     prepare_edit), then drawn (engine/h3_edit.py)."""
     nothing = gr.update()
 
@@ -1246,6 +1273,9 @@ def generate_h3(kind, prompt, styles, seed, smooth, upscale, loras, auto_sound, 
                     views={k: _copy_input(p, stage_dir, f"character{i + 1}-{k}") for k, p in (swap.get("views") or {}).items()}))
         elif kind == "place":
             extra.update(rvm_model=comp.rvm_file(WEBUI_DIR), keep_people=people != "drawn")
+            if people != "drawn":   # the people's edge at the finished size, for engine/place_comp.py
+                extra["matte_size"] = list(finished_size(width, height, upscale))
+                extra["second_matte"] = sheets.matte_file(os.path.join(WEBUI_DIR, "models"))
         else:
             os.makedirs(stage_dir, exist_ok=True)
             marked = os.path.join(stage_dir, "marks.png")
@@ -1281,17 +1311,26 @@ def generate_h3(kind, prompt, styles, seed, smooth, upscale, loras, auto_sound, 
         elif kind == "place":
             pictures = [_copy_input(place, stage_dir, "place")] if place else []
             text = replace.place_prompt(words, far, bool(pictures))
+            if sharpen and people != "drawn":
+                sharp = replace.sharpen_files()
+                details += ("\nThe new place drawn again at the finished size (SeedVR2)" if sharp else
+                            "\nSeedVR2's files are not here (Download the missing files): the place is enlarged")
         else:
             pictures = [_copy_input(picture, stage_dir, "object")] if picture and action != "remove" else []
             text = replace.object_prompt(action, words, bool(pictures), old)
         ups = models.upscaler_models()
         spec = replace.edit_job(
             kind, ready["prepared"], text, pictures, steps, seed, loras, people=people or "lit", driving_video=film,
+            relight=float(relight if relight is not None else 1.0),
             start=start, seconds=seconds, width=width, height=height, keep_sound=bool(keep_sound), cache_dir=CACHE_DIR,
             output_dir=out_dir, basename=f"{time.strftime('%H%M%S')}-{name}-{seed}", interpolate=bool(smooth),
             film_model=models.film_model(),
             upscale={"model": ups.get(upscale.split(" ", 1)[-1]), "scale": float(upscale.split(" ", 1)[0][1:])}
             if upscale != UPSCALE_OFF else None)
+        if kind == "place" and people != "drawn":
+            spec["lama"] = replace.lama_file()
+            spec["sam"] = os.path.dirname(models.file_path("sam2"))
+            spec["seedvr2"] = replace.sharpen_files() if sharpen else None
         made = yield from _run_job(spec, details + "\nPrompt: " + text, out, nothing, cancelled=cancelled, on_job=on_job,
                                    share=(0.2, 1, began))
         if made and kind == "swap" and faces and faceswap.available():
@@ -1332,7 +1371,7 @@ def own_loras(prompt, styles, lora1, lora1_w, lora2, lora2_w):
 
 def generate_replacement(mode, prompt, seed, smooth, upscale, lora1, lora1_w, lora2, lora2_w, styles, auto_sound,
                          sound_words, replaced, extra, views, environment, quality, speed, people, thing,
-                         cancelled=None, on_job=None):
+                         sharpen=True, cancelled=None, on_job=None):
     """Replace video with MiniMax-H3, from the tab's inputs: a character, the environment or an object."""
     nothing = gr.update()
 
@@ -1371,14 +1410,15 @@ def generate_replacement(mode, prompt, seed, smooth, upscale, lora1, lora1_w, lo
         yield from generate_h3("swap", video=video, start=start, seconds=seconds, keep_sound=keep_sound, swaps=swaps,
                                faces=faces, **common)
     elif mode == "environment":
-        video, place, start, seconds, _, _, _, _, keep_sound, far = environment[:10]
+        video, place, start, seconds, _, _, _, relight, keep_sound, far = environment[:10]
         if not video or not (words or place):
             yield wrong("Replace the environment needs the video." if not video else
                         "Describe the new place in the prompt (for example: a sunny beach with palm trees), or add a "
                         "picture of it.")
             return
         yield from generate_h3("place", video=video, start=start, seconds=seconds, keep_sound=keep_sound, words=words,
-                               place=place, far=far, people=replace.PEOPLE.get(people, "lit"), **common)
+                               place=place, far=far, people=replace.PEOPLE.get(people, "lit"), relight=relight,
+                               sharpen=bool(sharpen), **common)
     else:
         video, frame, start, seconds, action, picture, old, keep_sound, take = (list(thing) + ["Automatic"])[:9]
         action = replace.ACTIONS.get(action, "replace")
@@ -2611,7 +2651,7 @@ def build():
                             with gr.Row(elem_id="vs_rv_files"):
                                 rv_models = gr.Markdown(missing_markdown("swap"))
                                 rv_download = gr.Button("Download the missing files", size="sm", elem_id="vs_rv_download",
-                                                        visible=bool(replace.missing("swap")) or not h3.runtime_ready())
+                                                        visible=download_shown())
                         with gr.Tabs(elem_id="vs_replace_tabs"):
                             with gr.Tab(MODES["replace"], id="replace", elem_id="vs_tab_replace") as replace_tab:
                                 gr.Markdown(elem_classes=["vs-hint"], value="The person in your video becomes the character in your picture: the motion, the "
@@ -2718,6 +2758,9 @@ def build():
                                                                 elem_id="vs_env_relight")
                                 env_people = gr.Radio(list(replace.PEOPLE), value=next(iter(replace.PEOPLE)),
                                                       label="The people", elem_id="vs_env_people")
+                                env_sharp = gr.Checkbox(value=True, elem_id="vs_env_sharp",
+                                                        label="Draw the new place again, sharp (SeedVR2; MiniMax-H3 "
+                                                              "only, +1.5 to 2 minutes per second of video)")
                                 env_far = gr.Textbox(label="Far away (optional): what shows in the distance", lines=1,
                                                      elem_id="vs_env_far",
                                                      placeholder="a huge volcano erupting, glowing lava falls down its "
@@ -2914,7 +2957,7 @@ def build():
                   env_video, env_place, env_start, env_seconds, env_quality, env_strength, env_keep_people, env_relight,
                   env_keep_sound, env_far, env_finish, rep_views, rep_match,
                   rv_engine, rv_quality, rv_speed, env_people, obj_video, obj_frame, obj_start, obj_seconds, obj_action,
-                  obj_picture, obj_old, obj_keep, obj_take]
+                  obj_picture, obj_old, obj_keep, obj_take, env_sharp]
 
         def show_views(value):
             shown = character_views_html(value)
@@ -3044,7 +3087,7 @@ def build():
 
         def start_h3_download():
             # one click: MiniMax's files and, beside them, its engine
-            models.DOWNLOADS.start(replace.missing("swap"))
+            models.DOWNLOADS.start(replace.missing("swap") + replace.finish_missing())
             runner.start_setup(h3.DEFAULT_PRESET)
             error = models.DOWNLOADS.status().get("error")
             return missing_markdown("swap") + (" " + error if error else " Downloading…")

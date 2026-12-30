@@ -16,6 +16,24 @@
   "Return the complete file as valid JSON with the same structure and nothing before or after it."
  ],
  "texts": {
+  "Film the face close up and from the front, like a selfie: from far away the mouth hardly moves.": "Film the face close up and from the front, like a selfie: from far away the mouth hardly moves.",
+  "Moves": "Moves",
+  "How": "How",
+  "Way": "Way",
+  "the character needs a face looking towards the camera": "the character needs a face looking towards the camera",
+  "Choose the sound": "Choose the sound",
+  "Write what the character says": "Write what the character says",
+  "Choose a face video": "Choose a face video",
+  "Working…": "Working…",
+  "Done: the clip talks now ({0})": "Done: the clip talks now ({0})",
+  "The clip talks now": "The clip talks now",
+  "It goes on in the background. Close this window?": "It goes on in the background. Close this window?",
+  "cutting the clip": "cutting the clip",
+  "waiting for the graphics card": "waiting for the graphics card",
+  "LivePortrait is moving the face": "LivePortrait is moving the face",
+  "lips": "lips",
+  "voice": "voice",
+  "Part": "Part",
   "The whole film": "The whole film",
   "The marked part ({0} – {1})": "The marked part ({0} – {1})",
   "The marked part (mark it with I and O)": "The marked part (mark it with I and O)",
@@ -376,15 +394,6 @@
   "🔄 Another video": "🔄 Another video",
   "Choose another video for this chain: it is cut out at once": "Choose another video for this chain: it is cut out at once",
   "press \"Generate Time Strata\" to make the video": "press \"Generate Time Strata\" to make the video",
-  "The cut is still running: the video is made as soon as it is done": "The cut is still running: the video is made as soon as it is done",
-  "Drop a video into the box first": "Drop a video into the box first",
-  "loading the frames": "loading the frames",
-  "Made:": "Made:",
-  "Back to the 3D view": "Back to the 3D view",
-  "Take \"{0}\" out of this chain? Its cut frames are moved into the project's _deleted folder.": "Take \"{0}\" out of this chain? Its cut frames are moved into the project's _deleted folder.",
-  "The video was taken out: drop another one into the box": "The video was taken out: drop another one into the box",
-  "The video is in: press \"Generate Time Strata\"": "The video is in: press \"Generate Time Strata\"",
-  "After changing the settings above: the figure is cut out of every frame again": "After changing the settings above: the figure is cut out of every frame again",
-  "\"Generate Time Strata\" below records the shot with these settings (it cuts out first what is not cut yet).": "\"Generate Time Strata\" below records the shot with these settings (it cuts out first what is not cut yet)."
+  "The cut is still running: the video is made as soon as it is done": "The cut is still running: the video is made as soon as it is done"
  }
 }

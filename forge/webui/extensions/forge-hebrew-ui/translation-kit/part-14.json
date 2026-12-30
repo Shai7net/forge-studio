@@ -16,6 +16,21 @@
   "Return the complete file as valid JSON with the same structure and nothing before or after it."
  ],
  "texts": {
+  "Form of the world": "Form of the world",
+  "Round": "Round",
+  "As the picture's depth says: a ball pushed in and out": "As the picture's depth says: a ball pushed in and out",
+  "Earth": "Earth",
+  "Flat ground under a dome of sky: whatever stands on it stands on true, level ground": "Flat ground under a dome of sky: whatever stands on it stands on true, level ground",
+  "Box": "Box",
+  "A room: flat walls, floor and ceiling": "A room: flat walls, floor and ceiling",
+  "Room width (m)": "Room width (m)",
+  "Ceiling (m)": "Ceiling (m)",
+  "Moving in this world": "Moving in this world",
+  "As the project": "As the project",
+  "The way the Route tab says for the whole project": "The way the Route tab says for the whole project",
+  "A camera on rails: smooth starts and stops": "A camera on rails: smooth starts and stops",
+  "Floating, weightless": "Floating, weightless",
+  "Somebody walking: steps": "Somebody walking: steps",
   "A camera in the hand": "A camera in the hand",
   "Somebody running: strides, breath": "Somebody running: strides, breath",
   "Cycling": "Cycling",
@@ -364,16 +379,6 @@
   "Shadow": "Shadow",
   "Outline": "Outline",
   "Box behind": "Box behind",
-  "Fade in and out": "Fade in and out",
-  "Cut out the clip under the playhead": "Cut out the clip under the playhead",
-  "Cutting out…": "Cutting out…",
-  "The cut-out is on {0} above the clip. Put a new background under it.": "The cut-out is on {0} above the clip. Put a new background under it.",
-  "On {0} at the playhead, above the picture": "On {0} at the playhead, above the picture",
-  "Add as a layer": "Add as a layer",
-  "Cut out and add as a layer": "Cut out and add as a layer",
-  "BiRefNet takes the background away (about 0.4 s a frame); the cut-out goes on the first free track above, at the same place. In the library, \"Add as a layer\" and \"Cut out and add as a layer\" do the same for any file.": "BiRefNet takes the background away (about 0.4 s a frame); the cut-out goes on the first free track above, at the same place. In the library, \"Add as a layer\" and \"Cut out and add as a layer\" do the same for any file.",
-  "Title in the middle": "Title in the middle",
-  "Lower third": "Lower third",
-  "Title at the top": "Title at the top"
+  "Fade in and out": "Fade in and out"
  }
 }

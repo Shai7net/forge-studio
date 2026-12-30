@@ -132,7 +132,8 @@ def source_of(path):
 
 
 def query(kind=None, text=None, folder=None, before=None, limit=120):
-    """Newest first. `before` is the mtime of the last item of the previous page."""
+    """Newest first. `before` is the mtime of the last item of the previous page. A file that is gone from the disk is
+    left out, and out of the index too: it stayed as a broken picture in the Recent bar (2026-12-23)."""
     sql, args = "SELECT id, path, folder, name, kind, size, mtime FROM media WHERE 1=1", []
     if kind:
         sql += " AND kind = ?"
@@ -148,8 +149,16 @@ def query(kind=None, text=None, folder=None, before=None, limit=120):
         sql += " AND mtime < ?"
         args.append(float(before))
     sql += " ORDER BY mtime DESC LIMIT ?"
-    args.append(max(1, min(int(limit), 500)))
-    return [_row(r) for r in _db().execute(sql, args)]
+    limit = max(1, min(int(limit), 500))
+    db = _db()
+    while True:
+        rows = db.execute(sql, [*args, limit]).fetchall()
+        # its folder is there and the file is not: deleted. Without the folder it may be a drive that is not connected
+        gone = [(r[0],) for r in rows if not os.path.exists(r[1]) and os.path.isdir(r[2])]
+        if not gone:
+            return [_row(r) for r in rows]
+        with db:
+            db.executemany("DELETE FROM media WHERE id = ?", gone)
 
 
 def folders():

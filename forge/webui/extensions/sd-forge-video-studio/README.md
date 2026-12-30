@@ -60,10 +60,51 @@ window starts on the last 22 frames of the one before.
   it did not need, the model turned the head the wrong way. A second picture with no person chosen takes the next person
   from the left. The prompt is optional; the outfit is taken from the picture.
 * **The environment**: everything but the people is drawn. Then the place is held still and the people alone are drawn for
-  three more steps, only to see how its light falls on them; the *filmed* people go back on top and take that light (broad
-  light on the whole person, fine light on the clothes, never fine light on a face). The copies can stand up
-  to ten pixels away, so each part is first brought back to where the film has it (`brought_over`). *Exactly as filmed* skips the light,
-  *Drawn again* keeps the model's own copies.
+  three more steps, only to see how its light falls on them. The finish is a compositor's (`engine/place_comp.py`), at
+  the size of the finished video, not at 480p:
+  * with a picture of the place, the drawing is first brought to the picture's light and colours (`tone_to`): in four
+    steps the model draws a place darker and warmer than its picture, and noon on a beach came out as brown sand, 25%
+    darker. Colours of the two are paired (hue and height in the frame count most), and one change is made for the whole
+    video, so nothing flickers; it moves the light by at most x1.57 and never makes the place flatter;
+  * the drawn place is cleaned and enlarged on its own. The model's copies of the people can stand up to ten pixels away,
+    with a thin light outline round them, and be drawn a little bigger (a second sole under a shoe): they are found by
+    their motion and by SAM 2.1 (`copies_seen`, the preparation's own files). LaMa (Suvorov et al., Apache-2.0; `big-lama.safetensors`, the Cleaner
+    extension's own file when it is there) paints the people and those copies out, so the place goes on behind the
+    filmed people's soft edge; the rest of the drawing stays as it is. LaMa paints every frame on its own and may see sky
+    where the last frame had leaves, so its broad light is held to a slow painting carried along with the camera
+    (`Steady`): no light spots flash beside a face or a leg. Right under the feet the drawing stays, for it has their
+    shadow there, and on a wet street their reflection (`under_feet`); only the edge of a drawn shoe is painted over there (`like_the_shoe`).
+    Where the model's soles stand lower than the filmed ones, the ground there is first moved up to meet them, so that shadow,
+    ring and reflection touch the shoe (`soles_met`). A pale patch the model draws in the water round a step is painted
+    over; neon, a strip of sun and the reflection of the legs stay (`splashes`). Without its file the copies are moved under the
+    filmed people instead (`brought_over`) and what still shows beside them is filled with the place's own texture. The
+    broad glow round the people is taken out too (light only: the shadows at their feet stay). In a dark place with a
+    picture, the grey light the model lays on the road round their legs goes down to what the picture has there
+    (`unveiled`); neon reflections keep theirs;
+  * **Draw the new place again, sharp** (on by default): SeedVR2 3B (ByteDance, Apache-2.0, `engine/seedvr2.py`, run
+    with ComfyUI's own SeedVR2 nodes in one step) draws the cleaned place again at the finished size, so leaves, bark
+    and gravel are drawn there instead of only enlarged from 480p. Only its fine detail is kept (under 4 px at the
+    finished size): light and colour stay the drawing's, which the people's light is measured against. Its two files
+    (4.0 GB, `models/VideoStudio/seedvr2`) come with **Download the missing files** and are optional: without them, or if
+    it fails, the **Enlarge** choice makes the place bigger as before. Its VAE needs comfy_kitchen's fp16 conv3d (turned
+    on only around the VAE): PyTorch 2.9 for Windows runs Conv3d without cuDNN, and five frames did not encode in five
+    minutes;
+  * the *filmed* people come from the video itself at the finished size, with an edge matted at that size (RVM, in the
+    preparation: hair stays hair) and the old street taken out of its soft pixels. A gap the outline goes over, between
+    an arm and a coat or between two legs, is opened when BiRefNet sees it too (`comp.open_gaps`); one that is
+    there for a single frame is closed again (`comp.close_blinks`: the shine on a black shoe was taken for the street);
+  * they take the new place's light: half from the light around them, half from the light on their drawn copies, smoothed
+    over a second, so they no longer brighten and darken while they walk. Into a darker place they go all the way: the
+    model tends to leave people filmed by day in daylight. But never darker than people at night are filmed: a face or a
+    light coat stays readable, people filmed at night are not darkened again (`still_lit`), and black cloth keeps its
+    folds (`in_light`);
+  * in a dark place with lamps (neon signs, lit windows: small and much brighter than the rest of the frame) their sides
+    take the colour of the lamps on that side, at that height, and white clothes are dimmed (`lamps`, `lamp_lit`); a
+    narrow part, a bare shin, takes some of both. Black cloth gets a soft edge of that light, and hair takes it strand by
+    strand, paler the whiter it is. By day, in a park or on a beach, nothing is added;
+  * a light wrap over their edges, and the film's own grain added to the place.
+
+  *Exactly as filmed* skips the people's light, *Drawn again* keeps the model's own copies (and the earlier finish at 480p).
   With **a picture of the new place** the model watches the people alone, on grey: as long as it saw the old place it drew
   that one again and ignored the picture.
 * **An object**: paint over it on the frame. One stroke is enough: SAM 2.1 finds what lies under it at three sizes (the left
@@ -73,7 +114,9 @@ window starts on the last 22 frames of the one before.
   away. Faces nobody painted over stay the filmed ones.
 
 Measured on an RTX 3070 Laptop, 8 GB (2026-12-12), from the button to the finished file, 5.2 s of video at 480x864,
-enlarged to 960x1728 at 48 fps: an object 4.6 minutes, two characters in one run 6.3, an environment 7 (10.3 s: 13). Peak VRAM
+enlarged to 960x1728 at 48 fps: an object 4.6 minutes, two characters in one run 6.3, an environment 16.5
+(2026-12-22: 2 to prepare, 7.6 of it SeedVR2 drawing the place again, 1.3 FILM at 960x1728), or about 9 with **Draw the
+new place again, sharp** off. Peak VRAM
 7.7 GB. The engine also needs about 30 GB of memory (RAM and page file); Forge's FLUX 3 checkpoint leaves the memory for
 it when both do not fit (`runner.make_room`), and is loaded again by the next picture.
 
@@ -668,4 +711,5 @@ Ingredients: Phantom (Phantom-video, Apache-2.0), the FusionX merge by vrgamedev
 Replacement follows Wan-Video/Wan2.2 `wan/animate.py` and its preprocessing (Apache-2.0; the skeleton drawing is
 copied from it) and ComfyUI's `model_animate.py` / `WanAnimateToVideo`; Animate GGUF by QuantStack, relight and
 lightx2v LoRAs from Kijai's WanVideo_comfy; DWPose (Apache-2.0) as in Forge's ControlNet; SAM 2.1 (Meta, Apache-2.0)
-through transformers.
+through transformers. The sharper new place: SeedVR2 3B (ByteDance-Seed, Apache-2.0), Comfy-Org's int8 repack, through
+ComfyUI's own SeedVR2 nodes. The place without the people: LaMa (advimman/lama, Apache-2.0), read through spandrel.

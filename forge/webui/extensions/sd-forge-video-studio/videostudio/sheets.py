@@ -78,16 +78,34 @@ def _session(model_path, cpu=False):
     return ort.InferenceSession(model_path, options, providers=["CPUExecutionProvider"]), fp16
 
 
-def birefnet_mask(picture, model_path, cpu=False):
-    """BiRefNet-lite's cut-out of everything in front of the background, at ANALYSE size."""
-    session, fp16 = _session(model_path, cpu=cpu)
+def _cut(session, picture):
+    """BiRefNet's cut-out of a picture, 0..255 at 1024 x 1024."""
     im = np.asarray(picture.resize((1024, 1024), Image.BICUBIC)).astype(np.float32) / 255.0
     im = ((im - MEAN) / STD).transpose(2, 0, 1)[None]
     if session.get_inputs()[0].type == "tensor(float16)":
         im = im.astype(np.float16)
     out = session.run(None, {session.get_inputs()[0].name: np.ascontiguousarray(im)})[0][0, 0].astype(np.float32)
+    return Image.fromarray((255.0 / (1.0 + np.exp(-out))).astype(np.uint8))
+
+
+class Cutout:
+    """BiRefNet kept loaded for the frames of a video: frame (h x w x 3, uint8) -> what is in front, h x w, 0..1.
+    `ready` is False without room on the card: on the processor every frame would take 20 s."""
+
+    def __init__(self, model_path):
+        self.session, _ = _session(model_path)
+        self.ready = "CUDAExecutionProvider" in self.session.get_providers()
+
+    def __call__(self, frame):
+        h, w = frame.shape[:2]
+        return np.asarray(_cut(self.session, Image.fromarray(frame)).resize((w, h), Image.BILINEAR)).astype(np.float32) / 255
+
+
+def birefnet_mask(picture, model_path, cpu=False):
+    """BiRefNet-lite's cut-out of everything in front of the background, at ANALYSE size."""
+    session, _ = _session(model_path, cpu=cpu)
+    alpha = _cut(session, picture)
     del session
-    alpha = Image.fromarray((255.0 / (1.0 + np.exp(-out))).astype(np.uint8))
     small, _ = _small(picture)
     return np.asarray(alpha.resize((small.shape[1], small.shape[0]), Image.BILINEAR)) > 127
 

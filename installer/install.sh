@@ -82,6 +82,10 @@ export GIT_TERMINAL_PROMPT=0
 export UV_CACHE_DIR="$SYSTEM/uv-cache"
 export UV_PYTHON_INSTALL_DIR="$SYSTEM/python"
 export UV_LINK_MODE=hardlink
+# a slow or shaky line: wait up to 5 minutes for a download that stands still (uv gives up after 30 s), try more often,
+# and fetch fewer files at once
+export UV_HTTP_TIMEOUT="${UV_HTTP_TIMEOUT:-300}" UV_HTTP_RETRIES="${UV_HTTP_RETRIES:-5}"
+export UV_CONCURRENT_DOWNLOADS="${UV_CONCURRENT_DOWNLOADS:-8}"
 export PIP_CACHE_DIR="$SYSTEM/pip-cache"
 export HF_HOME="${HF_HOME:-$ROOT/_cache/hf}"
 export PATH="$SYSTEM/uv:$SYSTEM/llama.cpp:$SYSTEM/ffmpeg:$PATH"

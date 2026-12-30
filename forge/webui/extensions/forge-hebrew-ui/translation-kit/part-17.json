@@ -16,6 +16,15 @@
   "Return the complete file as valid JSON with the same structure and nothing before or after it."
  ],
  "texts": {
+  "Drop a video into the box first": "Drop a video into the box first",
+  "loading the frames": "loading the frames",
+  "Made:": "Made:",
+  "Back to the 3D view": "Back to the 3D view",
+  "Take \"{0}\" out of this chain? Its cut frames are moved into the project's _deleted folder.": "Take \"{0}\" out of this chain? Its cut frames are moved into the project's _deleted folder.",
+  "The video was taken out: drop another one into the box": "The video was taken out: drop another one into the box",
+  "The video is in: press \"Generate Time Strata\"": "The video is in: press \"Generate Time Strata\"",
+  "After changing the settings above: the figure is cut out of every frame again": "After changing the settings above: the figure is cut out of every frame again",
+  "\"Generate Time Strata\" below records the shot with these settings (it cuts out first what is not cut yet).": "\"Generate Time Strata\" below records the shot with these settings (it cuts out first what is not cut yet).",
   "The project is moved into the _deleted folder, never erased": "The project is moved into the _deleted folder, never erased",
   "Delete the project \"{0}\"? It is moved into the _deleted folder of the projects folder, and can be brought back from there.": "Delete the project \"{0}\"? It is moved into the _deleted folder of the projects folder, and can be brought back from there.",
   "The project \"{0}\" was deleted (moved into _deleted)": "The project \"{0}\" was deleted (moved into _deleted)",

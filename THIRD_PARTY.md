@@ -75,6 +75,8 @@ Every model is downloaded from its authors' own page; its license is listed in `
   nor for showing what it makes, and a commercial product has to display "MiniMax H3". The same license covers the LoRAs
   that come with it: [Turbo Fusion](https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion) (lightx2v) and, in Replace
   video, [Character Swap](https://huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA) (akatz-ai).
+- **SeedVR2 3B** (the same button; it draws a new place again, sharp): ByteDance Seed, Apache-2.0, in
+  [Comfy-Org's files](https://huggingface.co/Comfy-Org/SeedVR2).
 - **LTX 2.3** (the same button): Lightricks, LTX-2 Community License. **Ideogram 4.6 Dev** (⬇ Models):
   Ideogram 4.6 Non-Commercial license.
 - **Stable Diffusion 1.5 / SDXL checkpoints, LoRAs and ControlNets**: CreativeML OpenRAIL-M / OpenRAIL++ and similar.

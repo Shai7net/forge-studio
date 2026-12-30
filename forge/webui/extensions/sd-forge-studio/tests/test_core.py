@@ -59,6 +59,7 @@ class Library(unittest.TestCase):
         self.assertTrue(os.path.isfile(library.thumbnail(names["b.png"]["id"])))
         time.sleep(0.05)
         os.remove(os.path.join(out, "txt2img-images", "b.png"))
+        self.assertNotIn("b.png", {i["name"] for i in library.query()})     # gone at once, before the next scan
         library.scan()
         self.assertNotIn("b.png", {i["name"] for i in library.query()})
         self.assertEqual([i["name"] for i in library.query(kind="video", text="video-studio")], ["a.mp4"])

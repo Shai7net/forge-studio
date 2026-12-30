@@ -74,14 +74,15 @@ def without_place(frames, person, scale):
 
 
 def blur(frames, sigma):
-    """Gaussian blur of N x C x H x W."""
+    """Gaussian blur of N x C x H x W. Past the edge of the picture the last pixel goes on: with nothing there a mask
+    faded at the edge, and the model's copy showed in the two lowest rows of legs the frame cuts off (2026-12-22)."""
     import torch
     r = max(1, int(3 * sigma))
     k = torch.exp(-torch.arange(-r, r + 1, device=frames.device, dtype=torch.float32) ** 2 / (2 * sigma ** 2))
     k = (k / k.sum()).view(1, 1, 1, -1).expand(frames.shape[1], 1, 1, -1)
-    conv = torch.nn.functional.conv2d
-    frames = conv(frames, k, padding=(0, r), groups=frames.shape[1])
-    return conv(frames, k.transpose(2, 3), padding=(r, 0), groups=frames.shape[1])
+    conv, pad = torch.nn.functional.conv2d, torch.nn.functional.pad
+    frames = conv(pad(frames, (r, r, 0, 0), mode='replicate'), k, groups=frames.shape[1])
+    return conv(pad(frames, (0, 0, r, r), mode='replicate'), k.transpose(2, 3), groups=frames.shape[1])
 
 
 def low(values, weight, sigma):
@@ -139,12 +140,13 @@ def lit(film, drawn, inside, light, spread):
     return ((a + change.clamp(-1.2, 1.8)).exp() - 0.03).clamp(0, 1).movedim(1, -1)
 
 
-def brought_over(film, drawn, people, scale, reach=13):
+def brought_over(film, drawn, people, scale, reach=13, cleaned=None):
     """`drawn` (N x H x W x 3) with every part of the people moved to where the film has it. The copy of a person can
     stand up to about ten pixels away: compared as it was, a button or the hem of a coat was two different things, the
     mix showed both, and the light took the blue of the trousers under the hem for its own (2026-12-12). One small
     move for each neighbourhood, the one that matches best inside the people's outline. Also returns N x H x W, 1 where
-    the drawing itself shows the people."""
+    the drawing itself shows the people. `cleaned(drawing N x 3 x H x W, there N x H x W)`, when given, is done to the
+    drawing before it is moved: the model's light outline sits round its own copy, not round the filmed person."""
     import torch
     pool = torch.nn.functional.avg_pool2d
     a, b, w = (pool(x, 2) for x in (film.movedim(-1, 1), drawn.movedim(-1, 1), people[:, None].float()))
@@ -176,7 +178,11 @@ def brought_over(film, drawn, people, scale, reach=13):
         grid = torch.stack([(x + way * moves[:, 0] + 0.5) * 2 / width - 1, (y + way * moves[:, 1] + 0.5) * 2 / height - 1], -1)
         return torch.nn.functional.grid_sample(x_of, grid, padding_mode='border', align_corners=False)
 
-    return taken(drawn.movedim(-1, 1), -1).movedim(1, -1), (taken(people[:, None].float(), 1)[:, 0] > 0.5).float()
+    there = (taken(people[:, None].float(), 1)[:, 0] > 0.5).float()
+    drawing = drawn.movedim(-1, 1)
+    if cleaned is not None:
+        drawing = cleaned(drawing, there)
+    return taken(drawing, -1).movedim(1, -1), there
 
 
 def film_share(people, face, filmed, drawn, moved, there, scale):
@@ -224,6 +230,102 @@ def encode(vae, pixels, room=5.5 * 2**30):
         return vae.encode(pixels)
     finally:
         del model.split_tiles
+
+
+def place_enlarger(job, report, torch):
+    """`enlarge(frames uint8)` for the drawn place: SeedVR2 draws it again at the finished size when the job has its
+    files (job['seedvr2'], engine/seedvr2.py), else the Enlarge choice makes it bigger (None: it stays as drawn). If
+    SeedVR2 fails (out of memory, a broken file), the Enlarge choice does it and the job goes on."""
+    from . import place_comp, post, seedvr2
+    up = job.get('upscale') or {}
+    scale = float(up.get('scale', 1))
+    sharp = job.get('seedvr2') or {}
+
+    def enlarger(frames):
+        if scale <= 1 or not post.can_enlarge(up.get('model')):
+            return None
+        return post.enlarge(frames, up['model'], scale, torch.device('cuda'),
+                            lambda p: report('compose', 0.1 * p, note='the new place at the finished size'))
+
+    def enlarge(frames):
+        if not seedvr2.files_ready(sharp):
+            return enlarger(frames)
+        # the size the tab made the people's matte for (ui.finished_size): the Enlarge choice's, if it can run here
+        by = scale if scale > 1 and post.can_enlarge(up.get('model')) else 1.0
+        width, height = place_comp.finished_size(frames.shape[2], frames.shape[1], by)
+        try:
+            return seedvr2.enlarge(frames, width, height, sharp, lambda p, note='': report('sharpen', p, note=note),
+                                   seed=int(job.get('seed', 0)))
+        except Exception as error:  # noqa: BLE001 - any failure: the place is still made, as before
+            print(f"SeedVR2 could not draw the place again ({type(error).__name__}: {error}); it is enlarged instead",
+                  flush=True)
+            try:
+                import comfy.model_management as mm
+                mm.unload_all_models()
+                mm.soft_empty_cache()
+            except ImportError:
+                pass
+            torch.cuda.empty_cache()
+            return enlarger(frames)
+
+    return enlarge
+
+
+def place_picture(job, torch):
+    """The place's picture, the job's first one (H x W x 3, 0..1), or None without one."""
+    from PIL import Image
+    pictures = job.get('reference_images') or []
+    if not pictures:
+        return None
+    with Image.open(pictures[0]) as im:
+        return torch.from_numpy(np.asarray(im.convert('RGB')).astype(np.float32) / 255)
+
+
+def place_tone(picture, images, person, torch):
+    """place_comp.tone_to() for the place's picture (place_picture); None without one."""
+    from . import place_comp
+    if picture is None:
+        return None
+    every = max(1, len(images) // 8)
+    people = torch.from_numpy(person[::every].astype(np.float32) / 255)
+    return place_comp.tone_to(images[::every].clamp(0, 1).cuda(), people.cuda(), picture.cuda())
+
+
+def finish_place(job, data, video, images, person, face_area, report, torch):
+    """A new place around the filmed people, at the finished size (place_comp.py): the drawing is enlarged on its own
+    and the people come from the film itself, with the new light measured on their drawn copies (`lit`) and smoothed
+    over a second. Returns uint8 frames; the job's enlargement is done."""
+    from . import place_comp, post
+    light = None
+    picture = place_picture(job, torch)
+    tone = place_tone(picture, images, person, torch)
+    if job.get('people', 'lit') == 'lit':
+        height, width = images.shape[1:3]
+        matte = torch.from_numpy(person.astype(np.float32) / 255)
+        face = torch.from_numpy(face_area.astype(np.float32))
+        spread = 0.04 * min(width, height)
+        compared = (1 - widen(1 - (matte > 0.5).float(), 1)) * (1 - widen(face, round(0.5 * spread)))
+        light = new_light(video, images.clamp(0, 1), compared, 4 * spread, data['cuts'] if 'cuts' in data else (),
+                          steady=place_comp.STEADY_SECONDS * int(job.get('fps', 24)))
+        if tone is not None:   # the people get its mean only: by hue, as the place has it, skin came out yellow
+            light = light + tone[2].clamp(-place_comp.MOST_TONE, place_comp.MOST_TONE).to(light)[None, :, None, None]
+    if tone is not None:
+        images = torch.cat([place_comp.toned(images[i:i + 16].clamp(0, 1).cuda(), tone).cpu()
+                            for i in range(0, len(images), 16)])
+    up = job.get('upscale') or {}
+    scale = float(up.get('scale', 1))
+    enlarge = place_enlarger(job, report, torch)
+
+    def enlarge_by(frames, by):
+        """The filmed people, when the video is smaller than the finished one."""
+        if not post.can_enlarge(up.get('model')):
+            return None
+        return post.enlarge(frames, up['model'], by, torch.device('cuda'))
+
+    def told(stage, progress, **extra):
+        report('compose', 0.1 + 0.9 * progress, **extra)
+
+    return place_comp.finish(job, data, images, told, enlarge, light, enlarge_by if scale > 1 else None, picture)
 
 
 def run(job, torch, comfy, clipproj, spectrum, report):
@@ -342,6 +444,9 @@ def run(job, torch, comfy, clipproj, spectrum, report):
     unload(comfy, torch)
     if job.get('drawn_out'):
         np.savez(job['drawn_out'], frames=images.clamp(0, 1).mul(255).round().byte().numpy())
+    if place and people != 'drawn' and job.get('driving_video'):
+        return save(dict(job, upscale=None), finish_place(job, data, video, images, person, face_area, report, torch),
+                    loras, torch, report)
     output = np.empty_like(source)
     soft = max(1, round(12 * scale))
     if place and people != 'drawn':

@@ -45,6 +45,10 @@
   "20 steps": "20 steps",
   "Also swap in the face of the picture (FaceFusion, several minutes)": "Also swap in the face of the picture (FaceFusion, several minutes)",
   "Only for photographs whose face did not come out close enough. Leave off for drawn or 3D characters.": "Only for photographs whose face did not come out close enough. Leave off for drawn or 3D characters.",
+  "Draw the new place again, sharp (SeedVR2; MiniMax-H3 only, +1.5 to 2 minutes per second of video)": "Draw the new place again, sharp (SeedVR2; MiniMax-H3 only, +1.5 to 2 minutes per second of video)",
+  "SeedVR2 draws the leaves, bark and ground of the new place again at the finished size, instead of only enlarging MiniMax-H3's soft drawing. The people stay as filmed. Off: the Enlarge choice makes the place bigger, as before.": "SeedVR2 draws the leaves, bark and ground of the new place again at the finished size, instead of only enlarging MiniMax-H3's soft drawing. The people stay as filmed. Off: the Enlarge choice makes the place bigger, as before.",
+  "Drawing the new place again, sharp (SeedVR2)": "Drawing the new place again, sharp (SeedVR2)",
+  "A sharper new place needs files that are not here yet (SeedVR2, LaMa): Download the missing files gets them.": "A sharper new place needs files that are not here yet (SeedVR2, LaMa): Download the missing files gets them.",
   "Model settings": "Model settings",
   "Expand": "Expand",
   "Extra room on every side (%)": "Extra room on every side (%)",
@@ -422,16 +426,6 @@
   "They are drawn over the panorama even where its surface is nearer than they are: people far down a street, where the depth of the panorama ends sooner than the street seems to": "They are drawn over the panorama even where its surface is nearer than they are: people far down a street, where the depth of the panorama ends sooner than the street seems to",
   "Movement": "Movement",
   "Walks up and down": "Walks up and down",
-  "Stands on the ground": "Stands on the ground",
-  "A person: standing, limbs apart": "A person: standing, limbs apart",
-  "The figure is drawn on a standing skeleton (OpenPose): whole from head to foot, its arms and legs apart from its body. That is what lets its model walk and move its arms": "The figure is drawn on a standing skeleton (OpenPose): whole from head to foot, its arms and legs apart from its body. That is what lets its model walk and move its arms",
-  "Its nose is": "Its nose is",
-  "Out of its picture": "Out of its picture",
-  "To the right of its picture": "To the right of its picture",
-  "To the left of its picture": "To the left of its picture",
-  "Into its picture": "Into its picture",
-  "A car or an animal drawn from its side goes nose first only when it is known where its nose is": "A car or an animal drawn from its side goes nose first only when it is known where its nose is",
-  "Its picture on it": "Its picture on it",
-  "On all of its front": "On all of its front"
+  "Stands on the ground": "Stands on the ground"
  }
 }

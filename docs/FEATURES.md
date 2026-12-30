@@ -1,6 +1,6 @@
 # Everything in Forge Studio
 
-The full list: what it can do, which models it runs, and every extension inside. It describes version 0.1.20.
+The full list: what it can do, which models it runs, and every extension inside. It describes version 0.1.21.
 For installing and the step-by-step explanations see the [README](../README.md).
 
 **Contents:** [Examples](#examples) · [What it can do](#what-it-can-do) · [Models](#models) ·
@@ -62,7 +62,8 @@ shot and the music made in Forge Studio) and the [screenshots](../README.md#scre
 - **Ingredients to Video**: up to four pictures (people, animals, objects) together in one video.
 - **Replace a character**: the person in a video becomes the character in your picture, with the same movement. Up to
   four people at once.
-- **Replace the environment**: the filmed people stay, and the place around them is drawn again from a sentence or a picture.
+- **Replace the environment**: the filmed people stay, and the place around them is drawn again from a sentence or a
+  picture, sharp at the finished size, with its light on the people.
 - **Replace, add or remove an object**: paint over it on one frame, and say or show what should be there (MiniMax-H3).
 - **Sound for a video**: AI sound effects from what is seen, speech in 23 languages, and lips moved to the words
   (with the [optional tools](#optional-tools); LTX 2.3 makes its own sound without them).
@@ -144,6 +145,7 @@ commercial use.
 | **Real-ESRGAN** x2, x4 and x4 anime | Enlarging pictures and video | 0.15 GB, installer |
 | **Gemma 4 E4B** (Google) | The 🌐 prompt writer | 4.9 GB, installer |
 | **Segment Anything** ViT-B | Selecting with a click | 0.36 GB, installer |
+| **SeedVR2 3B** (ByteDance) | Drawing a new place again, sharp (Replace the environment) | 4 GB, on demand |
 | BiRefNet, LaMa, RVM, YOLO 11, FILM, Depth Anything, MiDaS | Cut-outs, erasing, mattes, checks, in-between frames, depth | Each is fetched by the tool that uses it |
 
 ## Extensions

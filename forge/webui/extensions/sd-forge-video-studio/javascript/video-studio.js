@@ -365,6 +365,7 @@ onUiLoaded(() => {
         "One final grade (grain, vignette)": "One look over people and place together: soft bloom on the glow, a filmic curve, film grain and a vignette.",
         "Keep the filmed people (cut out and put back on top)": "The people are cut out of the video (DWPose, SAM 2.1, RVM) and put back over the new place, lit by it. Off: the whole picture is redrawn.",
         "Keep the filmed sound": "The video's own sound goes into the result.",
+        "Draw the new place again, sharp (SeedVR2; MiniMax-H3 only, +1.5 to 2 minutes per second of video)": "SeedVR2 draws the leaves, bark and ground of the new place again at the finished size, instead of only enlarging MiniMax-H3's soft drawing. The people stay as filmed. Off: the Enlarge choice makes the place bigger, as before.",
     };
     // a button's text starts with a space (Gradio's icon slot), and hints.js matches the text exactly
     hints[" Preview a frame"] = hints["Preview a frame"];

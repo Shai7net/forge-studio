@@ -494,6 +494,7 @@ class SdModelData:
         self.sd_model = None
         self.loaded_sd_models = []
         self.was_loaded_at_least_once = False
+        self.last_failure = None
         self.lock = threading.Lock()
 
     def get_sd_model(self):
@@ -509,9 +510,17 @@ class SdModelData:
                     load_model()
 
                 except Exception as e:
-                    errors.display(e, "loading stable diffusion model", full_traceback=True)
-                    print("", file=sys.stderr)
-                    print("Stable diffusion model failed to load", file=sys.stderr)
+                    # asked for again by every part of the page that looks at the model: said once, not forty times
+                    if str(e) != self.last_failure:
+                        self.last_failure = str(e)
+                        # FLUX 3, FIBO and Ideogram are in the list too, but need one ordinary checkpoint to stand on
+                        if not checkpoints_list or "needs one native Forge checkpoint" in str(e):
+                            print("There is no Stable Diffusion checkpoint yet. Choose one to download under \"Models\", beside the checkpoint at the top "
+                                  f"of the page, or put a .safetensors file into {model_path}", file=sys.stderr)
+                        else:
+                            errors.display(e, "loading stable diffusion model", full_traceback=True)
+                            print("", file=sys.stderr)
+                            print("Stable diffusion model failed to load", file=sys.stderr)
                     self.sd_model = None
 
         return self.sd_model

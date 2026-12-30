@@ -105,6 +105,7 @@ PRESETS = {
 DEFAULT_PRESET = next(iter(PRESETS))
 FILES.update(ltx.ASSETS)
 FILES.update(h3.ASSETS)
+FILES.update(h3.SEEDVR2)
 PRESETS.update(ltx.PRESETS)
 PRESETS.update(h3.PRESETS)
 

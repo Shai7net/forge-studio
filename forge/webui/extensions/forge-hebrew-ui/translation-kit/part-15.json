@@ -16,6 +16,16 @@
   "Return the complete file as valid JSON with the same structure and nothing before or after it."
  ],
  "texts": {
+  "Cut out the clip under the playhead": "Cut out the clip under the playhead",
+  "Cutting out…": "Cutting out…",
+  "The cut-out is on {0} above the clip. Put a new background under it.": "The cut-out is on {0} above the clip. Put a new background under it.",
+  "On {0} at the playhead, above the picture": "On {0} at the playhead, above the picture",
+  "Add as a layer": "Add as a layer",
+  "Cut out and add as a layer": "Cut out and add as a layer",
+  "BiRefNet takes the background away (about 0.4 s a frame); the cut-out goes on the first free track above, at the same place. In the library, \"Add as a layer\" and \"Cut out and add as a layer\" do the same for any file.": "BiRefNet takes the background away (about 0.4 s a frame); the cut-out goes on the first free track above, at the same place. In the library, \"Add as a layer\" and \"Cut out and add as a layer\" do the same for any file.",
+  "Title in the middle": "Title in the middle",
+  "Lower third": "Lower third",
+  "Title at the top": "Title at the top",
   "Full-screen card": "Full-screen card",
   "Signature in the corner": "Signature in the corner",
   "Title (a new line for each line)": "Title (a new line for each line)",
@@ -499,24 +509,6 @@
   "As long as the picture transition, until you set it": "As long as the picture transition, until you set it",
   "The two sounds cross: the one before goes on from its file and fades out while this one fades in, without a dip": "The two sounds cross: the one before goes on from its file and fades out while this one fades in, without a dip",
   "Only the lips (cleanest)": "Only the lips (cleanest)",
-  "The whole face and head (livelier; an edge can show around the face)": "The whole face and head (livelier; an edge can show around the face)",
-  "Film the face close up and from the front, like a selfie: from far away the mouth hardly moves.": "Film the face close up and from the front, like a selfie: from far away the mouth hardly moves.",
-  "Moves": "Moves",
-  "How": "How",
-  "Way": "Way",
-  "the character needs a face looking towards the camera": "the character needs a face looking towards the camera",
-  "Choose the sound": "Choose the sound",
-  "Write what the character says": "Write what the character says",
-  "Choose a face video": "Choose a face video",
-  "Working…": "Working…",
-  "Done: the clip talks now ({0})": "Done: the clip talks now ({0})",
-  "The clip talks now": "The clip talks now",
-  "It goes on in the background. Close this window?": "It goes on in the background. Close this window?",
-  "cutting the clip": "cutting the clip",
-  "waiting for the graphics card": "waiting for the graphics card",
-  "LivePortrait is moving the face": "LivePortrait is moving the face",
-  "lips": "lips",
-  "voice": "voice",
-  "Part": "Part"
+  "The whole face and head (livelier; an edge can show around the face)": "The whole face and head (livelier; an edge can show around the face)"
  }
 }

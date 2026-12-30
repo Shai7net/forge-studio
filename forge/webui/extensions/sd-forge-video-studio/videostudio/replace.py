@@ -24,6 +24,32 @@ SHARED = ("sam2", "sam2_config", "sam2_pre", "sam2_proc", "sam2_video", "dw_det"
 FPS = 24
 
 
+SHARPEN = ("seedvr2_model", "seedvr2_vae")   # SeedVR2: the new place drawn again at the finished size (optional)
+
+
+def lama_file():
+    """LaMa's file: ours, or the one the Cleaner extension already has. None: the place is cleaned in the simpler way."""
+    own = models.file_path("big_lama")
+    cleaner = os.path.join(models.WEBUI_DIR, "extensions", "sd-webui-cleaner", "models", "big-lama.safetensors")
+    size = models.FILES["big_lama"]["size"]
+    if models.present("big_lama"):
+        return own
+    return cleaner if os.path.isfile(cleaner) and os.path.getsize(cleaner) == size else None
+
+
+def finish_missing():
+    """What a new place's finish could use and is not here: SeedVR2's files and LaMa's. All optional."""
+    return [k for k in SHARPEN if not models.present(k)] + ([] if lama_file() else ["big_lama"])
+
+
+def sharpen_files():
+    """SeedVR2's files for the job (engine/seedvr2.py), or None while any is missing: the place is then enlarged with
+    the Enlarge choice, as before."""
+    if any(not models.present(k) for k in SHARPEN):
+        return None
+    return dict(model=models.file_path("seedvr2_model"), vae=models.file_path("seedvr2_vae"))
+
+
 def files(kind):
     """The MiniMax files a replacement needs: the reference model, its turbo LoRA, and the LoRA for characters."""
     return ["h3_ref_model", "h3_text", "h3_vae", "h3_projection", "h3_fusion"] + (["h3_swap"] if kind == "swap" else [])

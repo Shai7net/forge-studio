@@ -15,26 +15,74 @@ import torch
 import torch.nn.functional as F
 
 
+def film_room(height, width):
+    """FILM's memory for one new frame of height x width (fp16): measured 0.64 GB at 480x864, 1.14 at 672x1216 and
+    2.14 at 960x1728 (2026-12-21), with a margin."""
+    return int((0.2 + 2.2 * height * width / (960 * 1728)) * 2**30)
+
+
+def film_strips(height, width, free):
+    """How many strips, across the frame's height, FILM works on at a time so that one fits in `free` bytes: in a job
+    that drew with MiniMax-H3, ComfyUI's dynamic memory still held most of the card, and FILM at 960x1728 spilled into
+    the computer's memory: over 7 s a frame instead of 0.7 (2026-12-21)."""
+    strips = 1
+    while strips < 8 and film_room(height // strips + 2 * FILM_OVERLAP, width) > free:
+        strips *= 2
+    return strips
+
+
+FILM_OVERLAP = 64        # pixels each strip reaches into its neighbours: more than a frame's motion at this size
+
+
+def card_free(device):
+    """Bytes free on the card, counting what torch keeps for itself but does not use."""
+    try:
+        free, _ = torch.cuda.mem_get_info(device)
+        return free + torch.cuda.memory_reserved(device) - torch.cuda.memory_allocated(device)
+    except Exception:
+        return 2**40
+
+
 @torch.inference_mode()
 def film_double(frames, model_path, device, report=None):
-    """frames: uint8 [T, H, W, 3] -> [2T - 1, H, W, 3] with a FILM frame between every pair."""
+    """frames: uint8 [T, H, W, 3] -> [2T - 1, H, W, 3] with a FILM frame between every pair. In strips across the
+    height when the card has no room for a whole frame (film_strips)."""
+    torch.cuda.empty_cache()
     model = torch.jit.load(model_path, map_location="cpu").half().to(device).eval()
     t, h, w, _ = frames.shape
-    ph, pw = (64 - h % 64) % 64, (64 - w % 64) % 64
+    strips = film_strips(h, w, card_free(device))
+    step = -(-h // strips)
+    parts = [(max(0, i * step - FILM_OVERLAP), min(h, (i + 1) * step + FILM_OVERLAP)) for i in range(strips)]
+    if strips > 1:
+        print(f"FILM in {strips} strips of {w}x{parts[0][1] - parts[0][0]}: "
+              f"{card_free(device) / 2**30:.2f} GB free on the card", flush=True)
+    # each strip's share of the rows it covers: 1 in its own part, falling off over the overlap toward a neighbour
+    weights = []
+    for top, bottom in parts:
+        y = np.arange(top, bottom, dtype=np.float32)
+        rise = np.clip((y - top + 1) / FILM_OVERLAP, 0, 1) if top > 0 else np.ones_like(y)
+        fall = np.clip((bottom - y) / FILM_OVERLAP, 0, 1) if bottom < h else np.ones_like(y)
+        weights.append(torch.from_numpy(np.minimum(rise, fall)).to(device).view(1, 1, -1, 1))
 
     def prep(f):
         x = torch.from_numpy(f).to(device).permute(2, 0, 1).unsqueeze(0).half() / 255.0
-        return F.pad(x, (pw // 2, pw - pw // 2, ph // 2, ph - ph // 2), mode="replicate")
+        ph, pw = (64 - x.shape[2] % 64) % 64, (64 - x.shape[3] % 64) % 64
+        return F.pad(x, (pw // 2, pw - pw // 2, ph // 2, ph - ph // 2), mode="replicate"), ph, pw
 
     out = np.empty((2 * t - 1, h, w, 3), dtype=np.uint8)
     out[0] = frames[0]
-    prev = prep(frames[0])
+    prev = [prep(frames[0][top:bottom]) for top, bottom in parts]
     dt = torch.full((1, 1), 0.5, device=device, dtype=torch.float16)
     for i in range(1, t):
-        cur = prep(frames[i])
-        mid = model(prev, cur, dt).clamp(0, 1)
-        mid = mid[:, :, ph // 2:ph // 2 + h, pw // 2:pw // 2 + w]
-        out[2 * i - 1] = (mid[0].permute(1, 2, 0).float() * 255).round().byte().cpu().numpy()
+        cur = [prep(frames[i][top:bottom]) for top, bottom in parts]
+        total = torch.zeros(1, 3, h, w, device=device)
+        share = torch.zeros(1, 1, h, w, device=device)
+        for (top, bottom), weight, (a, ph, pw), (b, _, _) in zip(parts, weights, prev, cur):
+            mid = model(a, b, dt).clamp(0, 1)[:, :, ph // 2:ph // 2 + bottom - top, pw // 2:pw // 2 + w].float()
+            total[:, :, top:bottom] += mid * weight
+            share[:, :, top:bottom] += weight
+        mid = total / share.clamp_min(1e-6)
+        out[2 * i - 1] = (mid[0].permute(1, 2, 0) * 255).round().byte().cpu().numpy()
         out[2 * i] = frames[i]
         prev = cur
         if report and i % 8 == 0:

@@ -41,6 +41,23 @@ class Words(unittest.TestCase):
         self.assertIn("without the lamp", replace.object_prompt("remove", "", old="the lamp"))
 
 
+class DownloadButton(unittest.TestCase):
+    def shown(self, missing=(), finish=(), ready=True):
+        with patch.object(replace, "missing", lambda kind: list(missing)), \
+                patch.object(replace, "finish_missing", lambda: list(finish)), \
+                patch.object(h3, "runtime_ready", lambda: ready):
+            return ui.download_shown(), ui.missing_markdown("swap")
+
+    def test_it_is_there_whenever_the_text_beside_it_speaks_of_it(self):
+        """After an update to 0.1.21 MiniMax-H3 is here and SeedVR2 is not: the text named a button that was hidden."""
+        self.assertEqual(self.shown(), (False, "MiniMax-H3 files: all here."))
+        for state in (dict(finish=["seedvr2_model"]), dict(finish=["big_lama"]), dict(ready=False),
+                      dict(missing=["sam2"]), dict(missing=["sam2"], finish=["big_lama"])):
+            shown, text = self.shown(**state)
+            self.assertTrue(shown, state)
+            self.assertIn("Download the missing files", text)
+
+
 class Area(unittest.TestCase):
     def setUp(self):
         rng = np.random.default_rng(1)

@@ -78,6 +78,9 @@ function switch_to_inpaint_sketch() {
 
 function switch_to_extras() {
     gradioApp().querySelector('#tabs').querySelectorAll('button')[2].click();
+    // the picture goes to Single Image: with Extras left on Video, Generate asked for a video
+    const single = gradioApp().querySelector('#mode_extras > .tab-nav button');
+    if (single) single.click();
 
     return Array.from(arguments);
 }

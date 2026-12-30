@@ -16,6 +16,16 @@
   "Return the complete file as valid JSON with the same structure and nothing before or after it."
  ],
  "texts": {
+  "A person: standing, limbs apart": "A person: standing, limbs apart",
+  "The figure is drawn on a standing skeleton (OpenPose): whole from head to foot, its arms and legs apart from its body. That is what lets its model walk and move its arms": "The figure is drawn on a standing skeleton (OpenPose): whole from head to foot, its arms and legs apart from its body. That is what lets its model walk and move its arms",
+  "Its nose is": "Its nose is",
+  "Out of its picture": "Out of its picture",
+  "To the right of its picture": "To the right of its picture",
+  "To the left of its picture": "To the left of its picture",
+  "Into its picture": "Into its picture",
+  "A car or an animal drawn from its side goes nose first only when it is known where its nose is": "A car or an animal drawn from its side goes nose first only when it is known where its nose is",
+  "Its picture on it": "Its picture on it",
+  "On all of its front": "On all of its front",
   "On its head": "On its head",
   "On its head, while it speaks": "On its head, while it speaks",
   "Not at all: as the model was painted": "Not at all: as the model was painted",
@@ -312,21 +322,6 @@
   "The dialogue gives no cuts: it needs lines of figures that speak": "The dialogue gives no cuts: it needs lines of figures that speak",
   "Put {0} cuts made from the dialogue in place of the {1} there are?": "Put {0} cuts made from the dialogue in place of the {1} there are?",
   "{0} cuts made from the dialogue": "{0} cuts made from the dialogue",
-  "Puts the cuts in place of those there are. Make it again after the lines change": "Puts the cuts in place of those there are. Make it again after the lines change",
-  "Form of the world": "Form of the world",
-  "Round": "Round",
-  "As the picture's depth says: a ball pushed in and out": "As the picture's depth says: a ball pushed in and out",
-  "Earth": "Earth",
-  "Flat ground under a dome of sky: whatever stands on it stands on true, level ground": "Flat ground under a dome of sky: whatever stands on it stands on true, level ground",
-  "Box": "Box",
-  "A room: flat walls, floor and ceiling": "A room: flat walls, floor and ceiling",
-  "Room width (m)": "Room width (m)",
-  "Ceiling (m)": "Ceiling (m)",
-  "Moving in this world": "Moving in this world",
-  "As the project": "As the project",
-  "The way the Route tab says for the whole project": "The way the Route tab says for the whole project",
-  "A camera on rails: smooth starts and stops": "A camera on rails: smooth starts and stops",
-  "Floating, weightless": "Floating, weightless",
-  "Somebody walking: steps": "Somebody walking: steps"
+  "Puts the cuts in place of those there are. Make it again after the lines change": "Puts the cuts in place of those there are. Make it again after the lines change"
  }
 }

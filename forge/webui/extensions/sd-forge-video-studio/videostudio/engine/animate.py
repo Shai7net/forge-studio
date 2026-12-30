@@ -176,11 +176,14 @@ def prepare_edit(job, emit):
                                           int(job["fps"]), job.get("start", 0.0), job.get("seconds"))
         person, cuts = np.zeros(frames.shape[:3], np.uint8), shot_starts(frames)
         face = person
+        sharp = {}
         if job.get("keep_people", True):
             alpha, _, _, kps = film_people(job, frames, cuts, 2, device, report)
             person = (alpha * 255 + 0.5).astype(np.uint8)
             face = animate_prep.face_area(kps, frames.shape[:3])
-        np.savez(target, frames=frames, person=person, face=face, cuts=np.array(cuts, int))
+            if job.get("matte_size") and person.any():
+                sharp["matte"] = full_matte(job, alpha, cuts, report)
+        saved(target, frames=frames, person=person, face=face, cuts=np.array(cuts, int), **sharp)
         result = dict(prepared=target, frames=len(frames))
     elif job.get("edit") == "object":
         frames = animate_prep.read_frames(job["driving_video"], int(job["width"]), int(job["height"]),
@@ -235,6 +238,83 @@ def prepare_edit(job, emit):
         result = dict(prepared=target, characters=characters, people=len(found[0][0]), frames=len(frames), lost=lost)
     report("done", 1.0, **result)
     return result
+
+
+def full_matte(job, alpha, cuts, report):
+    """The people's matte at the size of the finished video ([N, H, W] uint8, `matte_size` W x H), for the comp that
+    puts the film itself over the new place (place_comp.py). The model's matte is 480p, a filled outline with a blurred
+    edge: enlarged, hair and shoulders took a band of the old street along (2026-12-21). RVM read at full size gives the
+    real edge, hair included; the people's outline (`alpha`, SAM and RVM at the model's size) says where: RVM alone
+    also takes posts and bushes. Inside the outline the matte is solid, so a dark coat on a dark street stays whole;
+    only a gap that BiRefNet (`second_matte`) sees too is opened: between an arm and a coat, between legs."""
+    import cv2
+    from . import animate_prep
+    from .. import comp, sheets
+    width, height = (int(v) for v in job["matte_size"])
+    path = job.get("rvm_model")
+    frames = animate_prep.read_frames(job["driving_video"], width, height, int(job["fps"]), job.get("start", 0.0),
+                                      job.get("seconds"))
+    n = min(len(frames), len(alpha))
+    out = np.zeros((len(alpha), height, width), np.uint8)
+    rvm = comp.RVM(path, gpu=torch.cuda.is_available()) if path and os.path.isfile(path) else None
+    reach, inner = max(3, round(0.02 * min(width, height))), max(2, round(0.006 * min(width, height)))  # 19, 6 at 960
+    near_k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * reach + 1,) * 2)
+    inner_k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * inner + 1,) * 2)
+    starts = set(int(c) for c in cuts)
+    second, second_file, looks = None, job.get("second_matte"), {}
+
+    def behind(i):
+        """Where BiRefNet sees no person round frame i: every fourth frame is looked at, and the one before and the one
+        after count together, a little wider, so that a gap does not open late."""
+        before = max([i // 4 * 4] + [c for c in starts if c <= i])
+        after = min([i // 4 * 4 + 4, n] + [c for c in starts if c > i])
+        both = [before] + ([after] if after < n and after not in starts else [])
+        for k in [k for k in looks if k < before]:
+            del looks[k]
+        for k in both:
+            if k not in looks:
+                looks[k] = cv2.dilate((second(frames[k]) < 0.5).astype(np.uint8), inner_k)
+        return np.maximum.reduce([looks[k] for k in both])
+
+    for i in range(n):
+        outline = cv2.resize(alpha[i], (width, height), interpolation=cv2.INTER_LINEAR)
+        hard = (outline > 0.5).astype(np.uint8)
+        if not hard.any():
+            continue
+        if rvm is None:
+            out[i] = np.clip(outline * 255 + 0.5, 0, 255).astype(np.uint8)
+            continue
+        if i in starts:
+            rvm.state = [np.zeros((1, 1, 1, 1), np.float32)] * 4    # a new shot: RVM's memory is of the last one
+        soft = rvm(frames[i])
+        near = cv2.GaussianBlur(cv2.dilate(hard, near_k).astype(np.float32), (0, 0), reach / 3)
+        core = cv2.GaussianBlur(cv2.erode(hard, inner_k).astype(np.float32), (0, 0), 1.0)
+        holes = comp.gaps(core, soft)
+        if holes.any() and second_file:
+            if second is None:
+                second = sheets.Cutout(second_file)
+                if not second.ready:
+                    second = second_file = None
+            if second:
+                core, soft = comp.open_gaps(core, soft, holes, behind(i))
+        out[i] = np.clip(np.maximum(soft * near, core) * 255 + 0.5, 0, 255).astype(np.uint8)
+        if i % 32 == 0:
+            report("prepare", 0.95 + 0.05 * i / n, note=f"the people's edge at {width}x{height}: frame {i + 1}/{n}")
+    if second_file:        # gaps were opened
+        comp.close_blinks(out[:n], alpha[:n], cuts)
+    return out
+
+
+def saved(target, packed=("matte", "person", "face"), **arrays):
+    """np.savez, with the arrays named in `packed` compressed: the people's edge at the finished size is black and
+    white almost everywhere (202 MB of a 5 s shot in 10, in 2 s), the frames hardly shrink and would take long."""
+    import zipfile
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_STORED, allowZip64=True) as z:
+        for name, value in arrays.items():
+            info = zipfile.ZipInfo(name + ".npy", date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED if name in packed else zipfile.ZIP_STORED
+            with z.open(info, "w", force_zip64=True) as f:
+                np.lib.format.write_array(f, np.asanyarray(value), allow_pickle=False)
 
 
 def shot_starts(frames):

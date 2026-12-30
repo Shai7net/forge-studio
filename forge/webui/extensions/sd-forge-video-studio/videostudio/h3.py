@@ -47,6 +47,24 @@ ASSETS = {
         '8f2c3c3eba161df8d0c6099598b4730f641f5ce01e04cd16d2427cff8a35218f'),
 }
 
+# SeedVR2 3B (ByteDance-Seed/SeedVR2-3B, Apache-2.0, as Comfy-Org repacked it for ComfyUI's own nodes: int8 ConvRot,
+# with the two prompt embeddings ComfyUI requires in the file; numz's fp8 file has no embeddings and does not load).
+# Draws the new place again at the finished size (Replace the environment). Not needed for MiniMax-H3 itself.
+_SEEDVR2 = 'https://huggingface.co/Comfy-Org/SeedVR2/resolve/a31b4bb015e3c4c5e0f518cfbe071c808e3929ce/'
+SEEDVR2 = {
+    'seedvr2_model': dict(path='seedvr2/seedvr2_3b_int8_convrot.safetensors', size=3458259704,
+                          sha256='c3dec8bcc5916843a8a858572970597462e1f2dc598d6dfd818f6cd40f53a157',
+                          url=_SEEDVR2 + 'diffusion_models/seedvr2_3b_int8_convrot.safetensors'),
+    'seedvr2_vae': dict(path='seedvr2/seedvr2_ema_vae_fp16.safetensors', size=501324814,
+                        sha256='20678548f420d98d26f11442d3528f8b8c94e57ee046ef93dbb7633da8612ca1',
+                        url=_SEEDVR2 + 'vae/seedvr2_ema_vae_fp16.safetensors'),
+    # LaMa (Suvorov et al., Apache-2.0) paints the model's copies of the people out of the place, engine/place_comp.py
+    # filler(). The same file the Cleaner extension keeps; its copy is used when it is here (replace.lama_file).
+    'big_lama': dict(path='lama/big-lama.safetensors', size=496800380,
+                     sha256='f8fcaae73ca8a96e463bf29c7583ea84a3c99075cb58ff90ceed6816243a1f09',
+                     url='https://huggingface.co/anyisalin/big-lama/resolve/77454256cf9ba493b3ddda9cc62afdc575872c65/big-lama.safetensors'),
+}
+
 _COMMON = dict(family='h3', model='h3_model', text_encoder='h3_text', vae='h3_vae', projection='h3_projection',
                shift=12.0, cfg=1.0)
 PRESETS = {

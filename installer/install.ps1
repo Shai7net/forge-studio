@@ -80,6 +80,11 @@ try { Start-Transcript -Path (Join-Path $Installer "install.log") -Append | Out-
 $env:UV_CACHE_DIR = Join-Path $System "uv-cache"
 $env:UV_PYTHON_INSTALL_DIR = Join-Path $System "python"
 $env:UV_LINK_MODE = "hardlink"
+# a slow or shaky line: wait up to 5 minutes for a download that stands still (uv gives up after 30 s), try more often,
+# and fetch fewer files at once
+if (-not $env:UV_HTTP_TIMEOUT) { $env:UV_HTTP_TIMEOUT = "300" }
+if (-not $env:UV_HTTP_RETRIES) { $env:UV_HTTP_RETRIES = "5" }
+if (-not $env:UV_CONCURRENT_DOWNLOADS) { $env:UV_CONCURRENT_DOWNLOADS = "8" }
 $env:PIP_CACHE_DIR = Join-Path $System "pip-cache"
 # Hugging Face's cache and the saved token stay in this folder too (as installer\env.bat sets it for Forge)
 if (-not $env:HF_HOME) { $env:HF_HOME = Join-Path $Root "_cache\hf" }

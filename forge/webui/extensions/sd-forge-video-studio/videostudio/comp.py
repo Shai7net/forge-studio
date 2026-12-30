@@ -304,6 +304,86 @@ class HandList(list):
     bodies = np.zeros((0, 2), np.float32)
 
 
+def gaps(core, soft, least=40):
+    """Where RVM (`soft`, 0..1) sees the street inside the people's outline (`core`, 0..1): between an arm and a coat, two
+    legs. Uint8 mask of the places of at least `least` px; SAM's outline goes straight over them."""
+    import cv2
+    holes = ((soft < 0.5) & (core > 0.5)).astype(np.uint8)
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(holes, connectivity=8)
+    keep = np.flatnonzero(stats[:, cv2.CC_STAT_AREA] >= least)
+    return np.isin(labels, keep[keep > 0]).astype(np.uint8)
+
+
+def open_gaps(core, soft, holes, behind, grow=4):
+    """(core, soft) with the `holes` (gaps()) open where a second look, BiRefNet's (`behind`: 1 where it too sees no
+    person), agrees. Both must: RVM alone also misses a dark coat on a dark street, or a bag in a hand. In an open gap
+    RVM's edge is made firm, or the old street would show through its thin middle (2026-12-22: a cream line of a wet
+    street between a woman's arm and her coat)."""
+    import cv2
+    if not holes.any():
+        return core, soft
+    n, labels = cv2.connectedComponents(holes, connectivity=8)
+    size = np.bincount(labels.ravel(), minlength=n)
+    agree = np.bincount(labels.ravel(), weights=(behind.ravel() > 0), minlength=n) / np.maximum(size, 1)
+    agree[0] = 0
+    seen = (agree >= 0.6)[labels].astype(np.uint8)
+    if not seen.any():
+        return core, soft
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * grow + 1,) * 2)
+    there = cv2.GaussianBlur(cv2.dilate(seen, kernel).astype(np.float32), (0, 0), 1.0)
+    firm = np.clip((soft - 0.45) / 0.5, 0, 1)
+    return core * (1 - there), soft * (1 - there) + firm * there
+
+
+def close_blinks(matte, outlines, cuts=(), least=40):
+    """The matte (N x H x W, uint8, changed in place) without the gaps that are open for one frame only. `outlines`: the
+    people as SAM has them, 0..1, any size. A real gap is there in the frame before or after too, or the place where it
+    is lies open in both. The shine on the toe of a black shoe, as golden as the wet street behind it, was open for one
+    frame, and the white sand of the new place looked through the shoe (2026-12-23). Returns how many were closed."""
+    import cv2
+    count, height, width = matte.shape
+    inner = max(2, round(0.006 * min(width, height)))
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * inner + 1,) * 2)
+    starts, seen, closed = {int(c) for c in cuts}, {}, 0
+
+    def look(i):
+        """(the open gaps inside the people, all that is open, the inside) of frame i, as it was made."""
+        if i not in seen:
+            hard = (cv2.resize(outlines[i].astype(np.float32), (width, height), interpolation=cv2.INTER_LINEAR) > 0.5)
+            inside = cv2.erode(hard.astype(np.uint8), kernel)
+            lies_open = (matte[i] < 128).astype(np.uint8)
+            seen[i] = lies_open & inside, lies_open, inside
+        return seen[i]
+
+    for i in range(count):
+        beside = ([i - 1] if i and i not in starts else []) + ([i + 1] if i + 1 < count and i + 1 not in starts else [])
+        around = {j: look(j) for j in [i] + beside}           # before frame i is changed
+        for j in [j for j in seen if j < i]:
+            del seen[j]
+        gap, _, inside = around[i]
+        if not gap.any() or not beside:
+            continue
+        n, labels, stats, _ = cv2.connectedComponentsWithStats(gap, connectivity=8)
+        wrong = np.zeros_like(gap)
+        near = None
+        for k in range(1, n):
+            x, y, w, h, area = stats[k]
+            if area < least:
+                continue
+            box = np.s_[y:y + h, x:x + w]
+            part = labels[box] == k
+            if near is None:
+                near = {j: cv2.dilate(around[j][0], kernel) for j in beside}
+            if (max(near[j][box][part].mean() for j in beside) < 0.3
+                    and min(around[j][1][box][part].mean() for j in beside) < 0.5):
+                wrong[box] |= part.astype(np.uint8)
+                closed += 1
+        if wrong.any():
+            over = cv2.GaussianBlur((cv2.dilate(wrong, kernel) & inside).astype(np.float32), (0, 0), 1.0)
+            matte[i] = np.maximum(matte[i], np.clip(over * 255 + 0.5, 0, 255).astype(np.uint8))
+    return closed
+
+
 def join_mattes(sam, rvm, reach=21, threshold=0.5, frame=None, held=(), found=None):
     """SAM's people ([H, W] 0/1, who is a person) joined with RVM's solid parts near them (what they hold or wear),
     as a hard mask. RVM alone also takes bushes and posts; near SAM's people it adds only what touches them.
