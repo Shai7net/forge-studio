@@ -10,3 +10,5 @@
 *.pth binary
 *.xz binary
 *.whl binary
+# GitHub writes the commit into this file when somebody downloads a ZIP (installer/connect_github.py reads it)
+installer/commit.txt export-subst

@@ -509,6 +509,11 @@ changed, it tells you to run `update.bat`).
 Run **`update.bat`**: it pulls the newest version and runs the setup again, keeping your models, outputs and
 settings. If you changed Forge Studio's own files, git may refuse; move your changes aside first.
 
+Installed from **Download ZIP**? `update.bat` works there too: the first time, it connects the folder to GitHub, and
+anything you changed in the program's files is kept in `system\changed-files`. A ZIP of 0.1.21 or older cannot do that
+yet: download the new ZIP once, copy what is inside it over your folder (your models, pictures and settings stay) and
+run `update.bat`.
+
 Extensions by other authors stay at the versions Forge Studio was tested with, so do not update them from Forge's
 *Extensions* tab: `update.bat` moves each one when a new Forge Studio version does. An extension you changed by hand
 is left as it is.
